@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "title": "One margin call, exactly once",
+  "subtitle": "A margin call survives a lost response, a client retry, an outbox relay crash and a duplicate Kafka delivery, and the counterparty is still called once and credited once. Every step matches a lab run.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "desk", "name": "Collateral desk" },
+    { "id": "margin", "name": "Margin service" },
+    { "id": "events", "name": "Event backbone and consumers" }
+  ],
+  "participants": [
+    { "id": "client", "name": "Desk app", "role": "issues calls, retries", "kind": "app", "zone": "desk" },
+    { "id": "api", "name": "Margin API", "role": "stateless, behind a load balancer", "kind": "server", "zone": "margin" },
+    { "id": "pg", "name": "Postgres", "role": "margin_calls + outbox", "kind": "database", "zone": "margin" },
+    { "id": "relay", "name": "Outbox relay", "role": "polls and publishes", "kind": "service", "zone": "margin" },
+    { "id": "kafka", "name": "Kafka", "role": "topic margin-calls", "kind": "service", "zone": "events" },
+    { "id": "collateral", "name": "Collateral service", "role": "dedupes, updates balances", "kind": "service", "zone": "events", "holds": ["CP-7 balance 0.00"] }
+  ],
+  "channels": [
+    { "id": "https", "name": "HTTPS request", "color": "amber" },
+    { "id": "sql", "name": "SQL in a transaction", "color": "teal" },
+    { "id": "kafka", "name": "Kafka produce or consume", "color": "violet" },
+    { "id": "compute", "name": "Local work", "color": "pink" }
+  ],
+  "steps": [
+    {
+      "from": "client", "to": "api", "channel": "https",
+      "payload": "POST + Idempotency-Key", "title": "The desk issues a margin call with an idempotency key",
+      "wire": "POST /margin-calls\nIdempotency-Key: mc-2026-11-10-CP-7\n{\"agreementId\": 812, \"counterparty\": \"CP-7\", \"amount\": \"2500000.00\", \"currency\": \"EUR\"}",
+      "why": "The key names the intention, not the attempt. The client generates it once and reuses it for every retry of this call.",
+      "holds": { "client": { "add": ["key mc-2026-11-10-CP-7"] } }
+    },
+    {
+      "from": "api", "to": "pg", "channel": "sql",
+      "payload": "INSERT call + outbox", "title": "One transaction writes the call and its event",
+      "wire": "BEGIN;\nINSERT INTO margin_calls (idempotency_key, counterparty, amount) VALUES ('mc-2026-11-10-CP-7','CP-7',2500000.00)\n  ON CONFLICT (idempotency_key) DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key RETURNING id;   -- 31\nINSERT INTO outbox (message_id, msg_key, payload) VALUES ('6f1c…', 'CP-7', '{…}');\nCOMMIT;",
+      "why": "Both rows commit together or not at all, so there is never a call without its event or an event without its call. This replaces the risky dual write to Postgres and Kafka.",
+      "holds": { "pg": { "add": ["margin call 31", "outbox row (unpublished)"] } }
+    },
+    {
+      "from": "api", "to": "client", "channel": "https", "kind": "return",
+      "payload": "201 (lost)", "title": "The response is lost on the way back",
+      "wire": "HTTP/1.1 201 Created  {\"id\": 31, \"status\": \"ISSUED\"}\n… connection reset; the client sees a timeout after 2 s",
+      "why": "The call was created, but the client cannot know that. Timeouts mean \"unknown\", not \"failed\".",
+      "note": { "severity": "warning", "text": "Without an idempotency key, the retry in the next step would create a second margin call: the lab stored 3 calls for 3 attempts." }
+    },
+    {
+      "from": "client", "to": "api", "channel": "https",
+      "payload": "retry, same key", "title": "The desk retries with the same key",
+      "wire": "POST /margin-calls\nIdempotency-Key: mc-2026-11-10-CP-7      (same key, same body)",
+      "why": "Retrying is the right thing for the client to do. Making it safe is the server's job.",
+      "check": {
+        "type": "choice",
+        "prompt": "What must the server do with this retry?",
+        "options": [
+          { "text": "Return the original call (id 31) without creating another", "correct": true, "why": "Right. The unique key finds the existing row; the client gets the same answer as if the first response had arrived." },
+          { "text": "Reject it with 409 Conflict", "why": "The client would then not know whether the call exists. Return the original result instead." },
+          { "text": "Create a new call, since this is a new HTTP request", "why": "That is the duplicate the key exists to prevent." }
+        ]
+      }
+    },
+    {
+      "from": "api", "to": "pg", "channel": "sql",
+      "payload": "INSERT … ON CONFLICT", "title": "The unique key finds the existing call",
+      "wire": "INSERT … ON CONFLICT (idempotency_key) DO UPDATE … RETURNING id;   -- 31 again, no new row",
+      "why": "The database is the referee, so this also holds when 20 retries arrive at once on different API instances: the lab stored 1 row and returned 1 id."
+    },
+    {
+      "from": "api", "to": "client", "channel": "https", "kind": "return",
+      "payload": "201 {id: 31}", "title": "The desk gets the original call",
+      "wire": "HTTP/1.1 201 Created  {\"id\": 31, \"status\": \"ISSUED\"}",
+      "why": "Same id as the first attempt. The counterparty is called once.",
+      "holds": { "client": { "add": ["call 31 confirmed"] } }
+    },
+    {
+      "from": "relay", "to": "pg", "channel": "sql",
+      "payload": "SELECT unpublished", "title": "The relay picks up the outbox row",
+      "wire": "SELECT id, msg_key, payload FROM outbox WHERE NOT published ORDER BY id LIMIT 100;",
+      "why": "The relay runs independently of the API. Polling is simplest; change data capture (Debezium reading the write-ahead log) does the same with less load.",
+      "check": { "type": "who", "answer": "relay", "why": "The API never talks to Kafka directly; the relay moves committed outbox rows to Kafka." }
+    },
+    {
+      "from": "relay", "to": "kafka", "channel": "kafka",
+      "payload": "publish, key CP-7", "title": "The relay publishes the event",
+      "wire": "topic margin-calls, key CP-7 -> partition 2, offset 2\nacks=all, enable.idempotence=true",
+      "why": "Keying by counterparty keeps all of CP-7's events in one partition, in order.",
+      "holds": { "kafka": { "add": ["offset 2: call 31"] } }
+    },
+    {
+      "from": "relay", "to": "relay", "channel": "compute",
+      "payload": "crash", "title": "The relay crashes before marking the row published",
+      "wire": "relay crashed before marking the row published; restarting",
+      "why": "This window always exists between \"send\" and \"remember that I sent\". The relay restarts, finds the row still unpublished, and publishes it again.",
+      "note": { "severity": "danger", "text": "An outbox gives at-least-once delivery, never exactly-once. Every consumer must be idempotent." }
+    },
+    {
+      "from": "relay", "to": "kafka", "channel": "kafka",
+      "payload": "publish again", "title": "The same event is published a second time",
+      "wire": "topic margin-calls, key CP-7 -> partition 2, offset 3  (same messageId 6f1c…)\nUPDATE outbox SET published = true WHERE id = 2;",
+      "why": "Kafka's producer idempotence only removes duplicates from one producer session's retries; a restarted relay is a new session, so the duplicate lands at a new offset.",
+      "holds": { "kafka": { "add": ["offset 3: call 31 (duplicate)"] }, "pg": { "remove": ["outbox row (unpublished)"], "add": ["outbox row (published)"] } }
+    },
+    {
+      "from": "kafka", "to": "collateral", "channel": "kafka", "kind": "async",
+      "payload": "offset 2", "title": "The collateral service applies the first copy",
+      "wire": "BEGIN;\nINSERT INTO processed_messages VALUES ('6f1c…') ON CONFLICT DO NOTHING;   -- 1 row\nUPDATE collateral_balances SET balance = balance + 2500000.00 WHERE counterparty = 'CP-7';\nCOMMIT;   then commit Kafka offset",
+      "why": "The dedupe record and the balance change commit together, so a crash cannot apply the effect without remembering it, or remember it without applying it.",
+      "holds": { "collateral": { "remove": ["CP-7 balance 0.00"], "add": ["CP-7 balance 2,500,000.00", "processed 6f1c…"] } }
+    },
+    {
+      "from": "kafka", "to": "collateral", "channel": "kafka", "kind": "async",
+      "payload": "offset 3 (dup)", "title": "The duplicate is recognised and skipped",
+      "wire": "INSERT INTO processed_messages VALUES ('6f1c…') ON CONFLICT DO NOTHING;   -- 0 rows -> skip\nconsumer: delivered=2 applied=1  CP-7 balance=2500000.00",
+      "why": "Delivered twice, applied once: exactly-once effect built from at-least-once delivery plus idempotent processing. That line is the lab's real output.",
+      "check": { "type": "who", "answer": "kafka", "why": "Kafka delivers the duplicate; it is the consumer's job to recognise it." }
+    }
+  ],
+  "fragments": [
+    { "kind": "group", "label": "The retry", "summary": "The response is lost, the client retries with the same key, and gets the original call back.", "start": 2, "end": 5, "collapsed": false },
+    { "kind": "group", "label": "Relay crash and republish", "summary": "The relay publishes, crashes before recording it, and publishes the same event again.", "start": 7, "end": 9, "collapsed": false }
+  ],
+  "closing": [
+    "Two failures, two duplicates, one margin call and one balance update. Neither the network nor Kafka gave exactly-once; the design did, with an idempotency key at the API and a dedupe table at the consumer.",
+    "In an interview, name the three pieces: idempotency keys for requests, a transactional outbox for events, idempotent consumers for delivery."
+  ]
+}

@@ -3114,12 +3114,13 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
 })(typeof globalThis !== "undefined" ? globalThis : window);
 
 </script>
+<script>window.__nvSnap=window.__nvSnap||{};window.__nvSnap["explore"]=Object.assign({},window.NthView);</script>
 <script>
 (function(){
   var done=false;window.__nvMount=window.__nvMount||{};
   window.__nvMount["explore"]=function(){if(done)return;done=true;
     var host=document.getElementById("nv-explore");
-    try{NthView.build(host,JSON.parse(document.getElementById("nthview-data-explore").textContent));}
+    try{Object.assign(window.NthView,window.__nvSnap["explore"]);NthView.build(host,JSON.parse(document.getElementById("nthview-data-explore").textContent));}
     catch(e){host.textContent="This view could not be loaded: "+e.message;}
   };
   // The view reads arrow keys from the page body; ignore them while its tab is hidden.

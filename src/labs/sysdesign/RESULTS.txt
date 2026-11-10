@@ -1,0 +1,26 @@
+### seed
+seeded 10000 agreements for 500 counterparties
+### cache
+no cache     reads=2000  db queries=2000  hit ratio=0%  p50=6.51 ms  p99=9.24 ms  total=13220 ms
+cache-aside  reads=2000  db queries=302  hit ratio=85%  p50=0.27 ms  p99=8.67 ms  total=2663 ms
+### stampede
+plain cache-aside    concurrent requests=200  db queries=200  time=2050 ms
+with a rebuild lock  concurrent requests=200  db queries=1  time=240 ms
+### idempotency
+without a key, 3 attempts      -> margin calls stored: 3
+with Idempotency-Key, 3 attempts -> stored: 1, ids returned: [31]
+with Idempotency-Key, 20 concurrent -> stored: 1, distinct ids returned: 1
+### outbox
+relay run 1: published outbox row 2 to margin-calls-2 @ offset 2
+relay crashed before marking the row published; restarting
+relay run 2: published outbox row 2 to margin-calls-2 @ offset 3
+consumer: delivered=2 applied=1  CP-7 balance=2500000.00
+### partitions
+exposures-by-cp      messages per partition: [561, 8989, 611, 608, 575, 656]
+exposures-salted-6   messages per partition: [3373, 3421, 3375, 561, 638, 632]
+exposures-salted-24  messages per partition: [3397, 1999, 1991, 1281, 1291, 2041]
+### ratelimit
+token bucket (10 burst, 5/s): requests=50 over 1265 ms  allowed=16  rejected with 429=34
+### pool
+hold connection during remote call   pool=5 requests=50  ok=16  timed out=34  time=1306 ms
+remote call first, short transaction pool=5 requests=50  ok=50  timed out=0  time=314 ms

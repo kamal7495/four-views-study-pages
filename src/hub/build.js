@@ -11,6 +11,7 @@ var PAGES = [
   { slug: 'playwright', file: 'playwright-in-four-views.html', name: 'Playwright', group: 'Front end and testing', verified: 'Lab run on Playwright 1.65' },
   { slug: 'git', file: 'git-and-gerrit-in-four-views.html', name: 'Git and Gerrit', group: 'Platform and delivery', verified: 'Lab run on Git 2.50 and Gerrit 3.14' },
   { slug: 'devops', file: 'devops-in-four-views.html', name: 'DevOps', group: 'Platform and delivery', verified: null },
+  { slug: 'sysdesign', file: 'system-design-in-four-views.html', name: 'System Design', group: 'Architecture and design', verified: 'Lab run on Postgres 17, Redis 7.4 and Redpanda 26.2' },
   { slug: 'aif', file: 'aws-ai-practitioner-in-four-views.html', name: 'AWS AI Practitioner', group: 'Certification and security', verified: 'Matches exam guide v1.2' },
   { slug: 'cyber', file: 'cyber-security-in-five-views.html', name: 'Cyber Security', group: 'Certification and security', verified: null },
   { slug: 'english', file: 'better-english-in-four-views.html', name: 'Better English', group: 'Communication', verified: null }

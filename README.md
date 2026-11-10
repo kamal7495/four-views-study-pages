@@ -14,6 +14,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `aws-ai-practitioner-in-four-views.html` | Explore (Explorable) | `src/aif/` |
 | `cyber-security-in-five-views.html` | Flow (Sequence), Roadmap | `src/cyber/` |
 | `cucumber-bdd-in-four-views.html` | Flow (Sequence) | `src/cucumber/` |
+| `system-design-in-four-views.html` | Explore (Explorable), Flow (Sequence) | `src/sysdesign/` |
 
 The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
 
@@ -69,6 +70,7 @@ Validate a view's JSON before rebuilding, for example:
 - `spring/`: the Spring page lab (Spring Boot 4.1.2). `./mvnw test`
 - `cucumber/`: the Cucumber page lab (Cucumber JVM 8.0.4). `./mvnw clean test`
 - `book-tracker/`: the Angular page lab (Angular 22.2). `npm install`, then `npx ng test --watch=false`
+- `sysdesign/`: the System Design lab (Postgres 17, Redis 7.4, Redpanda 26.2, Java 21). `./start.sh`, then `./mvnw -q exec:java -Dexec.args=seed` and each experiment (cache, stampede, idempotency, outbox, partitions, ratelimit, pool); `./stop.sh`. Recorded output: `RESULTS.txt`
 - `pw/`: the Playwright lab tests and a small stand-in app. `npm install`, `npx playwright install`, `npx playwright test`
 
 ## Checking a page

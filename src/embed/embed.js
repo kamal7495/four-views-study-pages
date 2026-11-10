@@ -33,11 +33,13 @@ module.exports=function embed(src,opt){
   }
   var block=fonts+'<script type="application/json" id="nthview-data-'+opt.key+'">'+json+'</script>\n'+
     '<script>\n'+validate+'\n</script>\n<script>\n'+view+'\n</script>\n'+
+    // Several views can share one page: keep this view's NthView functions, restored before it is built.
+    '<script>window.__nvSnap=window.__nvSnap||{};window.__nvSnap["'+opt.key+'"]=Object.assign({},window.NthView);</script>\n'+
     '<script>\n(function(){\n'+
     '  var done=false;window.__nvMount=window.__nvMount||{};\n'+
     '  window.__nvMount["'+opt.key+'"]=function(){if(done)return;done=true;\n'+
     '    var host=document.getElementById("nv-'+opt.key+'");\n'+
-    '    try{NthView.build(host,JSON.parse(document.getElementById("nthview-data-'+opt.key+'").textContent));}\n'+
+    '    try{Object.assign(window.NthView,window.__nvSnap["'+opt.key+'"]);NthView.build(host,JSON.parse(document.getElementById("nthview-data-'+opt.key+'").textContent));}\n'+
     '    catch(e){host.textContent="This view could not be loaded: "+e.message;}\n'+
     '  };\n'+
     '  // The view reads arrow keys from the page body; ignore them while its tab is hidden.\n'+

@@ -1,0 +1,469 @@
+/* ---------- LEARN data ---------- */
+var CONCEPTS=[
+{id:'framework',short:'The method',title:`How to approach any design`,
+ body:[
+  `A system design discussion is judged on the path more than the final picture. Use the same steps every time: clarify [[functional requirements]] (what it does) and [[non-functional requirements]] (scale, latency, availability, consistency, cost, compliance); estimate the load; define the API; sketch the data model; draw the high-level design; then go deep on the two or three parts that are hardest, and state the trade-offs you made.`,
+  `Ask before you draw. "Must a margin call never be sent twice?" and "Is a 15-minute exposure delay acceptable?" change the design far more than the choice of database. Write the answers down as targets, such as an [[SLO]]: 99.9% of margin-call API requests under 300 ms.`],
+ analogy:`It is the same discipline as a good pull request: state the problem and the acceptance criteria first, then the design, then the risks. Reviewers trust a design whose trade-offs are written down.`,
+ codes:[{file:'The seven steps, with time boxes for a 45-minute interview',lang:'log',code:`1. Requirements: functional + non-functional        5 min
+2. Estimates: requests/s, storage, bandwidth          5 min
+3. API: the 3-5 calls that matter                     5 min
+4. Data model: entities, keys, access patterns        5 min
+5. High-level design: boxes and arrows                10 min
+6. Deep dives: the 2-3 hardest parts                  10 min
+7. Trade-offs, failure modes, what you would do next  5 min`}],
+ say:`I start with requirements and numbers, design the API and data model, then go deep on the hardest parts and say what I traded away.`},
+
+{id:'estimates',short:'Estimates',title:`Back-of-envelope estimates`,
+ body:[
+  `Estimates decide whether one database is enough or you need partitioning, whether a cache is optional or essential. Round hard and use powers of ten: one day is about 10^5 seconds (86,400), a million requests a day is about 12 per second on average, and peak is often 2 to 10 times the average.`,
+  `Learn rough latencies (orders of magnitude, they vary by hardware): a main-memory read is about 100 ns, a Redis call in the same data centre about 0.2 to 1 ms, an SSD random read about 0.1 ms, a simple indexed database query a few milliseconds, a cross-region round trip 50 to 150 ms. Network calls dominate; count them.`],
+ analogy:`An estimate is a unit test for the architecture: if the numbers do not fit on one machine, the design must say how they are split, before anyone writes code.`,
+ codes:[{file:'Margin-call service: the numbers',lang:'log',code:`Agreements (CSAs)             20,000
+Exposure runs                  every 15 min, 08:00-18:00  -> 40 runs/day
+Price updates (peak)           20,000 instruments x 1/s   -> 20,000 msg/s
+Margin calls issued            ~5,000/day, half at 09:00  -> peak ~10/s writes
+Dashboard and API reads        ~200 req/s at peak
+Storage, margin calls          5,000/day x 2 KB x 365     -> ~3.7 GB/year
+Storage, audit events          ~50 events per call        -> ~180 GB/year`}],
+ say:`I convert per-day numbers to per-second, add a peak factor, and size storage per year, so the design is driven by numbers, not by fashion.`},
+
+{id:'scaling',short:'Scaling out',title:`Scaling out: stateless services and load balancing`,
+ body:[
+  `[[Vertical scaling]] buys a bigger machine; it is simple and has a ceiling. [[Horizontal scaling]] adds machines; it needs services to be [[stateless]], with session data, caches and files kept in shared stores so any instance can serve any request.`,
+  `A [[load balancer]] spreads traffic. Layer 4 balancers route TCP connections; layer 7 balancers understand HTTP and can route by path, terminate TLS and retry. Common algorithms are round robin, least connections and consistent hashing (when the same key should reach the same instance). Health checks remove failed instances; autoscaling adds instances on CPU, latency or queue depth.`],
+ analogy:`A stateless service is a pure function behind a load balancer: any copy gives the same answer, so copies can be added and removed freely.`,
+ codes:[{file:'What makes a service hard to scale out',lang:'log',code:`In-memory sessions           -> move to Redis or signed tokens
+Local file uploads           -> object storage (S3)
+Scheduled jobs on every node -> leader election or a single scheduler
+In-process cache             -> fine for reference data, shared cache for the rest
+Sticky connections (WebSocket) -> a connection registry so others can reach the user`}],
+ say:`I keep services stateless so I can scale them horizontally behind a layer 7 load balancer with health checks and autoscaling.`},
+
+{id:'caching',short:'Caching',title:`Caching, invalidation and stampedes`,
+ body:[
+  `[[Cache-aside]] is the common pattern: read the cache, on a miss read the database and store the result with a TTL. [[Write-through]] updates the cache on every write; [[write-behind]] writes to the cache and flushes to the database later (faster, but data can be lost). A CDN is a cache for static and public content near the user.`,
+  `Caching is easy; invalidation is hard. Prefer short TTLs plus deleting the key after a write (not updating it, which races with concurrent readers). Watch for a [[cache stampede]]: when a hot key expires, every concurrent request misses and hits the database at once. Fix it with a rebuild lock (one request rebuilds, others wait briefly), request coalescing, or refreshing popular keys before they expire.`],
+ analogy:`A cache is memoisation across processes. The hard parts are the same as for memoisation: deciding when a remembered answer is no longer true, and not computing the same answer two hundred times at once.`,
+ codes:[{file:'Lab result: 200 concurrent requests on an expired hot key',lang:'log',code:`plain cache-aside    concurrent requests=200  db queries=200  time=2050 ms
+with a rebuild lock  concurrent requests=200  db queries=1    time=240 ms`}],
+ say:`I use cache-aside with TTLs, delete keys on write, and protect hot keys from stampedes with a rebuild lock or early refresh.`},
+
+{id:'databases',short:'Databases',title:`Choosing and using databases`,
+ body:[
+  `Start from the [[access patterns]], not the product. Relational databases (Postgres, Oracle) give transactions, constraints and flexible queries, and are the default for money. Key-value stores (DynamoDB, Redis) give predictable fast lookups by key. Document stores suit self-contained records; wide-column stores (Cassandra) suit huge write volumes with known queries; search engines (OpenSearch) suit text search; time-series stores suit metrics.`,
+  `An [[index]] trades write cost and space for read speed. B-tree indexes (most relational databases) are good for reads and ranges; LSM trees (Cassandra, RocksDB) are good for heavy writes. Know your [[isolation level]]: Read Committed is the Postgres default, and some anomalies (lost updates, write skew) need Repeatable Read, Serializable or explicit locking.`],
+ analogy:`Choosing a database is choosing a data structure for the whole company: pick the one whose fast operations are the ones you call most.`,
+ codes:[{file:'A lost update and two fixes',lang:'sql',code:`-- Two requests read balance 100 and both write 100 - 30 = 70: one deduction is lost.
+-- Fix 1: let the database do the arithmetic atomically
+UPDATE collateral_balances SET balance = balance - 30 WHERE counterparty = 'CP-7';
+-- Fix 2: optimistic locking with a version column
+UPDATE accounts SET balance = 70, version = 8 WHERE id = 42 AND version = 7;  -- 0 rows -> retry`}],
+ say:`I choose storage by access pattern, keep money in a relational database with constraints, and I know which anomalies my isolation level allows.`},
+
+{id:'replication',short:'Replication',title:`Replication and read replicas`,
+ body:[
+  `[[Leader-follower]] replication sends all writes to one leader that streams changes to followers; reads can go to followers. Replication is usually asynchronous, so followers lag: a user who writes and then reads from a follower may not see their own write. Route a user's reads to the leader for a short time after they write ([[read-your-writes]]), or read critical data from the leader.`,
+  `[[Leaderless]] systems (Cassandra, DynamoDB-style) write to N replicas and wait for W acknowledgements, and read from R replicas. If R + W > N, every read overlaps the latest write. [[Multi-leader]] setups accept writes in several regions and must resolve conflicts.`],
+ analogy:`An async read replica is an eventually consistent cache of the leader with a lag you do not control: fine for reports, risky for "show me the call I just created".`,
+ codes:[{file:'Quorum arithmetic',lang:'log',code:`N = 3 replicas
+W = 2, R = 2  -> R + W = 4 > 3 : reads see the latest write; tolerates 1 replica down
+W = 1, R = 1  -> R + W = 2 <= 3: fast, but a read can miss the latest write
+W = 3, R = 1  -> strongly consistent reads, but any replica down blocks writes`}],
+ say:`Async replicas lag, so I send read-your-writes traffic to the leader and use replicas for reporting; in quorum systems I keep R plus W above N.`},
+
+{id:'partitioning',short:'Partitioning',title:`Partitioning, hot keys and rebalancing`,
+ body:[
+  `When data or traffic outgrows one node, split it by a [[partition key]]. [[Hash partitioning]] spreads keys evenly but loses range queries; [[range partitioning]] keeps ranges together but can create hot spots (all today's writes on one partition). [[Consistent hashing]] lets nodes join and leave while moving only a small share of the keys.`,
+  `The key decides everything. A key with skew, such as one counterparty producing 70% of the traffic, makes one partition hot however many you add. Options: split the hot key with a salt suffix (losing per-key ordering), use a finer key such as the trade id, or give the big tenant its own partition. Hashing a handful of salted keys is still lumpy, as the lab shows.`],
+ analogy:`A partition key is a hash-map key at data-centre scale: a bad hash function gives a few overloaded buckets, and no amount of extra buckets fixes a skewed key.`,
+ codes:[{file:'Lab result: 12,000 messages, one counterparty is 70% of them, 6 partitions',lang:'log',code:`exposures-by-cp      messages per partition: [561, 8989, 611, 608, 575, 656]
+exposures-salted-6   messages per partition: [3373, 3421, 3375, 561, 638, 632]
+exposures-salted-24  messages per partition: [3397, 1999, 1991, 1281, 1291, 2041]`}],
+ say:`I pick partition keys for even load and the queries I need, watch for skewed keys, and split hot keys knowing it costs per-key ordering.`},
+
+{id:'consistency',short:'Consistency',title:`Consistency models, CAP and PACELC`,
+ body:[
+  `[[Linearizability]] (strong consistency) means every read sees the latest completed write, as if there were one copy. [[Eventual consistency]] means replicas converge if writes stop. In between are useful guarantees such as read-your-writes and monotonic reads.`,
+  `[[CAP]]: during a network partition a replicated system must choose between consistency (refuse some requests) and availability (answer, possibly with stale data). [[PACELC]] adds the everyday case: else, when there is no partition, you trade latency against consistency. Consensus protocols such as [[Raft]] (etcd, Kafka's KRaft, CockroachDB) give strong consistency with a majority of nodes, at the cost of extra round trips.`],
+ analogy:`Strong consistency is a lock around shared state; eventual consistency is a message queue with no ordering promise. The first is simpler to reason about, the second scales and stays up.`,
+ codes:[{file:'Choosing per feature, not per system',lang:'log',code:`Collateral balance, margin call status   -> strong (one leader, transactions)
+Exposure dashboard                       -> eventual, seconds of lag are fine
+Price cache                              -> eventual, with a timestamp shown
+Idempotency keys                         -> strong (unique constraint)`}],
+ say:`I choose consistency per feature: strong for money and state transitions, eventual for views and analytics, and I can explain the CAP and PACELC trade-off.`},
+
+{id:'messaging',short:'Queues and streams',title:`Queues, logs and Kafka`,
+ body:[
+  `Asynchronous messaging decouples producers from consumers, absorbs bursts and lets work be retried. A [[queue]] (SQS, RabbitMQ) hands each message to one consumer and deletes it. A [[log]] (Kafka, Redpanda) appends messages to partitions and keeps them; consumers track their own offsets, so several groups can read the same stream and replay it.`,
+  `Kafka guarantees order only within a partition, so key messages by the entity whose order matters (the counterparty or the agreement). Within a consumer group, each partition is read by one consumer, so partitions cap parallelism. Delivery is at-least-once in practice: a consumer can crash after processing and before committing its offset, and the message comes again. Use a [[dead-letter queue]] for messages that keep failing, and alert on [[consumer lag]].`],
+ analogy:`A Kafka topic is an append-only commit log with readers that each keep their own cursor, like several services tailing the same file at their own pace.`,
+ codes:[{file:'Kafka producer settings that matter for money',lang:'props',code:`acks=all                      # leader waits for in-sync replicas
+enable.idempotence=true       # no duplicates from producer retries
+max.in.flight.requests.per.connection=5   # ordering kept with idempotence on`}],
+ say:`I use a log like Kafka when several consumers need the same events, key by the entity whose order matters, and design consumers for at-least-once delivery.`},
+
+{id:'idempotency',short:'Idempotency',title:`Idempotency and the transactional outbox`,
+ body:[
+  `Networks lose responses, so clients retry, and a retried "create margin call" must not create two. Make writes [[idempotent]]: the client sends an [[Idempotency-Key]], the server stores it with a unique constraint, and a repeat returns the original result. Exactly-once delivery is not available across a network; exactly-once [[effect]] is: at-least-once delivery plus deduplication.`,
+  `Writing to the database and then publishing to Kafka is a [[dual write]]: a crash between the two loses or duplicates the event. The [[transactional outbox]] writes the business row and an outbox row in one local transaction; a relay publishes outbox rows afterwards. The relay can still publish twice, so the consumer keeps a table of processed message ids and applies each message once, in the same transaction as its effect.`],
+ analogy:`An idempotency key is a primary key for an intention. The outbox is a write-ahead log for events: commit locally first, then ship.`,
+ codes:[
+  {file:'Idempotent insert (Postgres)',lang:'sql',code:`INSERT INTO margin_calls (idempotency_key, counterparty, amount)
+VALUES (?, ?, ?)
+ON CONFLICT (idempotency_key) DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key
+RETURNING id;      -- a retry returns the same id instead of creating a second call`},
+  {file:'Lab result: the relay crashed after publishing, then published again',lang:'log',code:`relay run 1: published outbox row 2 to margin-calls-2 @ offset 2
+relay crashed before marking the row published; restarting
+relay run 2: published outbox row 2 to margin-calls-2 @ offset 3
+consumer: delivered=2 applied=1  CP-7 balance=2500000.00`}],
+ say:`Every write that can be retried takes an idempotency key; events go through a transactional outbox, and consumers dedupe by message id, giving exactly-once effect on at-least-once delivery.`},
+
+{id:'transactions',short:'Distributed transactions',title:`Two-phase commit and sagas`,
+ body:[
+  `When one business action spans several services or databases, you cannot use one local transaction. [[Two-phase commit]] (2PC) asks every participant to prepare and then commit; it gives atomicity but blocks if the coordinator fails at the wrong moment, and it couples availability of all participants.`,
+  `A [[saga]] splits the action into local transactions, each with a [[compensating]] action that undoes it semantically (cancel the call, release the collateral). Sagas can be orchestrated by a coordinator service or choreographed through events. They give availability and loose coupling, but intermediate states are visible, so design them explicitly (a call can be PENDING_COLLATERAL).`],
+ analogy:`2PC is a global lock across services; a saga is a series of commits with undo steps, like a database migration that ships with its rollback script.`,
+ codes:[{file:'Margin call settlement as an orchestrated saga',lang:'log',code:`1. Margin service: create call (ISSUED)            compensate: cancel call
+2. Collateral service: reserve eligible bonds      compensate: release reservation
+3. Settlement: instruct custodian                  compensate: send cancel instruction
+4. Margin service: mark call SETTLED
+A failure at step 3 runs the compensations of steps 2 and 1, in reverse order.`}],
+ say:`Across services I prefer sagas with explicit states and compensations over 2PC, and I make every step idempotent so retries are safe.`},
+
+{id:'resilience',short:'Resilience',title:`Timeouts, retries, backpressure and rate limits`,
+ body:[
+  `Every remote call needs a [[timeout]]. Retry only idempotent operations, with [[exponential backoff and jitter]], and cap the total: retries at several layers multiply (3 layers with 3 retries each can turn one request into 64). A [[circuit breaker]] stops calling a dependency that keeps failing; a [[bulkhead]] limits how much of a resource one caller can use.`,
+  `[[Backpressure]] makes a slow component push back instead of queueing without limit. Protect shared pools: holding a database connection while waiting for a remote call starves everyone else, as the lab shows. [[Rate limiting]] (token bucket, sliding window) caps each client, and [[load shedding]] rejects low-priority work first when the system is overloaded.`],
+ analogy:`Retries without jitter are a thundering-herd bug; an unbounded queue is a memory leak with a delay. Both are fixed by limits you choose on purpose.`,
+ codes:[{file:'Lab result: pool of 5 connections, 50 concurrent requests, 300 ms remote call',lang:'log',code:`hold connection during remote call   pool=5 requests=50  ok=16  timed out=34  time=1306 ms
+remote call first, short transaction pool=5 requests=50  ok=50  timed out=0   time=314 ms`}],
+ say:`Timeouts everywhere, retries only when idempotent and with jittered backoff, circuit breakers and bulkheads around dependencies, and rate limits at the edge.`},
+
+{id:'fintech',short:'Money systems',title:`Designing systems that move money`,
+ body:[
+  `Money systems add rules that most interview designs skip. Store amounts as [[decimal]] (BigDecimal, NUMERIC), never floating point, with an explicit currency and rounding rule. Record movements in a [[double-entry ledger]]: every transfer is a debit and a credit that sum to zero, rows are append-only, and corrections are new entries, never updates.`,
+  `Keep an [[audit trail]] of who did what and when, make every instruction idempotent, and [[reconcile]] with external systems (custodians, counterparties, a Calypso or Murex instance) every day, because two systems that should agree eventually will not. Respect cut-off times and business calendars, and design for regulatory reporting from the start.`],
+ analogy:`A ledger is an event-sourced account: the balance is a fold over immutable entries, so it can always be recomputed and explained.`,
+ codes:[{file:'Double-entry for 2.5m of collateral received',lang:'log',code:`entry 9812  2026-11-10T09:14Z  margin call MC-77 settled
+  debit   collateral_held:CP-7      2,500,000.00 EUR
+  credit  counterparty_due:CP-7    -2,500,000.00 EUR
+  sum                                         0.00   <- every entry balances`}],
+ say:`For money I use decimals, an append-only double-entry ledger, idempotent instructions, a full audit trail and daily reconciliation.`},
+
+{id:'classics',short:'Classic problems',title:`Classic interview problems in brief`,
+ body:[
+  `Interviewers reuse a small set of problems. Know the deciding idea of each:`],
+ items:[
+  `[[URL shortener]]: base62 ids (7 characters give 62^7, about 3.5 trillion), id generation without collisions (a counter range per server or a Snowflake-style id), a read-heavy cache, 301 versus 302 redirects.`,
+  `[[Rate limiter]]: token bucket or sliding window, counters in Redis with an atomic script, limits per client and per endpoint, 429 with Retry-After.`,
+  `[[News feed]]: fan-out on write (push posts into followers' feeds) for normal users, fan-out on read for celebrities with millions of followers; a hybrid of both.`,
+  `[[Chat]]: WebSocket connections, a registry of which server holds which user, per-conversation ordering, offline storage and delivery receipts.`,
+  `[[Notification system]]: a queue per channel (email, SMS, push), user preferences, retries with idempotency, rate limits per user.`,
+  `[[Payment system]]: idempotency keys, a ledger, a state machine per payment, reconciliation with the payment provider, and the outbox for events.`],
+ analogy:`These problems are design patterns in disguise: each one is mainly about one hard idea (id generation, rate limiting, fan-out, connection routing, delivery guarantees, correctness).`,
+ codes:[{file:'URL shortener: the numbers',lang:'log',code:`100 M new URLs/day         -> ~1,200 writes/s
+10:1 read/write            -> ~12,000 redirects/s, mostly from cache
+5 years of URLs            -> 100 M x 365 x 5 = ~183 billion ids
+base62, 7 chars            -> 62^7 = ~3.5 trillion ids: enough`}],
+ say:`For each classic problem I name the deciding idea first, then size it, then design around that idea.`}
+];
+
+/* ---------- BUILD data ---------- */
+var STEPS=[
+{title:`Requirements and estimates`,
+ what:`Design a [[margin-call service]] for a bank's collateral desk. Agree the requirements before drawing anything, then size the load.`,
+ files:[{name:'Requirements',lang:'log',code:`Functional
+  - recompute exposure per agreement (CSA) every 15 minutes during the day
+  - issue a margin call when exposure exceeds threshold + minimum transfer amount
+  - record collateral received and update balances
+  - publish events for settlement, reporting and the front office
+Non-functional
+  - a call must never be issued twice (idempotent), money exact (decimal)
+  - API: 99.9% of requests under 300 ms; exposure at most 15 min stale
+  - full audit trail; daily reconciliation with the custodian
+  - survive the loss of one node or one availability zone`},
+  {name:'Estimates',lang:'log',code:`20,000 agreements; 2 M trades valued per run; 40 runs a day
+peak price updates ~20,000/s (stream, not database writes)
+margin calls ~5,000/day, peak ~10 writes/s at 09:00
+reads ~200 req/s; storage ~4 GB/year of calls, ~180 GB/year of audit events
+=> one Postgres primary is enough for writes; Kafka for price and event streams;
+   a cache for agreement terms read on every exposure run`}],
+ hood:`The estimates say the hard part is not request volume, which is small, but correctness under retries and the fan-in of price updates. That tells you where to spend the deep dives: idempotency, event delivery and the exposure pipeline, not database sharding.`},
+
+{title:`API, data model and high-level design`,
+ what:`Define the few calls that matter, the core tables, and the boxes and arrows.`,
+ files:[
+  {name:'API',lang:'log',code:`POST /margin-calls            Idempotency-Key: mc-2026-11-10-CP-8
+     {"agreementId": 812, "amount": "2500000.00", "currency": "EUR"}  -> 201 {id, status: ISSUED}
+GET  /agreements/{id}/exposure                         -> 200 {exposure, threshold, asOf}
+POST /collateral-movements    Idempotency-Key: ...     -> 201`},
+  {name:'Data model',lang:'sql',code:`agreements(id PK, counterparty, threshold NUMERIC(18,2), mta, currency)
+margin_calls(id PK, idempotency_key UNIQUE, agreement_id, amount NUMERIC(18,2), status, created_at)
+outbox(id PK, message_id, msg_key, payload, published)
+processed_messages(message_id PK)            -- consumer-side dedupe
+ledger_entries(id PK, entry_id, account, amount NUMERIC(18,2), created_at)   -- append-only`},
+  {name:'High-level design',lang:'log',code:`prices (Kafka, keyed by instrument) -> Exposure engine (stateless workers) -> exposures
+                                                         |
+Agreements (Postgres) <- Redis cache <-------------------+
+                                                         v
+Margin API (stateless, behind L7 LB) -> Postgres (margin_calls + outbox, one transaction)
+                                          -> Outbox relay -> Kafka "margin-calls" (keyed by counterparty)
+                                                               -> Collateral service (dedupe, ledger)
+                                                               -> Settlement, Reporting`}],
+ hood:`Postgres holds everything that must be exact and transactional; Kafka carries high-volume or fan-out streams; Redis absorbs repeated reads of agreement terms. Keying events by counterparty keeps each counterparty's events in order. The next steps run each of these ideas for real.`},
+
+{title:`Start the lab stack`,
+ what:`Run Postgres, Redis and Redpanda (Kafka-compatible) locally, then seed 10,000 agreements. The project is in [[src/labs/sysdesign]]; it needs Docker and Java 21.`,
+ files:[{name:'start.sh',lang:'sh',code:`docker run -d --name sdlab-postgres --network sdlab -p 127.0.0.1:55432:5432 \\
+  -e POSTGRES_DB=margin -e POSTGRES_USER=margin -e POSTGRES_PASSWORD=localdev postgres:17-alpine
+docker run -d --name sdlab-redis --network sdlab -p 127.0.0.1:56379:6379 redis:7.4-alpine
+docker run -d --name sdlab-redpanda --network sdlab -p 127.0.0.1:59092:9092 redpandadata/redpanda:v26.2.4 \\
+  redpanda start --mode dev-container --smp 1 --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr localhost:59092
+
+./mvnw -q exec:java -Dexec.args=seed`}],
+ hood:`Each experiment is one method in [[lab.Main]], run with [[./mvnw -q exec:java -Dexec.args=<name>]]. Ports are bound to 127.0.0.1 only. The outputs in the following steps are copied from one run on a laptop; your timings will differ, the shape will not.`,
+ run:{cmd:`NAMES            IMAGE                           STATUS
+sdlab-redpanda   redpandadata/redpanda:v26.2.4   Up
+sdlab-redis      redis:7.4-alpine                Up
+sdlab-postgres   postgres:17-alpine              Up
+seeded 10000 agreements for 500 counterparties`}},
+
+{title:`Cache-aside for agreement terms`,
+ what:`Read 2,000 agreements, 90% of them from 100 hot ones (each load costs a query plus 5 ms of work), with and without a Redis cache.`,
+ files:[{name:'Main.java (cache-aside)',code:`String key = "agreement:" + id;
+String v = redis.get(key);
+if (v == null) {
+    v = loadAgreement(connection, id, dbReads);   // query + 5 ms
+    redis.setex(key, 60, v);                      // TTL 60 s
+}`}],
+ hood:`85% of reads came from Redis, database queries fell from 2,000 to 302, and median latency fell from 6.5 ms to 0.27 ms. The p99 barely moved, because the slowest requests are still the misses: a cache improves the typical case, so watch the tail separately.`,
+ run:{cmd:`$ ./mvnw -q exec:java -Dexec.args=cache
+no cache     reads=2000  db queries=2000  hit ratio=0%   p50=6.51 ms  p99=9.24 ms  total=13220 ms
+cache-aside  reads=2000  db queries=302   hit ratio=85%  p50=0.27 ms  p99=8.67 ms  total=2663 ms`}},
+
+{title:`Cause and fix a cache stampede`,
+ what:`Expire a hot key while 200 requests arrive together, with a 200 ms rebuild. Then add a rebuild lock with Redis [[SET NX PX]].`,
+ files:[{name:'Main.java (rebuild lock)',code:`String v = redis.get("agreement:1");
+if (v != null) return v;
+if ("OK".equals(redis.set("lock:agreement:1", "1", SetParams.setParams().nx().px(2000)))) {
+    v = redis.get("agreement:1");                  // double-check after taking the lock
+    if (v != null) { redis.del("lock:agreement:1"); return v; }
+    v = loadAgreement(connection, 1, dbReads, 0.2);
+    redis.setex("agreement:1", 60, v);
+    redis.del("lock:agreement:1");
+    return v;
+}
+Thread.sleep(5);                                    // others wait briefly, then read the cache`}],
+ hood:`Without the lock all 200 requests missed and queried the database. With the lock, one rebuilt and the rest waited for the cache. The first version of the lock still did 2 rebuilds: a request read an empty cache, the winner then filled it and released the lock, and the late request won the lock and rebuilt again. Re-reading the cache after taking the lock fixed it. The lock has an expiry, so a crashed rebuilder cannot block the key for ever.`,
+ run:{cmd:`$ ./mvnw -q exec:java -Dexec.args=stampede
+plain cache-aside    concurrent requests=200  db queries=200  time=2050 ms
+with a rebuild lock  concurrent requests=200  db queries=1    time=240 ms`}},
+
+{title:`Make margin calls idempotent`,
+ what:`Simulate a client whose first two responses are lost, so it sends the same call three times. Then add an idempotency key, and finally fire 20 concurrent retries with one key.`,
+ files:[{name:'Main.java (idempotent insert)',lang:'sql',code:`INSERT INTO margin_calls (idempotency_key, counterparty, amount) VALUES (?, ?, ?)
+ON CONFLICT (idempotency_key) DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key
+RETURNING id`}],
+ hood:`Without a key the counterparty would receive three margin calls for one shortfall. With the key, the unique constraint makes the database the referee: every retry, even 20 concurrent ones, gets the same id. [[DO UPDATE ... RETURNING]] is used instead of [[DO NOTHING]] so a retry still receives the original id in one statement.`,
+ run:{cmd:`$ ./mvnw -q exec:java -Dexec.args=idempotency
+without a key, 3 attempts           -> margin calls stored: 3
+with Idempotency-Key, 3 attempts    -> stored: 1, ids returned: [31]
+with Idempotency-Key, 20 concurrent -> stored: 1, distinct ids returned: 1`}},
+
+{title:`Transactional outbox and a duplicate delivery`,
+ what:`Write the call and its event in one transaction. Let the relay publish, crash before marking the row published, restart and publish again. The consumer dedupes by message id.`,
+ files:[{name:'Main.java (consumer)',code:`c.setAutoCommit(false);
+int fresh = insert("INSERT INTO processed_messages VALUES (?) ON CONFLICT DO NOTHING", messageId);
+if (fresh == 1) {
+    update("UPDATE collateral_balances SET balance = balance + 2500000.00 WHERE counterparty = 'CP-7'");
+}
+c.commit();                // dedupe record and effect commit together
+consumer.commitSync();     // offsets after the database commit`}],
+ hood:`The same event reached Kafka twice, at offsets 2 and 3, exactly the duplicate an outbox relay can produce. Because the dedupe row and the balance update commit in one transaction, the second copy changed nothing and the balance is exactly 2.5 million. Committing Kafka offsets after the database commit means a crash replays a message rather than losing it.`,
+ run:{cmd:`$ ./mvnw -q exec:java -Dexec.args=outbox
+relay run 1: published outbox row 2 to margin-calls-2 @ offset 2
+relay crashed before marking the row published; restarting
+relay run 2: published outbox row 2 to margin-calls-2 @ offset 3
+consumer: delivered=2 applied=1  CP-7 balance=2500000.00`}},
+
+{title:`Find and split a hot partition`,
+ what:`Publish 12,000 exposure events to 6 partitions, where one counterparty is 70% of the traffic. Key by counterparty, then salt the key with 6 and with 24 suffixes.`,
+ files:[{name:'Main.java (key choice)',code:`String cp = rnd.nextDouble() < 0.7 ? "CP-BIGBANK" : "CP-" + rnd.nextInt(499);
+String key = buckets == 1 ? cp : cp + "#" + (i % buckets);   // salt: spread one key over several`}],
+ hood:`Keyed by counterparty, one partition got 8,989 of 12,000 messages, so one consumer would do three quarters of the work. Six salt suffixes did not spread evenly: several suffixed keys hashed to the same partitions. Twenty-four suffixes were better but still uneven. Salting also gives up per-counterparty ordering. If ordering matters, prefer a finer natural key (the agreement or trade) or a dedicated partition for the big tenant.`,
+ run:{cmd:`$ ./mvnw -q exec:java -Dexec.args=partitions
+exposures-by-cp      messages per partition: [561, 8989, 611, 608, 575, 656]
+exposures-salted-6   messages per partition: [3373, 3421, 3375, 561, 638, 632]
+exposures-salted-24  messages per partition: [3397, 1999, 1991, 1281, 1291, 2041]`}},
+
+{title:`Rate limit a client with a token bucket`,
+ what:`Allow bursts of 10 and a steady 5 requests per second per client, implemented atomically in Redis with a Lua script. Send 50 requests over about a second.`,
+ files:[{name:'Main.java (token bucket, Lua)',lang:'log',code:`local tokens = tonumber(redis.call('HGET', KEYS[1], 'tokens') or ARGV[1])
+local ts = tonumber(redis.call('HGET', KEYS[1], 'ts') or ARGV[3])
+tokens = math.min(tonumber(ARGV[1]), tokens + (ARGV[3] - ts) / 1000 * tonumber(ARGV[2]))
+local allowed = 0
+if tokens >= 1 then tokens = tokens - 1; allowed = 1 end
+redis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', ARGV[3])
+return allowed`}],
+ hood:`The burst of 10 passed, then about 5 per second: 16 allowed in 1.3 seconds and 34 rejected (return 429 with a Retry-After header). Running the whole check-and-update as one Lua script makes it atomic across every API instance; separate GET and SET calls would let concurrent requests overspend.`,
+ run:{cmd:`$ ./mvnw -q exec:java -Dexec.args=ratelimit
+token bucket (10 burst, 5/s): requests=50 over 1265 ms  allowed=16  rejected with 429=34`}},
+
+{title:`Starve and fix a connection pool`,
+ what:`A pool of 5 database connections, 50 concurrent requests, each making a 300 ms remote pricing call. First hold the connection during the remote call, then make the call first and keep the transaction short.`,
+ files:[{name:'Main.java (two versions)',code:`// bad: the connection is held for the whole remote call
+try (Connection c = ds.getConnection()) { pricing.call(); save(c); }
+
+// good: do slow work outside, hold the connection only for the database
+var price = pricing.call();
+try (Connection c = ds.getConnection()) { save(c, price); }`}],
+ hood:`Holding connections across a remote call meant only 5 requests could make progress; the rest waited past the 1-second pool timeout and failed. Moving the remote call outside served all 50 in about the time of one remote call. By Little's law, connections needed = rate x hold time, so cutting the hold time is worth more than growing the pool, which would only move the queue into the database.`,
+ run:{cmd:`$ ./mvnw -q exec:java -Dexec.args=pool
+hold connection during remote call   pool=5 requests=50  ok=16  timed out=34  time=1306 ms
+remote call first, short transaction pool=5 requests=50  ok=50  timed out=0   time=314 ms`}}
+];
+
+/* ---------- QUIZ data ---------- */
+var QUIZ=[
+{short:`First step`,q:`An interviewer says "Design a margin-call service." What do you do first?`,
+ opts:[`Draw microservices for each feature`,`Ask about functional and non-functional requirements and the expected scale`,`Pick Kafka and Cassandra`,`Write the database schema`],ans:1,
+ exp:`Requirements and numbers drive every later choice. Asking whether duplicates are acceptable or how stale exposure may be changes the design more than any technology pick.`},
+{short:`Per-second`,q:`About how many requests per second is 10 million requests a day, on average?`,
+ opts:[`~12`,`~115`,`~1,150`,`~11,500`],ans:1,
+ exp:`A day is about 86,400 seconds, roughly 10^5, so 10^7 / 10^5 = 100, about 115 exactly. Then multiply by a peak factor of 2 to 10.`},
+{short:`Stateless`,q:`Why keep application servers stateless?`,
+ opts:[`They use less memory`,`Any instance can serve any request, so instances can be added, removed or replaced freely`,`Stateless code is always faster`,`Load balancers require it`],ans:1,
+ exp:`With state in shared stores (database, Redis, object storage), horizontal scaling and failover are simple. Sticky state on one instance makes both hard.`},
+{short:`Cache writes`,q:`After updating an agreement in the database, what should the service usually do with its cache entry?`,
+ opts:[`Update the cache with the new value`,`Delete the cache key so the next read reloads it`,`Nothing; the TTL will handle it`,`Flush the whole cache`],ans:1,
+ exp:`Deleting avoids a race where a concurrent reader writes an older value back after your update. Waiting for the TTL leaves stale data for its whole duration.`},
+{short:`Stampede`,q:`A hot cache key expires and the database is flooded. Which fix targets the cause?`,
+ opts:[`A bigger database`,`A rebuild lock or request coalescing so only one request reloads the key`,`A longer connection timeout`,`More application servers`],ans:1,
+ exp:`The problem is many identical concurrent rebuilds. Letting one request rebuild while others wait or serve the stale value removes it; in the lab, 200 database queries became 1.`},
+{short:`Read your writes`,q:`A user creates a margin call and immediately reloads the page, which reads from an async replica. The call is missing. Fix?`,
+ opts:[`Increase the replica's memory`,`Route that user's reads to the leader for a short time after a write, or read critical data from the leader`,`Use eventual consistency everywhere`,`Disable caching`],ans:1,
+ exp:`Async replicas lag behind the leader. Read-your-writes routing hides the lag for the user who just wrote.`},
+{short:`Quorum`,q:`N = 3 replicas. Which setting guarantees that a read overlaps the latest successful write?`,
+ opts:[`W = 1, R = 1`,`W = 2, R = 1`,`W = 2, R = 2`,`W = 1, R = 2`],ans:2,
+ exp:`R + W must exceed N: 2 + 2 = 4 > 3, so every read set shares at least one replica with every write set.`},
+{short:`Hot key`,q:`Kafka events are keyed by counterparty and one counterparty produces 70% of the traffic. Adding partitions does not help. Why?`,
+ opts:[`Kafka limits partitions to 6`,`All messages with the same key go to the same partition, so one partition stays hot whatever the count`,`Consumers are too slow`,`The producer needs acks=all`],ans:1,
+ exp:`The key's hash decides the partition. Split the hot key (salting, a finer key) or give it dedicated capacity; know that splitting loses per-key ordering.`},
+{short:`CAP`,q:`During a network partition, what does CAP force a replicated system to choose?`,
+ opts:[`Between consistency and availability`,`Between latency and throughput`,`Between SQL and NoSQL`,`Between partitions and replicas`],ans:0,
+ exp:`With a partition, a node either refuses requests it cannot answer consistently, or answers and risks stale data. PACELC adds that without a partition you still trade latency against consistency.`},
+{short:`Kafka order`,q:`Which ordering does Kafka guarantee?`,
+ opts:[`Across the whole topic`,`Within one partition`,`Across all topics of a cluster`,`None at all`],ans:1,
+ exp:`Order is per partition. Key messages by the entity whose order matters so its messages land in the same partition.`},
+{short:`Exactly once`,q:`How do you get "exactly once" processing of payment events in practice?`,
+ opts:[`Use a message broker that promises exactly-once delivery over the network`,`At-least-once delivery plus idempotent processing (dedupe by message id in the same transaction as the effect)`,`Disable retries`,`Process each message twice and compare`],ans:1,
+ exp:`Networks force a choice between possible loss and possible duplicates. Choosing duplicates and deduping gives exactly-once effect, as the outbox lab showed: delivered 2, applied 1.`},
+{short:`Dual write`,q:`A service saves a margin call, then publishes an event to Kafka. What can go wrong?`,
+ opts:[`Nothing if both succeed`,`A crash between the two loses the event (or a retry duplicates it); use a transactional outbox`,`Kafka rejects events from databases`,`Postgres locks the topic`],ans:1,
+ exp:`Two systems cannot commit atomically without coordination. The outbox puts the event in the same local transaction as the row; a relay publishes it afterwards.`},
+{short:`Saga`,q:`A margin call settlement spans three services. Why use a saga instead of two-phase commit?`,
+ opts:[`Sagas are faster in every case`,`2PC blocks and couples the availability of all participants; a saga uses local transactions with compensating steps`,`2PC is not supported by Postgres`,`Sagas guarantee isolation`],ans:1,
+ exp:`Sagas trade isolation (intermediate states are visible) for availability and loose coupling. Make the states explicit and every step idempotent.`},
+{short:`Retries`,q:`Three service layers each retry failed calls 3 times. A dependency is down. How many calls can one user request cause at the bottom?`,
+ opts:[`9`,`12`,`64`,`3`],ans:2,
+ exp:`Each layer makes up to 4 attempts, and they multiply: 4 x 4 x 4 = 64. Retry at one layer, use jittered backoff and a retry budget, and add circuit breakers.`},
+{short:`Pool`,q:`200 requests per second each hold a database connection for 300 ms. About how many connections are needed?`,
+ opts:[`6`,`60`,`200`,`600`],ans:1,
+ exp:`Little's law: concurrency = arrival rate x time in system = 200 x 0.3 = 60. Cutting the hold time is usually better than enlarging the pool.`},
+{short:`Money type`,q:`How should a service store a margin call amount?`,
+ opts:[`double`,`float`,`A decimal type such as BigDecimal and NUMERIC(18,2), with currency`,`A string`],ans:2,
+ exp:`Binary floating point cannot represent most decimal fractions exactly (0.1 + 0.2 is not 0.3), so totals drift. Decimal types with explicit rounding keep money exact.`},
+{short:`URL shortener`,q:`Why does a 7-character base62 code suffice for a URL shortener storing about 180 billion URLs?`,
+ opts:[`Because 7 x 62 = 434`,`Because 62^7 is about 3.5 trillion possible codes`,`Because URLs are deleted after a year`,`It does not suffice`],ans:1,
+ exp:`62^7 is roughly 3.5 x 10^12, comfortably above 1.8 x 10^11. The harder part is generating ids without collisions, for example with a counter range per server.`},
+{short:`News feed`,q:`In a news feed, why not fan out on write for a celebrity with 50 million followers?`,
+ opts:[`It is illegal`,`One post would trigger 50 million feed writes; merge celebrity posts at read time instead (hybrid fan-out)`,`Celebrities post rarely`,`Caches cannot store feeds`],ans:1,
+ exp:`Fan-out on write suits normal users; for huge accounts the write amplification is too large, so their posts are pulled in when followers read their feed.`},
+{short:`Rate limiting`,q:`Why implement a distributed token bucket as one Redis Lua script?`,
+ opts:[`Lua is faster than Java`,`The read, refill, check and update must be atomic across all API instances`,`Redis cannot store numbers otherwise`,`Scripts never expire`],ans:1,
+ exp:`Separate read and write calls race: two instances can both see one token left and both spend it. A script runs atomically inside Redis.`},
+{short:`p99`,q:`After adding a cache, median latency drops from 6.5 ms to 0.3 ms but p99 stays near 9 ms. Why?`,
+ opts:[`The cache is broken`,`The slowest requests are still cache misses that go to the database`,`p99 cannot change`,`Redis is slower than Postgres`],ans:1,
+ exp:`A cache improves the common path; the tail is made of misses and other slow paths. Track and improve tail latency separately, for example by pre-warming hot keys.`}
+];
+
+/* ---------- DEBUG data ---------- */
+var CASES=[
+{title:`Database melts at 09:00`,
+ symptom:`09:00:00  agreement cache entries expire (TTL set at 08:00 warm-up)
+09:00:01  Postgres CPU 100%, 214 identical queries for agreement 812 in flight
+09:00:03  API p99 4.8 s, then recovers`,
+ file:`AgreementCache.java`,lang:`java`,code:`String v = redis.get(key);
+if (v == null) { v = db.loadAgreement(id); redis.setex(key, 3600, v); }   // look here`,
+ opts:[`Postgres needs more CPU`,`A cache stampede: every request that misses rebuilds the same key at once. Use a rebuild lock or early refresh, and jitter the TTLs so keys do not expire together`,`Redis is down`,`The TTL is too long`],ans:1,
+ exp:`All keys were warmed at the same time with the same TTL, so they expired together and every concurrent miss went to the database. In the lab a rebuild lock cut 200 queries to 1; random TTL jitter spreads expiries.`},
+{title:`Counterparty received three margin calls`,
+ symptom:`Gateway log:  POST /margin-calls -> timeout after 2 s (x2), then 201
+Database:     3 rows for agreement 812, same amount, 2.4 s apart
+Counterparty: "Why are you calling us for 7.5 million?"`,
+ opts:[`The database committed one row three times`,`The client retried a non-idempotent POST after timeouts. Require an Idempotency-Key and enforce it with a unique constraint`,`The gateway timeout is too short, raise it`,`Use GET instead of POST`],ans:1,
+ exp:`Timeouts do not mean failure; the first two requests succeeded but their responses were lost. A raised timeout only makes this rarer. With an idempotency key the lab stored 1 call for 3 (and for 20 concurrent) attempts.`},
+{title:`Balance doubled after a deploy`,
+ symptom:`Outbox relay restarted during deploy at 14:02
+Kafka: margin-calls-2 offsets 2 and 3 carry the same messageId
+Collateral balance CP-7: 5,000,000.00 (expected 2,500,000.00)`,
+ file:`CollateralConsumer.java`,lang:`java`,code:`for (var rec : consumer.poll(timeout)) {
+    balances.add(cp(rec), amount(rec));    // look here
+}
+consumer.commitSync();`,
+ opts:[`Kafka is configured wrongly`,`The consumer is not idempotent. Record processed message ids and apply the effect only for new ids, in the same transaction`,`The relay should never restart`,`Use acks=1`],ans:1,
+ exp:`An outbox relay gives at-least-once delivery: a crash between publishing and marking the row published sends the event again. The consumer must dedupe; in the lab the duplicate was delivered and ignored.`},
+{title:`One consumer is always behind`,
+ symptom:`Consumer group exposure-engine, topic exposures (6 partitions)
+partition 1 lag: 1,240,000      partitions 0,2,3,4,5 lag: < 100
+Adding consumers 7-12: they sit idle`,
+ opts:[`Consumers need more memory`,`A hot key: events are keyed by counterparty and one counterparty dominates, so one partition carries most of the traffic. Use a finer key or split the hot key; more consumers cannot help beyond the partition count`,`Kafka lost data`,`The topic needs compaction`],ans:1,
+ exp:`One partition is read by one consumer in a group, and the key decides the partition. The lab saw 8,989 of 12,000 messages in one partition when keyed by counterparty.`},
+{title:`Timeouts with an idle database`,
+ symptom:`HikariPool-1 - Connection is not available, request timed out after 1000ms (total=5, active=5, idle=0, waiting=45)
+Postgres: 5 sessions, all "idle in transaction", CPU 3%`,
+ file:`MarginService.java`,lang:`java`,code:`@Transactional
+public MarginCall issue(Agreement a) {
+    var price = pricingClient.revalue(a);   // 300 ms HTTP call, look here
+    return calls.save(MarginCall.of(a, price));
+}`,
+ opts:[`Raise the pool to 500 connections`,`The transaction holds a connection during a slow remote call. Call pricing before the transaction and keep transactions short`,`Postgres is too slow`,`Use a read replica`],ans:1,
+ exp:`"Idle in transaction" with a full pool means connections are held while waiting for something else. In the lab, moving the remote call outside took 34 timeouts to 0.`},
+{title:`Retry storm`,
+ symptom:`Pricing service down for 40 s at 11:20
+Requests reaching pricing: 64x normal, in waves every 1 s exactly
+Pricing cannot recover while the waves continue`,
+ opts:[`Pricing needs autoscaling`,`Retries at several layers multiply and fire in lockstep. Retry at one layer, use exponential backoff with jitter and a retry budget, and add a circuit breaker`,`Disable all retries forever`,`Increase timeouts to 60 s`],ans:1,
+ exp:`Three layers with three retries make up to 64 attempts, and fixed 1-second delays synchronise clients into waves. Jitter spreads them; a circuit breaker stops calling a failing dependency.`},
+{title:`The call disappears after creating it`,
+ symptom:`POST /margin-calls -> 201 {id: 9812}
+GET  /margin-calls/9812 (200 ms later) -> 404
+GET  /margin-calls/9812 (3 s later)   -> 200`,
+ opts:[`The id generator is wrong`,`Reads go to an async replica that lags behind the leader. Read the user's own recent writes from the leader (read-your-writes)`,`The cache TTL is too short`,`The 201 was a lie`],ans:1,
+ exp:`Asynchronous replication lag makes a just-written row invisible on followers for a moment. Route post-write reads to the leader or wait for the replica to catch up to the write's position.`},
+{title:`Totals off by a cent`,
+ symptom:`Reconciliation with custodian, 2026-11-10
+our total:        12,500,000.009999998
+custodian total:  12,500,000.01
+break: 1 of 4,812 lines`,
+ file:`Exposure.java`,lang:`java`,code:`double total = 0;
+for (Position p : positions) total += p.value();   // look here`,
+ opts:[`The custodian rounds wrongly`,`Money is summed in binary floating point, which cannot represent most decimal fractions. Use BigDecimal and NUMERIC with an explicit rounding rule`,`Use float instead of double`,`Round the final total to two places and move on`],ans:1,
+ exp:`Floating point errors accumulate over thousands of additions. Decimal arithmetic with stated scale and rounding gives results that reconcile exactly.`},
+{title:`Rate limiter lets bursts through`,
+ symptom:`Limit: 5 requests/s per client, 6 API instances
+Observed for client-42: 27 requests accepted in the same second`,
+ file:`RateLimiter.java`,lang:`java`,code:`long count = redis.get(key) == null ? 0 : Long.parseLong(redis.get(key));
+if (count < 5) { redis.incr(key); return ALLOW; }    // look here`,
+ opts:[`Redis is too slow`,`Read-then-write is not atomic: concurrent requests on different instances all read the same count. Do the check and update atomically (a Lua script or INCR first, then compare)`,`Each instance needs its own limit`,`Use a database instead of Redis`],ans:1,
+ exp:`Between the GET and the INCR, other instances read the old value too. Atomic operations inside Redis make the limit hold across all instances, as in the lab's token bucket.`},
+{title:`Events out of order`,
+ symptom:`Collateral service received for CP-7:
+  CallSettled  (offset 811, partition 4)
+  CallIssued   (offset 102, partition 1)
+Status ended as ISSUED for a settled call.`,
+ file:`EventPublisher.java`,lang:`java`,code:`producer.send(new ProducerRecord<>("margin-events", UUID.randomUUID().toString(), json));   // look here`,
+ opts:[`Kafka reordered a partition`,`Each event gets a random key, so events for one call land in different partitions with no ordering between them. Key by the call or counterparty`,`The consumer is too fast`,`Use more partitions`],ans:1,
+ exp:`Kafka orders messages only within a partition. Keying by the entity whose order matters keeps its events in one partition, in order.`}
+];

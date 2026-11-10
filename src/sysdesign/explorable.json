@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "title": "System design by the numbers",
+  "subtitle": "Queues, caches, storage, quorums, retries and pools: the arithmetic behind the lab results.",
+  "theme": "lab",
+  "seed": 11,
+  "intro": {
+    "kicker": "System design explorable",
+    "question": "Which numbers decide a design before you draw a single box?",
+    "body": [
+      "Six short experiments. In each one you **predict** first, then watch the model, then change the inputs yourself.",
+      "The queueing curve uses the simple single-server approximation, latency = service time / (1 - utilisation); real systems differ in detail but bend the same way."
+    ]
+  },
+  "model": {
+    "variables": [
+      { "id": "arrivalRps", "label": "Requests per second", "min": 1, "max": 99, "default": 50, "step": 1, "format": "int" },
+      { "id": "serviceMs", "label": "Service time (ms)", "min": 1, "max": 50, "default": 10, "step": 1, "format": "int", "unit": "ms" },
+      { "id": "readRps", "label": "Reads per second", "min": 100, "max": 20000, "default": 2000, "step": 100, "format": "int" },
+      { "id": "hitRatio", "label": "Cache hit ratio", "min": 0, "max": 0.999, "default": 0.9, "step": 0.001, "format": "pct1" },
+      { "id": "callsPerDay", "label": "Records per day", "min": 1000, "max": 1000000, "default": 5000, "step": 1000, "format": "compact" },
+      { "id": "bytesPerRecord", "label": "Bytes per record", "min": 100, "max": 10000, "default": 2000, "step": 100, "format": "int" },
+      { "id": "years", "label": "Years kept", "min": 1, "max": 10, "default": 1, "step": 1, "format": "int" },
+      { "id": "replicas", "label": "Replicas (N)", "min": 1, "max": 7, "default": 3, "step": 1, "format": "int" },
+      { "id": "w", "label": "Write quorum (W)", "min": 1, "max": 7, "default": 2, "step": 1, "format": "int" },
+      { "id": "r", "label": "Read quorum (R)", "min": 1, "max": 7, "default": 2, "step": 1, "format": "int" },
+      { "id": "retries", "label": "Retries per layer", "min": 0, "max": 5, "default": 3, "step": 1, "format": "int" },
+      { "id": "layers", "label": "Layers that retry", "min": 1, "max": 5, "default": 1, "step": 1, "format": "int" },
+      { "id": "poolRps", "label": "Requests per second", "min": 10, "max": 1000, "default": 200, "step": 10, "format": "int" },
+      { "id": "holdMs", "label": "Connection hold time (ms)", "min": 5, "max": 1000, "default": 300, "step": 5, "format": "int", "unit": "ms" }
+    ],
+    "formulas": [
+      { "id": "capacity", "expr": "1000 / serviceMs", "label": "Capacity", "format": "int", "unit": "req/s" },
+      { "id": "util", "expr": "min(0.99, arrivalRps / capacity)", "label": "Utilisation", "format": "pct" },
+      { "id": "latency", "expr": "serviceMs / (1 - util)", "label": "Average latency", "format": "int", "unit": "ms" },
+      { "id": "hits", "expr": "readRps * hitRatio", "format": "int" },
+      { "id": "dbQps", "expr": "readRps * (1 - hitRatio)", "label": "Database reads/s", "format": "int" },
+      { "id": "storageGb", "expr": "callsPerDay * bytesPerRecord * 365 * years / 1000000000", "label": "Storage", "format": "dp1", "unit": "GB" },
+      { "id": "overlap", "expr": "r + w", "format": "int" },
+      { "id": "consistent", "expr": "if(r + w > replicas, 1, 0)", "format": "int" },
+      { "id": "attempts", "expr": "pow(1 + retries, layers)", "label": "Calls at the bottom", "format": "int" },
+      { "id": "connections", "expr": "poolRps * holdMs / 1000", "label": "Connections needed", "format": "int" }
+    ]
+  },
+  "steps": [
+    {
+      "id": "queueing",
+      "title": "Latency explodes near full utilisation",
+      "kicker": "Queueing",
+      "body": [
+        "One worker takes [[serviceMs]] per request, so it can serve {capacity} requests a second. At [[arrivalRps]] requests a second its ((utilisation)) is {util}, and the average request takes {latency} including waiting.",
+        "This is why services are sized for 60-70% utilisation at peak, not 100%."
+      ],
+      "start": { "arrivalRps": 50, "serviceMs": 10 },
+      "visuals": [
+        { "kind": "line", "title": "Latency by utilisation",
+          "x": { "id": "u", "from": 0, "to": 0.98, "label": "Utilisation", "format": "pct" },
+          "series": [ { "label": "Average latency (ms)", "y": "serviceMs / (1 - u)", "color": "accent" } ],
+          "marker": "util", "markerLabel": "now", "yMax": 200, "yLabel": "ms" },
+        { "kind": "number", "items": [ { "label": "Utilisation", "value": "util", "format": "pct" }, { "label": "Average latency", "value": "latency", "format": "int", "unit": "ms" } ] }
+      ],
+      "controls": [ { "kind": "slider", "var": "arrivalRps" }, { "kind": "slider", "var": "serviceMs" } ],
+      "predict": {
+        "prompt": "Traffic rises from 50 to 90 requests a second (utilisation 50% to 90%). Average latency goes from 20 ms to about…",
+        "options": [
+          { "text": "36 ms: 80% more traffic, 80% more latency", "why": "That is the linear intuition. Waiting time grows with 1 / (1 - utilisation), which climbs steeply near 100%." },
+          { "text": "100 ms: five times worse", "correct": true, "why": "10 ms / (1 - 0.9) = 100 ms. The last 10% of capacity costs the most latency." },
+          { "text": "Still about 20 ms, the worker is not full yet", "why": "Requests arrive at random, so queues form well before 100%." }
+        ],
+        "set": { "arrivalRps": "90" },
+        "expect": "latency > 90 && latency < 110",
+        "notice": "At {util} the average is {latency}. Push towards 99% and it heads off the chart; that is the hockey stick behind most latency incidents."
+      },
+      "takeaway": "Latency grows like 1 / (1 - utilisation): keep headroom, and scale on latency or queue depth, not only CPU."
+    },
+    {
+      "id": "cache",
+      "title": "The last few per cent of hit ratio matter most",
+      "kicker": "Caching",
+      "body": [
+        "[[readRps]] reads a second with a hit ratio of [[hitRatio]] leaves {dbQps} reads a second for the database.",
+        "The lab measured an 85% hit ratio for agreement terms."
+      ],
+      "start": { "readRps": 2000, "hitRatio": 0.9 },
+      "visuals": [
+        { "kind": "bars", "title": "Where reads are served",
+          "bars": [ { "label": "Cache", "value": "hits", "color": "teal" }, { "label": "Database", "value": "dbQps", "color": "amber", "alert": "dbQps > 500" } ],
+          "format": "int" },
+        { "kind": "number", "items": [ { "label": "Database reads/s", "value": "dbQps", "format": "int" } ] }
+      ],
+      "controls": [ { "kind": "slider", "var": "hitRatio" }, { "kind": "slider", "var": "readRps" } ],
+      "predict": {
+        "prompt": "The hit ratio improves from 90% to 99%. How does database load change?",
+        "options": [
+          { "text": "About 10% lower", "why": "The hit ratio only rose by 9 points, but what matters is the miss ratio, which fell from 10% to 1%." },
+          { "text": "About 90% lower: ten times fewer reads", "correct": true, "why": "Misses fall from 10% to 1% of traffic, so the database sees a tenth of the reads." },
+          { "text": "Unchanged, the database still serves the misses", "why": "It does, but there are ten times fewer misses." }
+        ],
+        "set": { "hitRatio": "0.99" },
+        "expect": "dbQps > 15 && dbQps < 25",
+        "notice": "The database now serves {dbQps} reads a second. Think in miss ratio: going from 99% to 99.9% cuts it by ten again."
+      },
+      "takeaway": "Database load follows the miss ratio, so small gains near 100% hit ratio give large savings."
+    },
+    {
+      "id": "storage",
+      "title": "Storage adds up over years",
+      "kicker": "Estimates",
+      "body": [
+        "[[callsPerDay]] records a day of [[bytesPerRecord]] bytes, kept for [[years]] years, need about {storageGb}."
+      ],
+      "start": { "callsPerDay": 5000, "bytesPerRecord": 2000, "years": 1 },
+      "visuals": [
+        { "kind": "number", "items": [ { "label": "Storage", "value": "storageGb", "format": "dp1", "unit": "GB" }, { "label": "Per day", "value": "callsPerDay * bytesPerRecord / 1000000", "format": "dp1", "unit": "MB" } ] },
+        { "kind": "gauge", "title": "Fits on one database node?", "value": "storageGb", "max": 4000, "label": "GB",
+          "zones": [ { "to": 1000, "color": "green", "label": "comfortable" }, { "to": 2000, "color": "amber", "label": "plan ahead" }, { "to": 4000, "color": "red", "label": "partition or archive" } ] }
+      ],
+      "controls": [ { "kind": "slider", "var": "callsPerDay" }, { "kind": "slider", "var": "bytesPerRecord" }, { "kind": "slider", "var": "years" } ],
+      "predict": {
+        "prompt": "Volume grows 100 times (500,000 records a day) and records are kept 5 years. Total storage is about…",
+        "options": [
+          { "text": "18 GB", "why": "That would be 5 years at the original volume." },
+          { "text": "1.8 TB", "correct": true, "why": "500,000 x 2 KB x 365 x 5 = about 1,825 GB." },
+          { "text": "180 TB", "why": "One power of ten too many: check the units step by step." }
+        ],
+        "set": { "callsPerDay": "500000", "years": "5" },
+        "expect": "storageGb > 1700 && storageGb < 1900",
+        "notice": "About {storageGb}: still one node, but time to plan archiving or partitioning. Audit events often outweigh the business rows."
+      },
+      "takeaway": "Multiply per-day volume by record size and retention; the result decides between one node, archiving and partitioning."
+    },
+    {
+      "id": "quorum",
+      "title": "When quorums stop overlapping",
+      "kicker": "Replication",
+      "body": [
+        "With [[replicas]] replicas, writes wait for [[w]] and reads ask [[r]]. R + W is {overlap}; reads are guaranteed to see the latest write only when it is greater than N."
+      ],
+      "start": { "replicas": 3, "w": 2, "r": 2 },
+      "visuals": [
+        { "kind": "bars", "title": "R + W against N",
+          "bars": [ { "label": "R + W", "value": "overlap", "color": "teal", "alert": "overlap <= replicas" }, { "label": "N", "value": "replicas", "color": "grey" } ],
+          "format": "int" },
+        { "kind": "number", "items": [ { "label": "Writes survive failed replicas", "value": "max(0, replicas - w)", "format": "int" }, { "label": "Reads survive failed replicas", "value": "max(0, replicas - r)", "format": "int" } ] }
+      ],
+      "controls": [ { "kind": "stepper", "var": "replicas" }, { "kind": "stepper", "var": "w" }, { "kind": "stepper", "var": "r" } ],
+      "predict": {
+        "prompt": "To make writes faster, the team sets W = 1 and keeps R = 2, N = 3. What do they lose?",
+        "options": [
+          { "text": "Nothing: R = 2 still reads two replicas", "why": "Two replicas read and one written can miss each other: 1 + 2 = 3 is not greater than 3." },
+          { "text": "The guarantee that reads see the latest write", "correct": true, "why": "R + W = 3 equals N, so a read set and a write set may not share a replica." },
+          { "text": "Writes stop when one replica is down", "why": "The opposite: with W = 1 writes survive two failed replicas." }
+        ],
+        "set": { "w": "1" },
+        "expect": "consistent == 0",
+        "notice": "R + W is {overlap}, not above N = {replicas}: reads can be stale. The red bar marks the broken guarantee."
+      },
+      "takeaway": "Keep R + W greater than N when reads must see the latest write; trade W and R against latency and failure tolerance."
+    },
+    {
+      "id": "retries",
+      "title": "Retries multiply across layers",
+      "kicker": "Resilience",
+      "body": [
+        "Each layer retries [[retries]] times, and [[layers]] layers retry. When the bottom dependency is down, one user request becomes {attempts} calls to it."
+      ],
+      "start": { "retries": 3, "layers": 1 },
+      "visuals": [
+        { "kind": "timeline", "title": "Calls reaching each layer", "frames": "layers + 1",
+          "value": "pow(1 + retries, k)", "label": "Layer {k}: {value|int} calls", "display": "bars", "autoplay": false },
+        { "kind": "number", "items": [ { "label": "Calls at the bottom", "value": "attempts", "format": "int" } ] }
+      ],
+      "controls": [ { "kind": "stepper", "var": "retries" }, { "kind": "stepper", "var": "layers" } ],
+      "predict": {
+        "prompt": "Three layers each retry 3 times (gateway, API, service). The database is down. How many calls can one user request produce?",
+        "options": [
+          { "text": "9", "why": "That adds the retries; they multiply, because every attempt at one layer triggers a full set below it." },
+          { "text": "12", "why": "Close to adding attempts per layer, but each layer's attempts fan out below." },
+          { "text": "64", "correct": true, "why": "Each layer makes up to 4 attempts: 4 x 4 x 4 = 64." }
+        ],
+        "set": { "layers": "3" },
+        "expect": "attempts == 64",
+        "notice": "{attempts} calls for one request: a retry storm. Retry at one layer, add jittered backoff and a retry budget."
+      },
+      "takeaway": "Retry in one place, with backoff, jitter and a budget; retries at every layer multiply."
+    },
+    {
+      "id": "littles-law",
+      "title": "Little's law sizes the pool",
+      "kicker": "Capacity",
+      "body": [
+        "[[poolRps]] requests a second, each holding a connection for [[holdMs]], need about {connections} connections at once (rate x time)."
+      ],
+      "start": { "poolRps": 200, "holdMs": 300 },
+      "visuals": [
+        { "kind": "compare", "title": "Hold the connection during the remote call, or not",
+          "scenarios": [
+            { "label": "Held for 300 ms", "set": { "holdMs": "300" }, "color": "red" },
+            { "label": "Held for 20 ms", "set": { "holdMs": "20" }, "color": "teal" }
+          ],
+          "metrics": [ { "label": "Connections needed", "value": "connections", "format": "int", "better": "lower" } ] },
+        { "kind": "number", "items": [ { "label": "Connections needed", "value": "connections", "format": "int" } ] }
+      ],
+      "controls": [ { "kind": "slider", "var": "poolRps" }, { "kind": "slider", "var": "holdMs" } ],
+      "predict": {
+        "prompt": "The remote call moves out of the transaction, so each request holds its connection for 20 ms instead of 300 ms. How many connections are needed now?",
+        "options": [
+          { "text": "About 60, the traffic did not change", "why": "Concurrency depends on both rate and time held; the time fell fifteen-fold." },
+          { "text": "About 4", "correct": true, "why": "200 x 0.02 s = 4 connections, which fits easily in a pool of 10." },
+          { "text": "About 200, one per request", "why": "Only requests in flight at the same moment need a connection." }
+        ],
+        "set": { "holdMs": "20" },
+        "expect": "connections == 4",
+        "notice": "{connections} connections. In the lab the same change took 34 timeouts to 0 with a pool of 5."
+      },
+      "takeaway": "Connections needed = rate x hold time: shorten the hold time before growing the pool."
+    }
+  ],
+  "glossary": [
+    { "term": "utilisation", "definition": "The share of time a server is busy. Queueing delay grows sharply as it approaches 100%." }
+  ],
+  "wrapUp": {
+    "heading": "What the numbers say",
+    "body": [
+      "Latency bends sharply near full utilisation, database load follows the cache miss ratio, storage is volume x size x retention, quorums need R + W greater than N, retries multiply across layers, and pool size follows rate x hold time.",
+      "Each of these explains a lab result and a classic incident. Bring the arithmetic into design reviews and interviews; it turns opinions into decisions."
+    ],
+    "next": [
+      "In step 1, find the highest traffic that keeps latency under 30 ms.",
+      "In step 2, find the hit ratio that keeps the database under 100 reads a second at 20,000 reads.",
+      "In step 5, how many layers can retry once each before one request becomes 8 calls?"
+    ]
+  }
+}
