@@ -1,0 +1,64 @@
+# Study pages
+
+Self-contained HTML study pages, one subject each, in the "… in Four Views" format
+(Learn, Build or Lab, Quiz, Debug), with extra tabs built from NthView views.
+
+| Page | Extra tabs | Source |
+| :- | :- | :- |
+| `spring-in-four-views.html` | none | edited directly (no build step) |
+| `angular-in-four-views.html` | Flow (Sequence) | `src/angular/` |
+| `playwright-in-four-views.html` | Flow (Sequence) | `src/playwright/` |
+| `git-and-gerrit-in-four-views.html` | Flow (Sequence) | `src/git/` |
+| `better-english-in-four-views.html` | Town (Courier) | `src/english/` |
+| `devops-in-four-views.html` | Flow (Sequence) | `src/devops/` |
+| `aws-ai-practitioner-in-four-views.html` | Explore (Explorable) | `src/aif/` |
+| `cyber-security-in-five-views.html` | Flow (Sequence), Roadmap | `src/cyber/` |
+| `cucumber-bdd-in-four-views.html` | Flow (Sequence) | `src/cucumber/` |
+
+The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
+
+## Rebuild
+
+```sh
+./build-all.sh
+```
+
+Then open the HTML files in a browser. Never edit a generated page by hand; change its
+source and rebuild. Each page's source is either:
+
+- `data.js` (concepts, lab steps, quiz, debug cases) plus `build.js`, which drops the data
+  into a shared engine template; or
+- `<name>-base.html`, the page before any extra tab, for pages that are edited directly.
+
+Extra tabs are NthView views: a JSON file (`sequence.json`, `explorable.json`,
+`courier.json`) validated and embedded by `src/embed/embed.js`, which inlines the view's
+`validate.js` and `view.js` from the NthView repository.
+
+Validate a view's JSON before rebuilding, for example:
+
+```sh
+.tools/node/bin/node src/vendor/nthview/skills/nthview-sequence/scripts/validate.js src/devops/sequence.json
+```
+
+## Restoring the tools (not in git)
+
+- **NthView** (`src/vendor/nthview`):
+  `git clone https://github.com/patrickp1702/NthView.git src/vendor/nthview && git -C src/vendor/nthview checkout 7d393c3`
+- **Node.js** (`.tools/node`): any Node 22 or newer works; `build-all.sh` falls back to `node`
+  on the PATH. The copy here is Node 24.22.2 for macOS arm64 from nodejs.org.
+
+## Labs
+
+`src/labs/` holds the projects used to check the lab steps against real output:
+
+- `spring/`: the Spring page lab (Spring Boot 4.1.2). `./mvnw test`
+- `cucumber/`: the Cucumber page lab (Cucumber JVM 8.0.4). `./mvnw clean test`
+- `book-tracker/`: the Angular page lab (Angular 22.2). `npm install`, then `npx ng test --watch=false`
+- `pw/`: the Playwright lab tests and a small stand-in app. `npm install`, `npx playwright install`, `npx playwright test`
+
+## Checking a page
+
+`src/harness/harness.js` clicks through every view in headless Chrome and reports counts,
+scores and errors. Inject it into a copy of a page with
+`<script src="harness.js"></script>` right after `<body>` and load it with
+`--dump-dom`; the result appears in `<pre id="harness-result">`.

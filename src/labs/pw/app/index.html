@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Book tracker</title></head>
+<body><app-root><nav><a href="/" data-link>Books</a> <a href="/add" data-link>Add</a></nav><main id="outlet"></main></app-root>
+<script>
+// Stand-in for the Angular book tracker: same DOM as the Angular lab's steps 3-6.
+let books = null;
+const defaults = [
+  { id: 1, title: 'Dune', author: 'Frank Herbert', read: true },
+  { id: 2, title: 'Neuromancer', author: 'William Gibson', read: false },
+];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load() {
+  if (books) return;
+  try { const r = await fetch('/api/books'); books = r.ok ? await r.json() : defaults.map(b => ({...b})); }
+  catch { books = defaults.map(b => ({...b})); }
+}
+function list() {
+  const unread = books.filter(b => !b.read).length;
+  return `<h2>My books (${unread} unread)</h2><ul>` + (books.length ? books.map(b =>
+    `<li><label><input type="checkbox" data-id="${b.id}" ${b.read ? 'checked' : ''}> ${esc(b.title)} <small>by ${esc(b.author)}</small></label></li>`).join('')
+    : '<li>No books yet.</li>') + '</ul>';
+}
+function addForm() {
+  return `<form><label>Title <input name="title"></label><small id="err" hidden>Title needs at least 2 characters.</small>
+  <label>Author <input name="author"></label><button type="submit" disabled>Add book</button></form>`;
+}
+async function render() {
+  await load();
+  const o = document.getElementById('outlet');
+  if (location.pathname === '/add') {
+    o.innerHTML = addForm();
+    const f = o.querySelector('form'), t = f.title, a = f.author, err = o.querySelector('#err'), btn = f.querySelector('button');
+    let touched = false;
+    const check = () => { const bad = t.value.trim().length < 2; err.hidden = !(touched && bad); btn.disabled = bad || !a.value.trim(); };
+    t.addEventListener('input', check); a.addEventListener('input', check);
+    t.addEventListener('blur', () => { touched = true; check(); });
+    f.addEventListener('submit', e => { e.preventDefault(); books.push({ id: Date.now(), title: t.value, author: a.value, read: false }); go('/'); });
+  } else {
+    o.innerHTML = list();
+    o.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
+      setTimeout(() => { const b = books.find(x => x.id == cb.dataset.id); b.read = !b.read; render(); }, 50);
+    }));
+  }
+}
+function go(p) { history.pushState({}, '', p); render(); }
+document.addEventListener('click', e => { const l = e.target.closest('[data-link]'); if (l) { e.preventDefault(); go(l.getAttribute('href')); } });
+addEventListener('popstate', render);
+render();
+</script></body></html>

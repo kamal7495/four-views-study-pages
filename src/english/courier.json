@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "title": "Clearwater",
+  "subtitle": "A tiny town where every resident is one habit of clear workplace English",
+  "theme": "dusk",
+  "courier": {
+    "name": "Rhea",
+    "role": "You are Rhea, the new courier of Clearwater. Every email, chat message and meeting line in town passes through your bag, and the residents will teach you what makes each one land."
+  },
+  "companion": { "kind": "cat", "name": "Comma" },
+  "postmaster": {
+    "name": "Postmaster Grace",
+    "portrait": { "skin": "#c98e6b", "hair": "#2b2420", "hairStyle": "bun", "top": "#5b6fb3", "accessory": "glasses" },
+    "opening": {
+      "heading": "Welcome to Clearwater, Rhea",
+      "paragraphs": [
+        "In Clearwater nobody writes to impress. They write so the reader understands at once and knows what to do next. Each resident looks after one habit: the right tense, the small words, a polite but clear request, a sentence that says one thing.",
+        "Your bag already holds the first letters. The checklist shows what is waiting, with a hint for each. Walk round, say hello, and carry the mail. If you hand something to the wrong person, they will tell you why it is not theirs."
+      ],
+      "signoff": "Grace, Postmaster"
+    },
+    "closing": {
+      "heading": "Every errand delivered",
+      "paragraphs": [
+        "Rhea, you have met every habit in town. Next time you write an email or speak in a meeting, picture the street: the main point first, the right tense, the small words in place, and a request that is polite and clear.",
+        "Here is everything you carried, in one place."
+      ],
+      "signoff": "Grace"
+    }
+  },
+  "districts": [
+    { "id": "grammar-garden", "name": "Grammar Garden", "blurb": "Correctness: tenses, articles, countable and uncountable nouns, and prepositions.", "color": "#7aa35a", "props": ["garden", "tree", "fountain", "well"] },
+    { "id": "email-street", "name": "Email Street", "blurb": "Writing: one idea per sentence, linking words and punctuation, and sharper word choice.", "color": "#5b8fc9", "props": ["library", "house", "lamp", "crates"] },
+    { "id": "meeting-hall", "name": "Meeting Hall", "blurb": "Speaking and tone: polite requests, disagreeing well, and modal verbs for how sure you are.", "color": "#c9785b", "props": ["tower", "market", "signpost", "bakery"] }
+  ],
+  "residents": [
+    { "id": "tessa", "name": "Tessa", "role": "the timekeeper", "district": "grammar-garden", "personality": "Checks every clock twice and dates every sentence.",
+      "portrait": { "skin": "#e0ac85", "hair": "#6b3e26", "hairStyle": "long", "top": "#3f7d5c", "accessory": "glasses" },
+      "knows": "I look after **tenses**. Use the **past simple** for finished times (yesterday, last week) and the **present perfect** for results that matter now or time that is still running (since, for, already, yet).",
+      "greeting": "Hello! Quick test: \"I have finished the report yesterday.\" Wrong, because yesterday is a finished time. \"I finished it yesterday\" is right.",
+      "smallTalk": ["\"I have worked here since 2019\": since needs the present perfect, because the time has not ended.", "\"Did you send it yet?\" sounds American; \"Have you sent it yet?\" works everywhere."] },
+    { "id": "arthur", "name": "Arthur", "role": "the counter", "district": "grammar-garden", "personality": "Counts everything, including things you cannot count.",
+      "portrait": { "skin": "#f1c7a4", "hair": "#a9a39a", "hairStyle": "short", "top": "#8a5a3c", "accessory": "bowtie" },
+      "knows": "I look after **articles and uncountable nouns**. Use \"a\" or \"an\" by sound, \"the\" for something both people know, and no article for general ideas. Information, advice, feedback and equipment are uncountable: no \"a\", no plural.",
+      "greeting": "Welcome! Never \"an information\" or \"feedbacks\". Say \"some information\" and \"some feedback\", or \"a piece of advice\".",
+      "smallTalk": ["\"An hour\" and \"a user\": it is the first sound that counts, not the letter.", "\"The data is ready\" is normal at work, even though data was once plural."] },
+    { "id": "pria", "name": "Pria", "role": "the bridge builder", "district": "grammar-garden", "personality": "Knows exactly which little word joins which big one.",
+      "portrait": { "skin": "#b27a55", "hair": "#1e1a18", "hairStyle": "bob", "top": "#c4a13a", "accessory": "scarf" },
+      "knows": "I look after **prepositions and fixed pairs**. Some verbs take one (responsible for, depend on, interested in) and some take none at all (discuss the issue, contact the team, attend the meeting).",
+      "greeting": "Hi! Never \"discuss about\" or \"contact to\". Those verbs take the object directly.",
+      "smallTalk": ["On Monday, in March, at 3 pm: on for days, in for months and years, at for times.", "\"Married to\", \"good at\", \"different from\": learn them as pairs, like a word that comes with its partner."] },
+    { "id": "sol", "name": "Sol", "role": "the sentence smith", "district": "email-street", "personality": "Builds sentences like furniture: one job, no wobble.",
+      "portrait": { "skin": "#8d5b3e", "hair": "#2a1d16", "hairStyle": "cap", "top": "#2f5d8a", "accessory": "apron" },
+      "knows": "I build **clear sentences**: one main idea each, the subject and verb close to the start, and the main point first. Split a sentence when it carries two ideas.",
+      "greeting": "Hello! Put the news first: \"The release moves to Thursday\" before the five reasons why.",
+      "smallTalk": ["Active voice says who did it: \"We fixed the bug\", not \"The bug was fixed by us\".", "If you need to breathe in the middle of reading a sentence aloud, it is probably two sentences."] },
+    { "id": "linda", "name": "Linda", "role": "the linker", "district": "email-street", "personality": "Ties ideas together with exactly the right knot.",
+      "portrait": { "skin": "#e8b48f", "hair": "#c4682f", "hairStyle": "curly", "top": "#6a4c93", "accessory": "flower" },
+      "knows": "I look after **linking words and punctuation**. Because gives a reason, so gives a result, however gives a contrast. Two full sentences need a full stop or a semicolon between them, not just a comma.",
+      "greeting": "Hi! \"The build failed, we rolled back\" needs a stronger knot: \"The build failed, so we rolled back.\"",
+      "smallTalk": ["\"However\" after a full stop or semicolon, with a comma after it: \"It works; however, it is slow.\"", "Too many links make a maze. Two or three per paragraph is plenty."] },
+    { "id": "vic", "name": "Vic", "role": "the word picker", "district": "email-street", "personality": "Keeps a jar of precise words and throws out filler.",
+      "portrait": { "skin": "#f3cfb3", "hair": "#3b2a20", "hairStyle": "short", "top": "#3a7a7a", "accessory": "glasses" },
+      "knows": "I look after **better words**. Prefer a precise verb to a vague one plus a noun: \"decide\" not \"take a decision on\", \"check\" not \"do a check of\". Cut filler such as \"basically\" and \"just\".",
+      "greeting": "Hello! \"We will do the analysis of the logs\" becomes \"We will analyse the logs\". Shorter and stronger.",
+      "smallTalk": ["\"Very big\" is \"huge\", \"very important\" is \"critical\": one strong word beats two weak ones.", "Choose the plain word: \"use\" not \"utilise\", \"help\" not \"facilitate\"."] },
+    { "id": "polly", "name": "Polly", "role": "the diplomat", "district": "meeting-hall", "personality": "Can say no to a director and still be invited to lunch.",
+      "portrait": { "skin": "#d29a76", "hair": "#4a2c2a", "hairStyle": "long", "top": "#b3475b", "accessory": "scarf" },
+      "knows": "I look after **tone**. Soften requests with could, would and please, give a reason, and make the ask and the deadline clear. Polite does not mean vague.",
+      "greeting": "Hi! \"Send me the logs\" is an order. \"Could you send me the logs by 3 pm? I need them for the incident review\" is a request people are happy to answer.",
+      "smallTalk": ["\"Per my last email\" sounds annoyed in English. Try \"As I mentioned on Monday\".", "Thank people for the specific thing they did, not just \"thanks for everything\"."] },
+    { "id": "sky", "name": "Sky", "role": "the speaker", "district": "meeting-hall", "personality": "Speaks slowly on purpose and is never interrupted twice.",
+      "portrait": { "skin": "#6f4a33", "hair": "#141110", "hairStyle": "short", "top": "#d08a2c", "accessory": "headset" },
+      "knows": "I look after **speaking in meetings**: state the point first, then the reason, and use set phrases to join in, disagree or check understanding.",
+      "greeting": "Hello! To join in: \"Can I add something here?\" To check: \"So, if I understand correctly, …\"",
+      "smallTalk": ["Disagree with the idea, not the person: \"I see it differently, because …\"", "Pausing is fine. Rushing to fill silence is what makes speech hard to follow."] },
+    { "id": "morgan", "name": "Morgan", "role": "the forecaster", "district": "meeting-hall", "personality": "Never says \"definitely\" without evidence.",
+      "portrait": { "skin": "#f0c09a", "hair": "#7a5a3a", "hairStyle": "bob", "top": "#4a6b8a", "accessory": "hat" },
+      "knows": "I look after **conditionals and modals**. No \"will\" after \"if\": \"If the build fails, we will roll back.\" Modals show how sure you are: must (certain), should (expected), might or could (possible).",
+      "greeting": "Hi! \"If it will rain\" is wrong in English; \"if it rains\" is right. The \"will\" goes in the other half.",
+      "smallTalk": ["\"If I were the manager, I would approve it\": past form for an imagined situation.", "\"It should be fixed by Friday\" promises less than \"It will be fixed by Friday\". Choose on purpose."] }
+  ],
+  "errands": [
+    {
+      "id": "letter-tessa", "kind": "letter", "title": "A letter about time", "to": "tessa",
+      "hint": "Tessa keeps the clocks in Grammar Garden.",
+      "letter": {
+        "heading": "When did it happen?",
+        "paragraphs": [
+          "Dear Tessa, a colleague wrote \"I have deployed the fix yesterday\" and then \"I work here since 2019\". Both sounded wrong, but I could not say why.",
+          "Could you explain when to use the past simple and when the present perfect?"
+        ],
+        "signoff": "A confused reviewer"
+      },
+      "check": {
+        "question": "Which sentence is correct?",
+        "options": [
+          { "text": "I deployed the fix yesterday.", "correct": true, "why": "Yesterday is a finished time, so it takes the past simple." },
+          { "text": "I have deployed the fix yesterday.", "why": "The present perfect cannot take a finished time such as yesterday." },
+          { "text": "I was deploying the fix yesterday.", "why": "Grammatical, but it describes an action in progress, not a finished one." }
+        ]
+      },
+      "teaches": "Past simple for finished times; present perfect for results now and time still running (since, for, yet).",
+      "done": "Exactly. And \"since 2019\" means the time is still running: \"I have worked here since 2019.\""
+    },
+    {
+      "id": "letter-polly", "kind": "letter", "title": "A letter about a request", "to": "polly",
+      "hint": "The diplomat lives near the Meeting Hall.",
+      "letter": {
+        "heading": "Too blunt or too vague?",
+        "paragraphs": [
+          "Dear Polly, I need a senior architect to review my design before Friday. My draft says \"Review my design ASAP\". A friend suggested \"If possible, maybe you could perhaps look at it sometime?\"",
+          "One sounds rude and the other sounds unsure. What is in between?"
+        ],
+        "signoff": "Nervous in Email Street"
+      },
+      "check": {
+        "question": "Which message is best?",
+        "options": [
+          { "text": "Could you review my design by Thursday? I want to fix any issues before Friday's sign-off.", "correct": true, "why": "Polite (could you), a clear ask, a deadline and a reason. Easy to say yes to." },
+          { "text": "Review my design ASAP.", "why": "An order with no reason and no real deadline; it reads as rude." },
+          { "text": "If possible, maybe you could perhaps look at it sometime?", "why": "So much hedging that the reader cannot tell what you need or by when." }
+        ]
+      },
+      "teaches": "A good request is polite (could, would), clear about the ask and the deadline, and gives a reason.",
+      "done": "Polite and clear at the same time. That is the whole trick."
+    },
+    {
+      "id": "parcel-arthur", "kind": "parcel", "title": "A parcel with no name",
+      "label": "A box of small words, carefully counted",
+      "clues": [
+        "Changes \"an information\" to \"some information\".",
+        "Says \"an hour\" but \"a user\", because of the sound.",
+        "Knows that feedback and advice have no plural."
+      ],
+      "owner": "arthur",
+      "decoys": [
+        { "resident": "pria", "why": "Small words are my business too, but I join words together (for, on, about). These are about counting and a, an, the." },
+        { "resident": "vic", "why": "I choose stronger words; I do not count them. Try the counter in Grammar Garden." }
+      ],
+      "hint": "Someone in Grammar Garden counts everything, even things you cannot count.",
+      "teaches": "Articles go by sound (an hour, a user), and uncountable nouns like information and feedback take no \"a\" and no plural.",
+      "done": "My box! \"Some feedback\", \"a piece of advice\", \"an hour\". All present and counted."
+    },
+    {
+      "id": "reply-sky", "kind": "reply", "title": "Disagreeing in stand-up", "asker": "sky", "to": "polly",
+      "question": "In tomorrow's stand-up I want to disagree with shipping on Friday, because load testing is not done. What should I say?",
+      "cards": [
+        { "text": "I see it differently: if we ship Friday, we skip load testing. Could we ship Monday instead?", "correct": true, "why": "It states the view, the reason and a proposal, and it is about the plan, not the person." },
+        { "text": "That plan is wrong.", "why": "Clear, but it sounds like an attack and gives no reason or alternative." },
+        { "text": "Sorry, maybe this is a stupid question, but perhaps possibly we could think about it?", "why": "So much apology that the actual concern gets lost." }
+      ],
+      "hint": "Sky, the speaker in the Meeting Hall, has a question. The diplomat would like to see your answer.",
+      "teaches": "Disagree with the idea, give the reason, and propose an alternative.",
+      "done": "Polly reads it and smiles: \"Firm, polite and useful. I would say yes to that.\""
+    },
+    {
+      "id": "sort-mailbag", "kind": "sort", "title": "Sort the morning post",
+      "intro": "Each envelope holds one line. Put it in the district whose resident would care most about it.",
+      "envelopes": [
+        { "label": "\"I have worked here since 2019.\"", "district": "grammar-garden", "note": "A tense question: since plus the present perfect." },
+        { "label": "\"The release moves to Thursday. Here is why.\"", "district": "email-street", "note": "Main point first, then the details: a sentence-building habit." },
+        { "label": "\"Can I add something here?\"", "district": "meeting-hall", "note": "A set phrase for joining in when speaking." },
+        { "label": "\"We discussed the issue.\" (not \"discussed about\")", "district": "grammar-garden", "note": "A preposition question: discuss takes no preposition." },
+        { "label": "\"It works; however, it is slow.\"", "district": "email-street", "note": "Linking and punctuation: however between two full sentences." },
+        { "label": "\"It should be ready by Friday.\"", "district": "meeting-hall", "note": "A modal that shows how sure you are." }
+      ],
+      "hint": "The sorting table is in the post office.",
+      "teaches": "Grammar Garden checks correctness, Email Street shapes writing, and Meeting Hall handles speaking and tone.",
+      "done": "Grace looks over the pigeonholes: \"Every line in the right street.\""
+    },
+    {
+      "id": "chain-status", "kind": "chain", "title": "Write the weekly status email",
+      "message": "Draft: weekly status update for the payments team",
+      "steps": [
+        { "resident": "sol", "says": "First, the main point at the top: \"Release 4.2 moves to Thursday; everything else is on track.\" Now let Linda join the details." },
+        { "resident": "linda", "says": "I linked the details: \"Load tests found a slow query, so we are fixing it; however, no customer impact is expected.\" Vic will trim it.", "tooEarly": "Put the main point first, then I can link the details behind it." },
+        { "resident": "vic", "says": "Trimmed: \"carry out an investigation into\" became \"investigate\", and three \"just\"s are gone. Polly will finish it.", "tooEarly": "I can only trim a draft that is already written and linked." },
+        { "resident": "polly", "says": "Last line: \"Could you confirm by Wednesday noon that Thursday works for your team?\" Polite, clear ask, deadline. Send it!", "tooEarly": "The ask goes at the end, once the content is ready and trimmed." }
+      ],
+      "hint": "A draft needs four hands in order: sentence first, then linking, then trimming, then the polite ask.",
+      "teaches": "A good status email: main point first, details linked, filler cut, and a clear, polite ask with a deadline.",
+      "done": "Polly: \"That email can be read in thirty seconds, and everyone knows what to do.\""
+    },
+    {
+      "id": "telegram-pria", "kind": "telegram", "title": "A telegram for Pria", "to": "pria",
+      "text": "We discussed ___ yesterday. I am responsible ___ the release. Let us meet ___ Monday.",
+      "gaps": [
+        { "options": ["the issue", "about the issue"], "answer": 0, "why": "Discuss takes its object directly: discuss the issue." },
+        { "options": ["for", "of"], "answer": 0, "why": "The fixed pair is responsible for." },
+        { "options": ["on", "in", "at"], "answer": 0, "why": "On for days: on Monday. In for months, at for clock times." }
+      ],
+      "hint": "Compose it at the telegraph in the post office; it goes to the bridge builder.",
+      "teaches": "Learn verbs with their prepositions: discuss the issue, responsible for, on Monday.",
+      "done": "Pria: \"Every bridge in the right place. Telegrams cost by the word, so no extra about!\""
+    },
+    {
+      "id": "weigh-sentence", "kind": "weigh", "title": "How long is too long?",
+      "label": "A very long sentence",
+      "prompt": "The UK government's writing guidance gives a maximum length for a sentence. How many words?",
+      "unit": "words", "min": 5, "max": 60, "step": 1, "answer": 25, "tolerance": 4,
+      "reveal": "GOV.UK's content design guidance says to keep sentences to 25 words or fewer. Shorter sentences are easier to read, especially for people reading in a second language.",
+      "to": "sol",
+      "hint": "The scale is in the post office; the sentence smith wants the answer.",
+      "teaches": "Keep sentences short, around 25 words at most, with one idea each.",
+      "done": "Sol: \"Twenty-five words. I will saw this one into three.\""
+    },
+    {
+      "id": "letter-morgan", "kind": "letter", "title": "A letter about \"if\"", "to": "morgan",
+      "hint": "The forecaster near the Meeting Hall never says definitely.",
+      "letter": {
+        "heading": "Where does the will go?",
+        "paragraphs": [
+          "Dear Morgan, our runbook says \"If the build will fail, we roll back.\" It sounds odd, but I am not sure why.",
+          "Where does \"will\" belong in an if-sentence?"
+        ],
+        "signoff": "On call in Email Street"
+      },
+      "check": {
+        "question": "Which sentence is correct?",
+        "options": [
+          { "text": "If the build fails, we will roll back.", "correct": true, "why": "First conditional: present tense after if, will in the result." },
+          { "text": "If the build will fail, we will roll back.", "why": "Will does not go in the if-part of a real condition." },
+          { "text": "If the build failed, we will roll back.", "why": "This mixes an imagined condition (failed) with a real result (will)." }
+        ]
+      },
+      "teaches": "No \"will\" after \"if\": present tense in the condition, will in the result.",
+      "done": "Morgan: \"If you remember that, you will be right. See what I did there?\""
+    },
+    {
+      "id": "notice-travel", "kind": "notice", "title": "Words that travel badly", "district": "meeting-hall",
+      "heading": "Words that travel badly",
+      "paragraphs": [
+        "Some phrases are normal in one country and confusing in another. In Indian English \"revert\" means reply, but elsewhere it means go back to an earlier state. \"Prepone\" is understood in India but not in the UK or US; say \"bring forward\".",
+        "\"Do the needful\" and \"kindly\" sound old-fashioned or stiff to many international readers. With a global team, the plainest phrase is the safest: \"please reply\", \"please do this by Friday\"."
+      ],
+      "hint": "A notice board stands in the Meeting Hall district.",
+      "teaches": "With an international team, choose plain phrases that mean the same thing everywhere."
+    }
+  ],
+  "glossary": [
+    { "term": "Tessa, the timekeeper", "meaning": "Tenses: past simple versus present perfect." },
+    { "term": "Arthur, the counter", "meaning": "Articles (a, an, the) and uncountable nouns." },
+    { "term": "Pria, the bridge builder", "meaning": "Prepositions and fixed verb-preposition pairs." },
+    { "term": "Sol, the sentence smith", "meaning": "Clear sentences: one idea, main point first, active voice." },
+    { "term": "Linda, the linker", "meaning": "Linking words and punctuation between ideas." },
+    { "term": "Vic, the word picker", "meaning": "Precise verbs and cutting filler." },
+    { "term": "Polly, the diplomat", "meaning": "Tone and politeness in requests." },
+    { "term": "Sky, the speaker", "meaning": "Speaking in meetings: joining in, disagreeing, checking understanding." },
+    { "term": "Morgan, the forecaster", "meaning": "Conditionals and modal verbs." }
+  ],
+  "report": {
+    "heading": "What you learned in Clearwater",
+    "intro": "Each resident is one habit from the Learn view. The ones you mixed up are worth a second visit.",
+    "source": { "label": "GOV.UK: Writing for GOV.UK (content design guidance)", "url": "https://www.gov.uk/guidance/content-design/writing-for-gov-uk", "note": "Source for the 25-word sentence guidance." }
+  }
+}

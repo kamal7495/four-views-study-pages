@@ -1,0 +1,995 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Angular in Four Views</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one 760px reading column under a sticky four-tab bar. Each view is one section; code is the dark island in both themes. */
+:root{
+  --bg:#F4F3F9; --surface:#FFFFFF; --ink:#17152A; --muted:#57546F; --line:#D9D6E6;
+  --accent:#6A2BD9; --on-accent:#FFFFFF; --tint:#EEE8FB; --tag:#5B21B6;
+  --good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;
+  --code-bg:#14112A; --code-head:#1E1A3A; --code-ink:#E4E1F5; --code-dim:#A9A4C8;
+  --t-a:#B9A3FF; --t-k:#7FC8FF; --t-s:#F2C879; --t-c:#8F8BB0; --t-n:#F29BB6;
+  --font-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --font-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E0C18; --surface:#171428; --ink:#ECEAF7; --muted:#A09CBA; --line:#2C2848;
+    --accent:#A98BFF; --on-accent:#14082F; --tint:#241A45; --tag:#C4B0FF;
+    --good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;
+    --code-bg:#0A0814; --code-head:#13102A; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E0C18; --surface:#171428; --ink:#ECEAF7; --muted:#A09CBA; --line:#2C2848;
+  --accent:#A98BFF; --on-accent:#14082F; --tint:#241A45; --tag:#C4B0FF;
+  --good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;
+  --code-bg:#0A0814; --code-head:#13102A; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6;padding-block:0 56px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.hero{padding-block:30px 18px}
+.hero h1{font:800 clamp(32px,9vw,46px)/1.04 var(--font-display);margin:0 0 12px;letter-spacing:-0.01em;text-wrap:balance}
+.hero .sub{margin:0;color:var(--muted);max-width:60ch}
+
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none}
+.tabs a{flex:1 0 auto;text-align:center;padding:13px 16px;font:700 15px var(--font-display);color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;min-height:48px}
+.tabs a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
+
+main{padding-block:22px 0}
+.sec-head h2{font:800 28px/1.12 var(--font-display);margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 14px;max-width:62ch}
+
+.eyebrow{font:500 12px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h3{font:700 22px/1.2 var(--font-display);margin:6px 0 12px;text-wrap:balance}
+p{margin:0 0 12px;max-width:66ch}
+code{font:500 .88em var(--font-mono);background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+ul.items,ol.steps{margin:0 0 12px;padding-left:22px;max-width:66ch}
+ul.items li,ol.steps li{margin-bottom:8px}
+ol.steps li::marker{font-family:var(--font-mono);color:var(--tag)}
+
+.concept{padding-block:26px;border-top:1px solid var(--line);scroll-margin-top:64px}
+.scroll-anchor{scroll-margin-top:64px}
+.analogy{background:var(--tint);border-radius:8px;padding:12px 14px;margin:14px 0;max-width:66ch}
+.say{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:14px 0;max-width:66ch}
+.tag{display:block;font:500 11px var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--tag);margin-bottom:4px}
+.say .tag{color:var(--muted)}
+
+.chips{display:flex;gap:8px;overflow-x:auto;padding-block:4px 14px;scrollbar-width:thin}
+.chip{flex:0 0 auto;font:500 13px var(--font-mono);padding:8px 13px;min-height:40px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;cursor:pointer}
+.chip.seen{border-color:var(--accent)}
+.chip.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+.btn{font:600 15px var(--font-body);padding:11px 18px;min-height:46px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.pager{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:22px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+
+.codefig{margin:14px 0 0;max-width:100%}
+.codefig figcaption{background:var(--code-head);color:var(--code-dim);font:500 12px var(--font-mono);padding:7px 14px;border-radius:8px 8px 0 0}
+.codefig pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:14px;overflow-x:auto;border-radius:0 0 8px 8px;font:400 13px/1.6 var(--font-mono);tab-size:4}
+.codefig pre code{background:none;padding:0;font:inherit;color:inherit;overflow-wrap:normal}
+.t-a{color:var(--t-a)}.t-k{color:var(--t-k)}.t-s{color:var(--t-s)}.t-c{color:var(--t-c)}.t-n{color:var(--t-n)}
+
+.status{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font:500 12px var(--font-mono);color:var(--muted);margin:14px 0 8px}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent)}
+.qtext{font:700 18px/1.4 var(--font-display);margin:18px 0 2px;max-width:62ch}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:400 15px/1.45 var(--font-body);cursor:pointer;min-height:48px}
+.opt .ltr{flex:0 0 auto;font:500 12px var(--font-mono);width:22px;height:22px;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;color:var(--muted);margin-top:1px}
+.opt .txt{flex:1;min-width:0}
+.opt .mark{flex:0 0 auto;font:500 11px var(--font-mono);text-transform:uppercase;letter-spacing:.06em;margin-top:3px}
+.opt:not(:disabled):hover{border-color:var(--accent)}
+.opt:disabled{cursor:default}
+.opt[data-state="ok"]{border-color:var(--good);background:var(--good-bg)}
+.opt[data-state="ok"] .mark{color:var(--good)}
+.opt[data-state="bad"]{border-color:var(--bad);background:var(--bad-bg)}
+.opt[data-state="bad"] .mark{color:var(--bad)}
+.opt[data-state="dim"]{color:var(--muted)}
+.fb{margin-top:16px;padding:14px;border-radius:8px;background:var(--surface);border:1px solid var(--line);max-width:66ch}
+.fb strong{font-family:var(--font-display)}
+.fb.ok strong{color:var(--good)}
+.fb.bad strong{color:var(--bad)}
+.score{font:800 44px/1 var(--font-display);margin:10px 0 6px}
+.review{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.review li{display:flex;gap:10px;align-items:baseline;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.review .m{flex:0 0 auto;font:500 12px var(--font-mono);min-width:3.2em}
+.review .m.ok{color:var(--good)}.review .m.bad{color:var(--bad)}
+.review span.t{min-width:0}
+.fine{color:var(--muted);font-size:14px;margin-top:22px}
+a{color:var(--tag)}
+@media (prefers-reduced-motion:no-preference){.meter i{transition:width .25s ease}}
+</style>
+
+<header class="hero wrap">
+  <h1>Angular in Four Views</h1>
+  <p class="sub">One subject, four ways in. Read the ideas, build a small app, answer interview-style questions, then debug broken components. Written for modern Angular: standalone components, signals and built-in control flow, in TypeScript.</p>
+</header>
+<div id="sentinel"></div>
+<div class="top">
+  <nav class="tabs wrap" aria-label="Views">
+    <a id="tab-learn" href="#learn">Learn</a>
+    <a id="tab-build" href="#build">Build</a>
+    <a id="tab-quiz" href="#quiz">Quiz</a>
+    <a id="tab-debug" href="#debug">Debug</a>
+  </nav>
+</div>
+<main class="wrap">
+  <section id="v-learn"></section>
+  <section id="v-build" hidden></section>
+  <section id="v-quiz" hidden></section>
+  <section id="v-debug" hidden></section>
+</main>
+
+<script>
+(function(){
+"use strict";
+var VIEWS=['learn','build','quiz','debug'];
+var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function $(s,r){return (r||document).querySelector(s);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function inl(s){return esc(s).replace(/\[\[(.+?)\]\](?!\])/g,'<code>$1</code>');}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+/* ---------- tiny syntax highlighter ---------- */
+function hlJava(src){
+  var re=/(\/\/.*$|\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(@\w+)|\b(public|private|protected|class|interface|record|return|new|void|static|final|extends|implements|throws|import|package|if|else|try|catch|throw|this|null|true|false|var|super|const|let|export|readonly|constructor|async|await|function|typeof)\b|\b(\d+L?)\b/gm;
+  var out='',last=0,m;
+  while((m=re.exec(src))){
+    out+=esc(src.slice(last,m.index));
+    var c=m[1]?'c':m[2]?'s':m[3]?'a':m[4]?'k':'n';
+    out+='<span class="t-'+c+'">'+esc(m[0])+'</span>';
+    last=re.lastIndex;
+  }
+  return out+esc(src.slice(last));
+}
+function hlXml(src){
+  var re=/(<!--[\s\S]*?-->)|(<\/?[\w.-]+)|(@(?:if|else|for|empty|switch|case|default|defer|placeholder|loading|let)\b)/g,out='',last=0,m;
+  while((m=re.exec(src))){
+    out+=esc(src.slice(last,m.index));
+    out+='<span class="t-'+(m[1]?'c':(m[2]?'k':'a'))+'">'+esc(m[0])+'</span>';
+    last=re.lastIndex;
+  }
+  return out+esc(src.slice(last));
+}
+function hlProps(src){
+  return src.split('\n').map(function(line){
+    if(/^\s*#/.test(line))return '<span class="t-c">'+esc(line)+'</span>';
+    var m=line.match(/^([^=]+)=(.*)$/);
+    if(m)return '<span class="t-a">'+esc(m[1])+'</span>=<span class="t-s">'+esc(m[2])+'</span>';
+    return esc(line);
+  }).join('\n');
+}
+function hl(src,lang){
+  if(lang==='props')return hlProps(src);
+  if(lang==='xml')return hlXml(src);
+  if(lang==='log')return esc(src);
+  return hlJava(src);
+}
+function codeBlock(file,code,lang){
+  var clean=String(code).replace(/^\n+/,'').replace(/\s+$/,'');
+  return '<figure class="codefig"><figcaption>'+esc(file)+'</figcaption><pre class="code" tabindex="0"><code>'+hl(clean,lang||'java')+'</code></pre></figure>';
+}
+
+/* ---------- LEARN data ---------- */
+var CONCEPTS=[
+{id:'why',short:'Why',title:`What Angular is`,
+ body:[
+  `Angular is a full front-end framework, not just a view library. Components, dependency injection, routing, forms, HTTP, testing and a command-line tool all ship together and are designed to fit.`,
+  `You write TypeScript classes with decorators, plus HTML templates. The compiler turns templates into efficient DOM updates, and the CLI builds, serves and tests the project.`],
+ analogy:`If you know Spring, the shape is familiar: decorators play the role of annotations, a dependency injection container wires services, and the CLI is the project starter and build tool. The runtime is the browser instead of the JVM.`,
+ codes:[{file:'main.ts',code:`import { bootstrapApplication } from '@angular/platform-browser';
+import { appConfig } from './app/app.config';
+import { AppComponent } from './app/app.component';
+
+bootstrapApplication(AppComponent, appConfig)
+  .catch(err => console.error(err));`}],
+ say:`Angular is an opinionated framework: components, DI, router, forms and HTTP are built in, so a team shares one structure.`},
+
+{id:'component',short:'Components',title:`Components`,
+ body:[
+  `A component is a TypeScript class, a template and styles, tied together by the [[@Component]] decorator. The [[selector]] is the HTML tag you use to place it.`,
+  `Since Angular 19, components are standalone by default: each one lists what its template uses in [[imports]]. Older code adds [[standalone: true]] or declares components in an [[NgModule]].`],
+ analogy:`A component is a view-model class with its own renderer. The selector is its registered tag name, and [[imports]] is its dependency list.`,
+ codes:[
+  {file:'greeting.component.ts',code:`@Component({
+  selector: 'app-greeting',
+  imports: [],                          // components, pipes and directives the template uses
+  template: '<h2>Hello, {{ name() }}</h2>',
+  styles: 'h2 { color: rebeccapurple; }',
+})
+export class GreetingComponent {
+  name = input.required<string>();      // value passed in by the parent
+}`},
+  {file:'parent template',lang:'xml',code:`<app-greeting name="Ada" />`}],
+ say:`A component is a class plus a template. Standalone components declare their own imports, so no NgModule is needed.`},
+
+{id:'templates',short:'Templates',title:`Template syntax and control flow`,
+ body:[`Templates are HTML with four kinds of binding. Data flows down through property bindings and up through event bindings.`],
+ items:[
+  `[[{{ title }}]] interpolation prints a value as text.`,
+  `[[[src]="url"]] property binding sets a DOM or component property. Data flows down.`,
+  `[[(click)="save()"]] event binding runs code when the event fires. Events flow up.`,
+  `[[[(ngModel)]="name"]] two-way binding combines both. It needs [[FormsModule]].`],
+ after:[`Control flow uses built-in blocks: [[@if]], [[@for]] and [[@switch]]. They replaced [[*ngIf]] and [[*ngFor]]. A [[@for]] block requires a [[track]] expression so Angular can reuse DOM nodes.`],
+ analogy:`Property binding is passing an argument into a function. Event binding is registering a callback. The template is a function of the component's state.`,
+ codes:[{file:'book-list.component.html',lang:'xml',code:`<h2>{{ title() }}</h2>
+
+@if (books().length > 0) {
+  <p>{{ books().length }} books</p>
+}
+
+<ul>
+  @for (book of books(); track book.id) {
+    <li>
+      <img [src]="book.cover" [alt]="book.title">
+      <button (click)="remove(book.id)">Remove</button>
+    </li>
+  } @empty {
+    <li>No books yet.</li>
+  }
+</ul>`}],
+ say:`Property binding goes down, event binding goes up. @for needs a track expression so Angular can reuse DOM nodes instead of rebuilding the list.`},
+
+{id:'signals',short:'Signals',title:`Signals`,
+ body:[
+  `A signal is a value that notifies its readers when it changes. You read it by calling it: [[count()]]. You change it with [[set]] or [[update]].`,
+  `A [[computed]] is derived from other signals and cached. An [[effect]] runs side effects when its signals change. Angular knows which templates read which signals and updates only those. Component [[input()]] and [[model()]] are signals too. [[output()]] is not a signal: it is an event emitter that you call [[emit()]] on.`],
+ analogy:`A spreadsheet. A signal is a cell holding a value, a computed is a formula cell that recalculates only when its inputs change.`,
+ codes:[{file:'counter.component.ts',code:`export class CounterComponent {
+  count = signal(0);
+  double = computed(() => this.count() * 2);
+
+  constructor() {
+    effect(() => console.log('count is', this.count()));
+  }
+
+  increment() {
+    this.count.update(n => n + 1);     // always produce a new value
+  }
+}`}],
+ say:`Signals give fine-grained reactivity: write a signal and only the views that read it update.`},
+
+{id:'di',short:'Services',title:`Services and dependency injection`,
+ body:[
+  `Services are plain classes registered with the injector through [[@Injectable]]. Ask for one with [[inject(Service)]] or a constructor parameter.`,
+  `Injectors form a tree. [[providedIn: 'root']] creates one app-wide instance. Listing a service in a component's [[providers]] creates a separate instance for that component and its children.`],
+ analogy:`The same idea as Spring beans. [[providedIn: 'root']] is a singleton in the root context, and a component-level provider is a narrower scope.`,
+ codes:[{file:'cart.service.ts and cart-badge.component.ts',code:`@Injectable({ providedIn: 'root' })          // one app-wide instance
+export class CartService {
+  private readonly _items = signal<string[]>([]);
+  readonly count = computed(() => this._items().length);
+
+  add(item: string) {
+    this._items.update(list => [...list, item]);
+  }
+}
+
+@Component({
+  selector: 'app-cart-badge',
+  template: '<span>{{ cart.count() }}</span>',
+})
+export class CartBadgeComponent {
+  protected readonly cart = inject(CartService);
+}`}],
+ say:`I share state through services provided in root, and inject them with inject(). A component-level provider gives each component its own instance.`},
+
+{id:'http',short:'HTTP',title:`HTTP and RxJS`,
+ body:[
+  `[[HttpClient]] returns Observables. An Observable is lazy: nothing is sent until something subscribes, and unsubscribing cancels the request.`,
+  `Register the client once with [[provideHttpClient()]]. In a component, turn the stream into a signal with [[toSignal]], which unsubscribes for you, or use the [[async]] pipe. Use [[switchMap]] to cancel a stale request when a new one starts.`],
+ analogy:`A stream that pushes values over time, like a lazy Java Stream that is asynchronous and cancellable.`,
+ codes:[
+  {file:'app.config.ts',code:`export const appConfig: ApplicationConfig = {
+  providers: [provideRouter(routes), provideHttpClient()],
+};`},
+  {file:'book.service.ts and component',code:`@Injectable({ providedIn: 'root' })
+export class BookService {
+  private readonly http = inject(HttpClient);
+
+  getBooks() {
+    return this.http.get<Book[]>('/api/books');   // cold: no request yet
+  }
+}
+
+// in a component:
+books = toSignal(inject(BookService).getBooks(), { initialValue: [] });`}],
+ say:`Observables are lazy and cancellable. switchMap cancels the previous request, and toSignal or the async pipe handles unsubscribing.`},
+
+{id:'router',short:'Router',title:`Routing`,
+ body:[
+  `The router maps URLs to components. Register routes with [[provideRouter(routes)]], place a [[<router-outlet />]] where the matched component should render, and link with [[routerLink]].`,
+  `Lazy-load a route with [[loadComponent]] so its code downloads only when needed. Guards are plain functions that return true, false or a redirect.`],
+ analogy:`A route table like controller mappings on a server. Lazy loading is code splitting: the chunk loads on first use.`,
+ codes:[
+  {file:'app.routes.ts',code:`export const routes: Routes = [
+  { path: '', component: BookListComponent },
+  { path: 'books/:id', component: BookDetailComponent },
+  {
+    path: 'admin',
+    loadComponent: () => import('./admin.component').then(m => m.AdminComponent),
+    canActivate: [authGuard],
+  },
+  { path: '**', redirectTo: '' },
+];
+
+export const authGuard: CanActivateFn = () =>
+  inject(AuthService).isLoggedIn() || inject(Router).parseUrl('/login');`},
+  {file:'app.component.html',lang:'xml',code:`<nav>
+  <a routerLink="/">Books</a>
+  <a [routerLink]="['/books', book.id]">Details</a>
+</nav>
+<router-outlet />`}],
+ say:`Routes map URLs to components, guards are functions, and loadComponent lazy-loads a route into its own chunk.`},
+
+{id:'forms',short:'Forms',title:`Forms`,
+ body:[
+  `Angular has two form styles. Template-driven forms keep the logic in the template with [[ngModel]]. Reactive forms define the model in code with [[FormGroup]] and [[FormControl]], which makes validation and testing easier. Reactive is the usual choice for anything non-trivial.`],
+ analogy:`A reactive form is a state object with validators attached, and the template only renders and reports events.`,
+ codes:[
+  {file:'add-book.component.ts',code:`export class AddBookComponent {
+  private readonly fb = inject(NonNullableFormBuilder);
+
+  form = this.fb.group({
+    title: ['', [Validators.required, Validators.minLength(2)]],
+    author: ['', Validators.required],
+  });
+
+  submit() {
+    if (this.form.invalid) return;
+    console.log(this.form.getRawValue());     // { title: string; author: string }
+  }
+}`},
+  {file:'add-book.component.html',lang:'xml',code:`<form [formGroup]="form" (ngSubmit)="submit()">
+  <input formControlName="title">
+  <input formControlName="author">
+  <button type="submit" [disabled]="form.invalid">Save</button>
+</form>`}],
+ say:`Reactive forms keep the form model in the class, so validation and tests do not depend on the template.`},
+
+{id:'cd',short:'Lifecycle',title:`Change detection and lifecycle`,
+ body:[
+  `Change detection decides when a template is re-rendered. Zone.js, the long-time default, patches async APIs and triggers a check after events, timers and HTTP calls. With [[OnPush]], a component is checked only when an input reference changes, an event fires in it, or a signal it reads changes. Zoneless apps rely on those same signals and events.`,
+  `The lifecycle hooks run in a fixed order:`],
+ steps:[
+  `The constructor runs. Inputs are not set yet.`,
+  `[[ngOnChanges]] runs when bound inputs change, before the first [[ngOnInit]].`,
+  `[[ngOnInit]] runs once, after the first inputs are set. Start data loading here.`,
+  `[[ngAfterViewInit]] runs once the component's view exists. Safe for DOM access.`,
+  `[[ngOnDestroy]] runs on removal. Clean up here, or use [[takeUntilDestroyed]].`],
+ analogy:`Dirty flags on a cache. OnPush and signals tell Angular what is dirty, so it re-renders only that.`,
+ codes:[{file:'price.component.ts',code:`@Component({
+  selector: 'app-price',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<span>{{ total() }}</span>',
+})
+export class PriceComponent {
+  items = input.required<number[]>();
+  total = computed(() => this.items().reduce((sum, n) => sum + n, 0));
+}`}],
+ say:`OnPush re-checks a component only when an input reference changes, an event fires, or a signal it reads changes. Mutating an object in place will not trigger it.`},
+
+{id:'defer',short:'Defer',title:`Deferred loading with @defer`,
+ body:[
+  `A [[@defer]] block loads part of a template lazily. The standalone components inside it are split into a separate chunk and downloaded only when a trigger fires: [[on viewport]], [[on idle]] (the default), [[on interaction]], [[on hover]], [[on timer(2s)]], or a condition with [[when]].`,
+  `[[@placeholder]] shows before loading starts, [[@loading]] shows while the chunk downloads, and [[@error]] shows if it fails. A component is only split out if nothing outside the block in the same template uses it.`],
+ analogy:`Lazy initialisation for UI: the code and the component are created only when someone is about to need them, much like a class that is loaded on first use.`,
+ codes:[{file:'book-detail.component.html',lang:'xml',code:`<h2>{{ book().title }}</h2>
+
+@defer (on viewport) {
+  <app-reviews [bookId]="book().id" />
+} @placeholder {
+  <p>Reviews</p>
+} @loading (minimum 300ms) {
+  <p>Loading reviews...</p>
+} @error {
+  <p>Could not load reviews.</p>
+}`}],
+ say:`I wrap heavy, below-the-fold components in @defer with a viewport trigger, so the first load stays small.`}
+];
+
+/* ---------- BUILD data ---------- */
+var STEPS=[
+{title:`Create the project`,
+ what:`Install the CLI, generate a project and start the dev server. Accept the defaults when asked about styles and server rendering.`,
+ files:[
+  {name:'main.ts',code:`bootstrapApplication(App, appConfig)
+  .catch(err => console.error(err));`},
+  {name:'app.config.ts',code:`export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+  ],
+};`}],
+ hood:`[[bootstrapApplication]] builds the root injector from the providers, creates the root component and renders it into the [[<app-root>]] tag in [[index.html]]. There is no NgModule. Checked with Angular 22.2 (November 2026), which needs Node.js 22.22 or 24.15 or newer: the CLI names files and classes without a suffix, so the root is [[App]] in [[app.ts]] and [[ng generate component book-list]] creates [[BookList]] in [[book-list/book-list.ts]]. The code here keeps the older [[Component]] suffix for clarity; either style works.`,
+ run:{cmd:`$ npm install -g @angular/cli
+$ ng new book-tracker --ssr=false
+$ cd book-tracker
+$ ng serve
+Application bundle generation complete.
+  Local:   http://localhost:4200/`}},
+
+{title:`Model and service with signals`,
+ what:`Put state in a service so every component shares it. Use a signal for the list and a computed for the unread count.`,
+ files:[{name:'book.service.ts',code:`export interface Book {
+  id: number;
+  title: string;
+  author: string;
+  read: boolean;
+}
+
+@Injectable({ providedIn: 'root' })
+export class BookService {
+  private readonly _books = signal<Book[]>([
+    { id: 1, title: 'Dune', author: 'Frank Herbert', read: true },
+    { id: 2, title: 'Neuromancer', author: 'William Gibson', read: false },
+  ]);
+
+  readonly books = this._books.asReadonly();
+  readonly unreadCount = computed(() => this._books().filter(b => !b.read).length);
+
+  toggleRead(id: number) {
+    this._books.update(list =>
+      list.map(b => (b.id === id ? { ...b, read: !b.read } : b)));
+  }
+
+  add(title: string, author: string) {
+    this._books.update(list => [...list, { id: Date.now(), title, author, read: false }]);
+  }
+}`}],
+ hood:`[[providedIn: 'root']] gives one shared instance. Updates create a new array and new objects, so the signal sees a changed value and notifies readers. [[asReadonly()]] stops components from writing to the signal directly. Careful with the generator: in Angular 22, [[ng generate service book]] creates a class named [[Book]] in [[book.ts]], which clashes with the [[Book]] interface, so create [[book.service.ts]] by hand or generate [[book-store]]. Angular 22 also adds [[@Service()]], a shorter equivalent of [[@Injectable({ providedIn: 'root' })]]; both work.`},
+
+{title:`List component`,
+ what:`Generate a component with [[ng generate component book-list]]. It reads the service signals and renders them.`,
+ files:[
+  {name:'book-list.component.ts',code:`@Component({
+  selector: 'app-book-list',
+  templateUrl: './book-list.component.html',
+})
+export class BookListComponent {
+  private readonly service = inject(BookService);
+
+  books = this.service.books;
+  unread = this.service.unreadCount;
+
+  toggle(id: number) {
+    this.service.toggleRead(id);
+  }
+}`},
+  {name:'book-list.component.html',lang:'xml',code:`<h2>My books ({{ unread() }} unread)</h2>
+
+<ul>
+  @for (book of books(); track book.id) {
+    <li>
+      <input type="checkbox" [checked]="book.read" (change)="toggle(book.id)">
+      {{ book.title }} by {{ book.author }}
+    </li>
+  } @empty {
+    <li>No books yet.</li>
+  }
+</ul>`}],
+ hood:`[[[checked]]] pushes data down and [[(change)]] sends the event up. The template reads signals by calling them, so Angular re-renders only the parts that depend on a signal that changed.`},
+
+{title:`Inputs and outputs`,
+ what:`Split each row into a child component. It receives data through an input and reports clicks through an output.`,
+ files:[
+  {name:'book-item.component.ts',code:`@Component({
+  selector: 'app-book-item',
+  templateUrl: './book-item.component.html',
+})
+export class BookItemComponent {
+  book = input.required<Book>();
+  toggled = output<number>();
+}`},
+  {name:'book-item.component.html',lang:'xml',code:`<label>
+  <input type="checkbox" [checked]="book().read" (change)="toggled.emit(book().id)">
+  {{ book().title }} <small>by {{ book().author }}</small>
+</label>`},
+  {name:'book-list.component.html (loop body)',lang:'xml',code:`@for (book of books(); track book.id) {
+  <app-book-item [book]="book" (toggled)="toggle($event)" />
+}`}],
+ hood:`Standalone components must import what their template uses, so add [[BookItemComponent]] to [[imports]] in [[BookListComponent]]. Data flows down through [[input()]] and events flow up through [[output()]]. The child does not know the service exists, which keeps it reusable and easy to test.`},
+
+{title:`Routing and a detail page`,
+ what:`Add a detail page for one book. The URL carries the id, and the router passes it to the component as an input.`,
+ files:[
+  {name:'app.routes.ts',code:`export const routes: Routes = [
+  { path: '', component: BookListComponent },
+  { path: 'books/:id', component: BookDetailComponent },
+];`},
+  {name:'app.config.ts',code:`providers: [provideRouter(routes, withComponentInputBinding())],`},
+  {name:'app.ts',code:`@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet, RouterLink],
+  template: '<nav><a routerLink="/">Books</a></nav><router-outlet />',
+})
+export class App { }`},
+  {name:'book-detail.component.ts',code:`@Component({
+  selector: 'app-book-detail',
+  template: '@if (book(); as b) { <h2>{{ b.title }}</h2><p>{{ b.author }}</p> }',
+})
+export class BookDetailComponent {
+  id = input.required<string>();              // route params arrive as strings
+  private readonly service = inject(BookService);
+
+  book = computed(() =>
+    this.service.books().find(b => b.id === Number(this.id())));
+}`}],
+ hood:`[[withComponentInputBinding()]] lets the router set component inputs from route params, so the component does not need to inject [[ActivatedRoute]]. In the list item, link with [[[routerLink]="['/books', book().id]"]] and add [[RouterLink]] to its [[imports]]. The router renders the matched component inside [[<router-outlet />]].`},
+
+{title:`Reactive form to add a book`,
+ what:`Build a form with validation, then add its route: [[{ path: 'add', component: AddBookComponent }]] and a nav link to [[/add]].`,
+ files:[
+  {name:'add-book.component.ts',code:`@Component({
+  selector: 'app-add-book',
+  imports: [ReactiveFormsModule],
+  templateUrl: './add-book.component.html',
+})
+export class AddBookComponent {
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly service = inject(BookService);
+  private readonly router = inject(Router);
+
+  form = this.fb.group({
+    title: ['', [Validators.required, Validators.minLength(2)]],
+    author: ['', Validators.required],
+  });
+
+  submit() {
+    if (this.form.invalid) return;
+    const { title, author } = this.form.getRawValue();
+    this.service.add(title, author);
+    this.router.navigate(['/']);
+  }
+}`},
+  {name:'add-book.component.html',lang:'xml',code:`<form [formGroup]="form" (ngSubmit)="submit()">
+  <label>Title <input formControlName="title"></label>
+  @if (form.controls.title.touched && form.controls.title.invalid) {
+    <small>Title needs at least 2 characters.</small>
+  }
+
+  <label>Author <input formControlName="author"></label>
+
+  <button type="submit" [disabled]="form.invalid">Add book</button>
+</form>`}],
+ hood:`The form model lives in the class and is typed: [[form.controls.title]] is a [[FormControl<string>]]. [[ReactiveFormsModule]] provides the [[formGroup]] and [[formControlName]] directives, so it must be in [[imports]]. The new book appears in the list immediately because the list reads the same signal.`},
+
+{title:`Load data over HTTP`,
+ what:`Swap the hard-coded list for a JSON API. This points at any API on port 8081 that serves [[/api/books]], such as the Library API from the Spring page.`,
+ files:[
+  {name:'app.config.ts',code:`providers: [provideRouter(routes, withComponentInputBinding()), provideHttpClient()],`},
+  {name:'book.service.ts',code:`@Injectable({ providedIn: 'root' })
+export class BookService {
+  private readonly http = inject(HttpClient);
+  private readonly _books = signal<Book[]>([]);
+
+  readonly books = this._books.asReadonly();
+  readonly unreadCount = computed(() => this._books().filter(b => !b.read).length);
+
+  load() {
+    this.http.get<Book[]>('/api/books').subscribe(list => this._books.set(list));
+  }
+
+  add(title: string, author: string) {
+    return this.http.post<Book>('/api/books', { title, author })
+      .pipe(tap(created => this._books.update(list => [...list, created])));
+  }
+
+  toggleRead(id: number) {
+    this._books.update(list =>
+      list.map(b => (b.id === id ? { ...b, read: !b.read } : b)));
+  }
+}`},
+  {name:'book-list.component.ts (add)',code:`export class BookListComponent implements OnInit {
+  // ...fields as before
+  ngOnInit() {
+    this.service.load();
+  }
+}`},
+  {name:'add-book.component.ts (submit)',code:`submit() {
+  if (this.form.invalid) return;
+  const { title, author } = this.form.getRawValue();
+  this.service.add(title, author)
+    .subscribe(() => this.router.navigate(['/']));    // leave only after the save succeeded
+}`},
+  {name:'proxy.conf.json',lang:'log',code:`{
+  "/api": { "target": "http://localhost:8081", "secure": false }
+}`}],
+ hood:`[[HttpClient]] returns a cold Observable, so nothing is sent until [[subscribe]]. A one-shot HTTP call completes by itself, so no manual unsubscribe is needed. The dev proxy forwards [[/api]] from port 4200 to the backend, which makes the call same-origin and avoids CORS in development. A backend without a [[read]] field leaves it undefined, which counts as unread. Navigate only after the POST succeeds: if [[submit]] navigates straight away, the list's [[load()]] can return before the save and overwrite the new book. That race appeared when this lab was run with Playwright against the Spring API.`,
+ run:{cmd:`$ ng serve --proxy-config proxy.conf.json
+  Local:   http://localhost:4200/`}},
+
+{title:`Test a component`,
+ what:`Test the child component through its public inputs and outputs, without the service or the router.`,
+ files:[{name:'book-item.component.spec.ts',code:`describe('BookItemComponent', () => {
+  it('emits the book id when toggled', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });   // the item has a routerLink
+    const fixture = TestBed.createComponent(BookItemComponent);
+    fixture.componentRef.setInput('book', {
+      id: 7, title: 'Dune', author: 'Frank Herbert', read: false,
+    });
+
+    const emitted: number[] = [];
+    fixture.componentInstance.toggled.subscribe(id => emitted.push(id));
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('input').click();
+
+    expect(emitted).toEqual([7]);
+  });
+});`}],
+ hood:`[[TestBed]] builds a real component with a real template. [[setInput]] sets signal inputs the way a parent would, [[detectChanges]] renders, and the test clicks the DOM and checks the output. Testing through the public API keeps tests valid when internals change. Because the item contains a [[routerLink]], the test needs [[provideRouter([])]]: without it the test fails with a [[NullInjectorError]] for [[ActivatedRoute]]. New projects run tests with Vitest (older ones used Karma with Jasmine); the test body is the same.`,
+ run:{cmd:`$ ng test --watch=false
+ RUN  v5.1.0
+ Test Files  1 passed (1)
+      Tests  1 passed (1)`}}
+];
+
+/* ---------- QUIZ data ---------- */
+var QUIZ=[
+{short:`Required track in @for`,
+ q:`What does the built-in [[@for]] block require that [[*ngFor]] did not?`,
+ opts:[`A [[track]] expression`,`An index variable`,`A [[trackBy]] method on the class`,`The [[async]] pipe`],ans:0,
+ exp:`A block such as [[@for (item of items; track item.id)]] must have a [[track]] expression. It tells Angular how to match items to DOM nodes so it can reuse them instead of rebuilding the list. A stable id is the usual choice.`},
+{short:`Reading a signal in a template`,
+ q:`What does this template show?`,
+ file:`counter.component.ts`,code:`@Component({
+  selector: 'app-counter',
+  template: '<p>Count: {{ count }}</p>',
+})
+export class CounterComponent {
+  count = signal(0);
+}`,
+ opts:[`Count: 0`,`The signal function itself, not 0. The template must call it: [[{{ count() }}]]`,`A compile error, always`,`Count: undefined`],ans:1,
+ exp:`A signal is a function, and reading its value means calling it. Without the parentheses the template prints the function instead of the value, which is a common beginner bug.`},
+{short:`Cold Observables`,
+ q:`How many HTTP requests does [[loadBooks()]] send?`,
+ file:`books.component.ts`,code:`loadBooks() {
+  const books$ = this.http.get<Book[]>('/api/books');
+  console.log('requested');
+}`,
+ opts:[`One, when [[get]] is called`,`Zero: the Observable is cold and nothing subscribed`,`Two, one for each statement`,`One, but only in development`],ans:1,
+ exp:`[[HttpClient]] methods return cold Observables. The request starts only when something subscribes, through [[subscribe]], the [[async]] pipe or [[toSignal]].`},
+{short:`switchMap cancels`,
+ q:`A search box uses [[valueChanges.pipe(switchMap(q => this.http.get(...)))]]. The user types again while a request is in flight. What happens to that request?`,
+ opts:[`It continues, and its result is ignored later`,`It is cancelled when the new value arrives`,`Both run and the results are merged`,`The new value is dropped`],ans:1,
+ exp:`[[switchMap]] unsubscribes from the previous inner Observable, and unsubscribing from an [[HttpClient]] call cancels it. [[mergeMap]] would run all requests in parallel, [[concatMap]] would queue them, and [[exhaustMap]] would drop the new value.`},
+{short:`Service scope`,
+ q:`[[CartService]] is [[providedIn: 'root']]. [[ComponentA]] also lists it in its own [[providers]] array. [[ComponentB]], elsewhere in the app, injects it. Do they share an instance?`,
+ opts:[`Yes, a service is always a singleton`,`No: [[ComponentA]] gets its own instance, and [[ComponentB]] gets the root one`,`Yes, but only if both use [[inject()]]`,`The app fails with a duplicate provider error`],ans:1,
+ exp:`Injectors form a tree and the nearest provider wins. A component-level provider creates a new instance for that component and its children. The root instance serves everything else.`},
+{short:`Mutating a signal's array`,
+ q:`A template renders [[items()]]. After [[add('a')]], does the view update?`,
+ file:`list.component.ts`,code:`items = signal<string[]>([]);
+
+add(x: string) {
+  this.items().push(x);
+}`,
+ opts:[`Yes, signals track array changes`,`No: [[push]] mutates the array without changing the signal's value, so nobody is notified. Use [[items.update(l => [...l, x])]]`,`Yes, but only with OnPush`,`No, because [[add]] must be async`],ans:1,
+ exp:`A signal notifies when it is set to a different value. Mutating the same array keeps the same reference. Create a new array with [[update]] or [[set]].`},
+{short:`OnPush and in-place mutation`,
+ q:`The child component is [[OnPush]] and renders [[user.name]] from an input. The parent calls [[rename()]]. Does the child update?`,
+ file:`parent.component.ts`,code:`rename() {
+  this.user.name = 'Grace';      // same object, mutated in place
+}`,
+ opts:[`Yes, any event checks every component`,`No: the input reference did not change, so the OnPush child is skipped. Pass a new object or use signals`,`Yes, but one tick later`,`Only if the child implements [[ngOnChanges]]`],ans:1,
+ exp:`OnPush checks a component when an input reference changes, an event fires inside it, or a signal it reads changes. Mutating an object in place does none of those. Prefer immutable updates.`},
+{short:`Lifecycle order`,
+ q:`In which order do these run for a component with a bound input?`,
+ opts:[`constructor, ngOnInit, ngOnChanges, ngAfterViewInit`,`constructor, ngOnChanges, ngOnInit, ngAfterViewInit`,`ngOnInit, constructor, ngOnChanges, ngAfterViewInit`,`ngOnChanges, constructor, ngOnInit, ngAfterViewInit`],ans:1,
+ exp:`The constructor runs first, with inputs not yet set. [[ngOnChanges]] runs before the first [[ngOnInit]] when inputs are bound. [[ngAfterViewInit]] runs after the view has been created.`},
+{short:`Lazy-loaded routes`,
+ q:`When is the admin code downloaded?`,
+ file:`app.routes.ts`,code:`{
+  path: 'admin',
+  loadComponent: () => import('./admin.component').then(m => m.AdminComponent),
+}`,
+ opts:[`At startup, in the main bundle`,`When the route is first activated, as a separate chunk`,`Never: [[import()]] is compile-time only`,`Only in production builds`],ans:1,
+ exp:`The dynamic [[import()]] makes the build tool emit a separate chunk. The browser fetches it the first time the router needs the route, which keeps the initial bundle small.`},
+{short:`Standalone imports`,
+ q:`In a standalone component, how do you use [[<app-book-item>]] in its template?`,
+ opts:[`Add [[BookItemComponent]] to the component's [[imports]] array`,`Declare it in an [[NgModule]]`,`Nothing: Angular discovers it automatically`,`Add it to [[providers]]`],ans:0,
+ exp:`Standalone components list the components, directives and pipes their template uses in [[imports]]. [[providers]] is for services, and NgModule declarations belong to the older module-based style.`},
+{short:`computed is lazy and cached`,
+ q:`Nothing reads [[total]] when the component is created. Then the template reads [[total()]] three times in one render. How many times is "computing" logged?`,
+ file:`cart.component.ts`,code:`price = signal(10);
+qty = signal(2);
+total = computed(() => {
+  console.log('computing');
+  return this.price() * this.qty();
+});`,
+ opts:[`Zero`,`Once`,`Three times`,`Twice: once when created and once when read`],ans:1,
+ exp:`A computed runs only when something reads it, then caches the value until a signal it depends on changes. The three reads in one render share a single calculation.`},
+{short:`What effect() is for`,
+ q:`What is [[effect()]] meant for?`,
+ opts:[`Deriving one value from other signals`,`Side effects, such as logging or saving to storage, when the signals it reads change`,`Replacing [[ngOnInit]]`,`Making HTTP requests synchronous`],ans:1,
+ exp:`Use [[computed]] for derived values. [[effect]] reruns when the signals it reads change and is for work that leaves Angular, such as syncing to [[localStorage]]. Setting other signals from an effect is usually a sign that a [[computed]] would be better.`},
+{short:`@defer triggers`,
+ q:`What does [[@defer (on viewport)]] do?`,
+ opts:[`Renders the block at once but hides it`,`Downloads and renders the block's components when its placeholder scrolls into view`,`Runs the block in a Web Worker`,`Pauses change detection for the block`],ans:1,
+ exp:`The deferred components live in their own chunk. With [[on viewport]], Angular watches the placeholder and fetches the chunk when it becomes visible, then swaps in the real content.`},
+{short:`HTTP interceptors`,
+ q:`In a standalone app, how do you add an auth header to every [[HttpClient]] request?`,
+ opts:[`Add the header in every service call`,`Write an [[HttpInterceptorFn]] and register it with [[provideHttpClient(withInterceptors([authInterceptor]))]]`,`Patch the global [[fetch]] function`,`Use a route guard`],ans:1,
+ exp:`A functional interceptor receives each request and the next handler. It clones the request with the header, [[req.clone({ setHeaders: { Authorization: token } })]], and passes it on. You register it once.`},
+{short:`Tracking by index`,
+ q:`When is [[@for (item of items(); track $index)]] a poor choice?`,
+ opts:[`Never: the index is always unique`,`When items can be inserted, removed or reordered, because DOM nodes get reused for the wrong items`,`Only with OnPush`,`Only for lists longer than 100 items`],ans:1,
+ exp:`Tracking by position means one insertion shifts every index. Angular then re-renders rows, and component state such as focus or typed input can end up attached to the wrong item. Track by a stable id instead.`}
+];
+
+/* ---------- DEBUG data ---------- */
+var CASES=[
+{title:`Missing HTTP provider`,
+ symptom:`NullInjectorError: R3InjectorError(Environment Injector)[HttpClient -> HttpClient]:
+  NullInjectorError: No provider for HttpClient!`,
+ file:`app.config.ts and book.service.ts`,code:`export const appConfig: ApplicationConfig = {
+  providers: [provideRouter(routes)],            // look here
+};
+
+@Injectable({ providedIn: 'root' })
+export class BookService {
+  private readonly http = inject(HttpClient);
+}`,
+ opts:[`The app never registered [[HttpClient]]. Add [[provideHttpClient()]] to the providers in [[app.config.ts]]`,`Mark [[BookService]] with [[@Component]]`,`Add [[HttpClient]] to a component's [[imports]]`,`Run [[ng update]]`],ans:0,
+ exp:`[[HttpClient]] is not available until you register it. In standalone apps that means [[provideHttpClient()]] in the application config.`},
+{title:`ngModel not recognized`,
+ symptom:`NG8002: Can't bind to 'ngModel' since it isn't a known property of 'input'.`,
+ file:`search.component.ts`,code:`@Component({
+  selector: 'app-search',
+  imports: [],                                   // look here
+  template: '<input [(ngModel)]="query">',
+})
+export class SearchComponent {
+  query = '';
+}`,
+ opts:[`Add [[FormsModule]] to the component's [[imports]]`,`Rename the property to [[model]]`,`Add [[ngModel]] to [[providers]]`,`Use [[(click)]] instead`],ans:0,
+ exp:`A standalone template only knows what its [[imports]] list brings in. [[ngModel]] comes from [[FormsModule]].`},
+{title:`Changed after checked`,
+ symptom:`NG0100: ExpressionChangedAfterItHasBeenCheckedError:
+Expression has changed after it was checked.
+Previous value: 'false'. Current value: 'true'.`,
+ file:`parent.component.ts and child.component.ts`,code:`@Component({
+  selector: 'app-parent',
+  imports: [ChildComponent],
+  template: '<p>Loaded: {{ loaded }}</p><app-child />',
+})
+export class ParentComponent {
+  loaded = false;
+}
+
+export class ChildComponent implements AfterViewInit {
+  private readonly parent = inject(ParentComponent);
+
+  ngAfterViewInit() {
+    this.parent.loaded = true;                   // look here
+  }
+}`,
+ opts:[`A child changes state the parent already rendered in the same check. Keep the state in the parent as a signal and have the child emit an output`,`Call [[enableProdMode()]] so the error goes away`,`Wrap the assignment in [[try/catch]]`,`Switch the parent to [[ChangeDetectionStrategy.Default]]`],ans:0,
+ exp:`In development Angular checks twice and complains if a value changed in between. Production mode only hides the symptom. Let data flow down and events flow up: the child emits, and the parent updates its own state.`},
+{title:`Subscription leak`,
+ symptom:`The console keeps printing "tick" after navigating to another page,
+and memory use climbs the longer the app stays open.`,
+ file:`ticker.component.ts`,code:`export class TickerComponent implements OnInit {
+  ngOnInit() {
+    interval(1000).subscribe(n => console.log('tick', n));   // look here
+  }
+}`,
+ opts:[`The subscription is never cleaned up. Pipe through [[takeUntilDestroyed()]] or convert with [[toSignal]]`,`Move the code into the constructor`,`Replace [[interval]] with [[setInterval]]`,`Add [[OnPush]]`],ans:0,
+ exp:`A long-lived Observable keeps running after its component is destroyed. [[takeUntilDestroyed()]] ends it on destroy, and [[toSignal]] and the [[async]] pipe unsubscribe automatically. One-shot [[HttpClient]] calls complete by themselves.`},
+{title:`Data arrives, view stays empty`,
+ symptom:`The Network tab shows a 200 response with a full list of books,
+but the page renders an empty list.`,
+ file:`book-list.component.ts`,code:`@Component({
+  selector: 'app-book-list',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '@for (b of books; track b.id) { <p>{{ b.title }}</p> }',
+})
+export class BookListComponent {
+  books: Book[] = [];
+
+  constructor() {
+    inject(BookService).getBooks()
+      .subscribe(data => this.books = data);     // look here
+  }
+}`,
+ opts:[`An OnPush view is re-checked only when an input, event or signal marks it dirty, and a plain assignment does none of those. Store [[books]] in a signal or use [[toSignal]]`,`The call must be inside [[ngOnInit]]`,`[[@for]] cannot read arrays`,`Remove the [[track]] expression`],ans:0,
+ exp:`The data did arrive. The template was simply never told to re-render. A signal (or the [[async]] pipe) is the fix. The same rule applies to zoneless apps.`},
+{title:`Cannot match any routes`,
+ symptom:`NG04002: Cannot match any routes. URL Segment: 'books/3'`,
+ file:`app.routes.ts and book-item.component.html`,code:`export const routes: Routes = [
+  { path: '', component: BookListComponent },
+  { path: 'book/:id', component: BookDetailComponent },     // look here
+];
+
+<a [routerLink]="['/books', book.id]">Details</a>`,
+ opts:[`The route path is [[book/:id]] but the link goes to [[/books/3]]. Make the two agree`,`Add [[withComponentInputBinding()]]`,`Add the component to [[providers]]`,`Switch to [[loadComponent]]`],ans:0,
+ exp:`The router matches URL segments literally. A one-letter difference between the route definition and the link produces this error. Defining paths once, as constants, avoids it.`},
+{title:`Blocked by CORS`,
+ symptom:`Access to XMLHttpRequest at 'http://localhost:8081/api/books' from origin
+'http://localhost:4200' has been blocked by CORS policy: No 'Access-Control-Allow-Origin'
+header is present on the requested resource.`,
+ file:`book.service.ts`,code:`getBooks() {
+  return this.http.get<Book[]>('http://localhost:8081/api/books');   // look here
+}`,
+ opts:[`The browser blocks cross-origin responses that lack CORS headers. Call a relative [[/api/books]] through the dev proxy, or enable CORS on the backend`,`Add an [[Access-Control-Allow-Origin: *]] header to the Angular request`,`Set [[withCredentials: true]] on the request`,`Replace [[HttpClient]] with [[fetch]]`],ans:0,
+ exp:`CORS is enforced by the browser and granted by the server's response headers. Request headers from Angular cannot grant it, and [[fetch]] has the same rule. A dev proxy makes the call same-origin, and in production you serve both from one origin or enable CORS on the server.`}
+];
+
+/* ---------- LEARN view ---------- */
+function conceptHTML(c,i){
+  var h='<article class="concept" id="c-'+c.id+'"><div class="eyebrow">Concept '+(i+1)+' of '+CONCEPTS.length+'</div><h3>'+esc(c.title)+'</h3>';
+  (c.body||[]).forEach(function(p){h+='<p>'+inl(p)+'</p>';});
+  if(c.items)h+='<ul class="items">'+c.items.map(function(t){return '<li>'+inl(t)+'</li>';}).join('')+'</ul>';
+  if(c.steps)h+='<ol class="steps">'+c.steps.map(function(t){return '<li>'+inl(t)+'</li>';}).join('')+'</ol>';
+  (c.after||[]).forEach(function(p){h+='<p>'+inl(p)+'</p>';});
+  if(c.analogy)h+='<div class="analogy"><span class="tag">CS analogy</span>'+inl(c.analogy)+'</div>';
+  (c.codes||[]).forEach(function(x){h+=codeBlock(x.file,x.code,x.lang);});
+  if(c.say)h+='<div class="say"><span class="tag">Say it in an interview</span>'+inl(c.say)+'</div>';
+  return h+'</article>';
+}
+function renderLearn(){
+  var el=$('#v-learn');
+  el.innerHTML='<header class="sec-head"><h2>Learn</h2><p class="lead">Ten short concepts. Each has a plain explanation, a CS analogy, code, and the line to say when an interviewer asks.</p></header>'+
+   '<nav class="chips" aria-label="Jump to a concept">'+CONCEPTS.map(function(c){return '<button class="chip" data-jump="'+c.id+'">'+esc(c.short)+'</button>';}).join('')+'</nav>'+
+   CONCEPTS.map(conceptHTML).join('')+
+   '<div class="row"><a class="btn primary" href="#build">Build the app</a></div>';
+  el.addEventListener('click',function(e){
+    var b=e.target.closest('[data-jump]');if(!b)return;
+    var t=document.getElementById('c-'+b.getAttribute('data-jump'));
+    if(t)t.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});
+  });
+}
+
+/* ---------- BUILD view ---------- */
+var B={i:0,seen:{0:true}};
+function renderBuild(){
+  var el=$('#v-build'),s=STEPS[B.i],last=B.i===STEPS.length-1;
+  var h='<header class="sec-head"><h2>Build</h2><p class="lead">Build a small book tracker in eight steps. Each step shows the code and what Angular does for you behind it.</p></header>';
+  h+='<nav class="chips" aria-label="Steps">'+STEPS.map(function(x,k){
+    var cls='chip'+(k===B.i?' on':(B.seen[k]?' seen':''));
+    return '<button class="'+cls+'" data-step="'+k+'" aria-label="Step '+(k+1)+': '+esc(x.title)+'"'+(k===B.i?' aria-current="step"':'')+'>'+(k+1)+'</button>';
+  }).join('')+'</nav>';
+  h+='<article id="b-panel" class="scroll-anchor"><div class="eyebrow">Step '+(B.i+1)+' of '+STEPS.length+'</div><h3>'+esc(s.title)+'</h3><p>'+inl(s.what)+'</p>';
+  s.files.forEach(function(f){h+=codeBlock(f.name,f.code,f.lang);});
+  h+='<div class="analogy"><span class="tag">Under the hood</span>'+inl(s.hood)+'</div>';
+  if(s.run)h+=codeBlock('Terminal (shape of the output)',s.run.cmd,'log');
+  h+='</article><div class="pager"><button class="btn" data-dir="-1"'+(B.i===0?' disabled':'')+'>Back</button>'+
+     (last?'<a class="btn primary" href="#quiz">Take the quiz</a>':'<button class="btn primary" data-dir="1">Next step</button>')+'</div>';
+  el.innerHTML=h;
+}
+function bindBuild(){
+  $('#v-build').addEventListener('click',function(e){
+    var st=e.target.closest('[data-step]'),dr=e.target.closest('[data-dir]'),n=null;
+    if(st)n=parseInt(st.getAttribute('data-step'),10);
+    else if(dr)n=B.i+parseInt(dr.getAttribute('data-dir'),10);
+    if(n===null||n<0||n>=STEPS.length)return;
+    B.i=n;B.seen[n]=true;renderBuild();
+    var p=$('#b-panel');if(p)p.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});
+  });
+}
+
+/* ---------- shared quiz-style helpers ---------- */
+function optionsHTML(order,opts,ans,picked){
+  var answered=picked!==null;
+  return '<div class="opts">'+order.map(function(orig,pos){
+    var st='';
+    if(answered){st=orig===ans?'ok':(orig===picked?'bad':'dim');}
+    var mark=st==='ok'?'<span class="mark">Correct</span>':(st==='bad'?'<span class="mark">Your pick</span>':'');
+    return '<button class="opt" data-pick="'+orig+'" data-state="'+st+'"'+(answered?' disabled':'')+'><span class="ltr">'+'ABCD'.charAt(pos)+'</span><span class="txt">'+inl(opts[orig])+'</span>'+mark+'</button>';
+  }).join('')+'</div>';
+}
+function meter(pct){return '<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div>';}
+
+/* ---------- QUIZ view ---------- */
+var Q={i:0,score:0,picked:null,orders:[],log:[],done:false};
+function startQuiz(){Q.i=0;Q.score=0;Q.picked=null;Q.log=[];Q.done=false;Q.orders=QUIZ.map(function(q){return shuffle(q.opts.map(function(_,k){return k;}));});}
+function renderQuiz(){
+  var el=$('#v-quiz'),h='<header class="sec-head"><h2>Quiz</h2><p class="lead">Fifteen interview-style questions. Pick an answer to see why.</p></header>';
+  if(Q.done){
+    var verdict=Q.score>=QUIZ.length-1?'Ready to answer these in an interview.':(Q.score>=Math.ceil(QUIZ.length*0.6)?'Solid. Re-read the concepts behind the ones you missed.':'Go back through Learn, then retry.');
+    h+='<div class="score">'+Q.score+' / '+QUIZ.length+'</div><p>'+verdict+'</p><ul class="review">'+
+      QUIZ.map(function(q,k){var ok=Q.log[k];return '<li><span class="m '+(ok?'ok':'bad')+'">'+(ok?'Right':'Missed')+'</span><span class="t">'+esc(q.short)+'</span></li>';}).join('')+'</ul>'+
+      '<div class="row"><button class="btn primary" data-restart>Try again</button><a class="btn" href="#learn">Review concepts</a><a class="btn" href="#debug">Debug broken apps</a></div>';
+    el.innerHTML=h;return;
+  }
+  var q=QUIZ[Q.i],answered=Q.picked!==null,ok=answered&&Q.picked===q.ans;
+  h+='<div class="status"><span>Question '+(Q.i+1)+' of '+QUIZ.length+'</span><span>Score '+Q.score+'</span></div>'+meter(Math.round(Q.i/QUIZ.length*100));
+  h+='<div class="qtext">'+inl(q.q)+'</div>';
+  if(q.code)h+=codeBlock(q.file||'Code',q.code,q.lang||'java');
+  h+=optionsHTML(Q.orders[Q.i],q.opts,q.ans,Q.picked);
+  if(answered){
+    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Correct.':'Not quite.')+'</strong> '+inl(q.exp)+'</div>'+
+       '<div class="row"><button class="btn primary" data-next>'+(Q.i===QUIZ.length-1?'See results':'Next question')+'</button></div>';
+  }
+  el.innerHTML=h;
+}
+function bindQuiz(){
+  $('#v-quiz').addEventListener('click',function(e){
+    if(e.target.closest('[data-restart]')){startQuiz();renderQuiz();window.scrollTo(0,$('#sentinel').offsetTop);return;}
+    var p=e.target.closest('[data-pick]');
+    if(p&&Q.picked===null&&!Q.done){
+      var orig=parseInt(p.getAttribute('data-pick'),10),ok=orig===QUIZ[Q.i].ans;
+      Q.picked=orig;if(ok)Q.score++;Q.log[Q.i]=ok;renderQuiz();
+      var fb=$('#v-quiz .fb');if(fb)fb.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'});
+      return;
+    }
+    if(e.target.closest('[data-next]')){
+      if(Q.i===QUIZ.length-1)Q.done=true;else{Q.i++;Q.picked=null;}
+      renderQuiz();window.scrollTo(0,$('#sentinel').offsetTop);
+    }
+  });
+}
+
+/* ---------- DEBUG view ---------- */
+var D={i:0,score:0,streak:0,gain:0,picked:null,orders:[],log:[],done:false};
+function startDebug(){D.i=0;D.score=0;D.streak=0;D.gain=0;D.picked=null;D.log=[];D.done=false;D.orders=CASES.map(function(c){return shuffle(c.opts.map(function(_,k){return k;}));});}
+function renderDebug(){
+  var el=$('#v-debug'),h='<header class="sec-head"><h2>Debug</h2><p class="lead">Seven broken Angular apps. Read the symptom and find the root cause. Correct answers in a row are worth more.</p></header>';
+  if(D.done){
+    var rank=D.score>=90?'Staff engineer':(D.score>=65?'Senior engineer':(D.score>=40?'Mid-level engineer':'Junior engineer'));
+    h+='<div class="score">'+D.score+' / 100</div><p>Rank: <strong>'+rank+'</strong>.</p><ul class="review">'+
+      CASES.map(function(c,k){var ok=D.log[k];return '<li><span class="m '+(ok?'ok':'bad')+'">'+(ok?'Fixed':'Missed')+'</span><span class="t">'+esc(c.title)+'</span></li>';}).join('')+'</ul>'+
+      '<div class="row"><button class="btn primary" data-restart>Play again</button><a class="btn" href="#learn">Review concepts</a></div>';
+    el.innerHTML=h;return;
+  }
+  var c=CASES[D.i],answered=D.picked!==null,ok=answered&&D.picked===c.ans;
+  h+='<div class="status"><span>Case '+(D.i+1)+' of '+CASES.length+'</span><span>Score '+D.score+' · Streak '+D.streak+'</span></div>'+meter(Math.round(D.i/CASES.length*100));
+  h+='<div class="qtext">'+esc(c.title)+': what is the root cause?</div>'+codeBlock('Symptom',c.symptom,'log');
+  if(c.code)h+=codeBlock(c.file,c.code,c.lang||'java');
+  h+=optionsHTML(D.orders[D.i],c.opts,c.ans,D.picked);
+  if(answered){
+    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Fixed. +'+D.gain+' points.':'Not this one.')+'</strong> '+inl(c.exp)+'</div>'+
+       '<div class="row"><button class="btn primary" data-next>'+(D.i===CASES.length-1?'See results':'Next case')+'</button></div>';
+  }
+  el.innerHTML=h;
+}
+function bindDebug(){
+  $('#v-debug').addEventListener('click',function(e){
+    if(e.target.closest('[data-restart]')){startDebug();renderDebug();window.scrollTo(0,$('#sentinel').offsetTop);return;}
+    var p=e.target.closest('[data-pick]');
+    if(p&&D.picked===null&&!D.done){
+      var orig=parseInt(p.getAttribute('data-pick'),10),ok=orig===CASES[D.i].ans;
+      D.gain=ok?10+(D.streak>=1?5:0):0;D.score+=D.gain;D.streak=ok?D.streak+1:0;D.picked=orig;D.log[D.i]=ok;renderDebug();
+      var fb=$('#v-debug .fb');if(fb)fb.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'});
+      return;
+    }
+    if(e.target.closest('[data-next]')){
+      if(D.i===CASES.length-1)D.done=true;else{D.i++;D.picked=null;}
+      renderDebug();window.scrollTo(0,$('#sentinel').offsetTop);
+    }
+  });
+}
+
+/* ---------- routing ---------- */
+var first=true;
+function route(){
+  var h=(location.hash||'').slice(1),v=VIEWS.indexOf(h)>=0?h:'learn';
+  VIEWS.forEach(function(n){
+    $('#v-'+n).hidden=(n!==v);
+    var t=$('#tab-'+n);
+    if(n===v)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');
+  });
+  if(!first)window.scrollTo(0,$('#sentinel').offsetTop);
+  first=false;
+}
+
+startQuiz();startDebug();
+renderLearn();renderBuild();renderQuiz();renderDebug();
+bindBuild();bindQuiz();bindDebug();
+window.addEventListener('hashchange',route);
+route();
+})();
+</script>
+
+</body></html>

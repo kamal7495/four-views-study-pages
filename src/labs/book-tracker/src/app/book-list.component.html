@@ -1,0 +1,9 @@
+<h2>My books ({{ unread() }} unread)</h2>
+
+<ul>
+  @for (book of books(); track book.id) {
+    <li><app-book-item [book]="book" (toggled)="toggle($event)" /></li>
+  } @empty {
+    <li>No books yet.</li>
+  }
+</ul>

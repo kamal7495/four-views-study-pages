@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "title": "Clicking a book: router, signals and HttpClient",
+  "subtitle": "In the book tracker from the lab, a click on a book goes through the router, component input binding, the service, an HTTP interceptor and the dev proxy to the Spring API, and back to a re-render. Checked against Angular 22.",
+  "theme": "slate",
+  "zones": [
+    { "id": "browser", "name": "Browser tab (Angular app)" },
+    { "id": "backend", "name": "Backend" }
+  ],
+  "participants": [
+    { "id": "user", "name": "User", "kind": "person", "zone": "browser" },
+    { "id": "router", "name": "Router", "role": "matches URLs to components", "kind": "service", "zone": "browser", "holds": ["routes: '', books/:id, add"] },
+    { "id": "detail", "name": "BookDetail", "role": "component", "kind": "app", "zone": "browser" },
+    { "id": "service", "name": "BookService", "role": "signals + HTTP calls", "kind": "service", "zone": "browser", "holds": ["_books signal: []"] },
+    { "id": "http", "name": "HttpClient", "role": "with interceptors", "kind": "service", "zone": "browser" },
+    { "id": "api", "name": "Spring API", "role": "port 8081", "kind": "server", "zone": "backend", "holds": ["books table"] }
+  ],
+  "channels": [
+    { "id": "ui", "name": "User input", "color": "slate" },
+    { "id": "call", "name": "Function call or signal", "color": "violet", "description": "In-process JavaScript calls inside the app." },
+    { "id": "rx", "name": "Observable", "color": "teal", "description": "Values pushed through an RxJS stream." },
+    { "id": "net", "name": "HTTP on the network", "color": "amber" },
+    { "id": "compute", "name": "Local computation", "color": "pink" }
+  ],
+  "steps": [
+    {
+      "from": "user", "to": "router", "channel": "ui",
+      "payload": "click /books/7", "title": "The user clicks a book link",
+      "wire": "<a [routerLink]=\"['/books', book().id]\">details</a>   ->   /books/7",
+      "why": "`routerLink` stops the browser from loading a new page; the router updates the URL with the History API and handles navigation inside the app."
+    },
+    {
+      "from": "router", "to": "router", "channel": "compute",
+      "payload": "match + guards", "title": "The router matches the route and runs guards",
+      "wire": "match: { path: 'books/:id', component: BookDetailComponent }   params: { id: '7' }\nguards: canActivate -> authGuard() -> true",
+      "why": "Guards decide whether navigation may continue, for example redirecting to /login when there is no session.",
+      "note": { "severity": "warning", "text": "Guards are for user experience. The API must still check authorization: anyone can call it without your Angular app." }
+    },
+    {
+      "from": "router", "to": "detail", "channel": "call",
+      "payload": "create + set id='7'", "title": "The router creates the component and sets its input",
+      "wire": "withComponentInputBinding()  ->  id = input.required<string>()  receives '7'",
+      "why": "With component input binding the route parameter arrives as an input, so the component needs no ActivatedRoute. Route parameters are always strings.",
+      "holds": { "detail": { "add": ["id() = '7'"] } }
+    },
+    {
+      "from": "detail", "to": "service", "channel": "call",
+      "payload": "service.load()", "title": "The component asks the service to load books",
+      "wire": "ngOnInit() { this.service.load(); }\nbook = computed(() => this.service.books().find(b => b.id === Number(this.id())));",
+      "why": "The component only reads signals. `book` is a computed signal, so it updates by itself when the list arrives."
+    },
+    {
+      "from": "service", "to": "http", "channel": "call",
+      "payload": "http.get('/api/books')", "title": "The service creates an HTTP request",
+      "wire": "this.http.get<Book[]>('/api/books').subscribe(list => this._books.set(list));",
+      "why": "HttpClient returns a cold Observable: nothing is sent until something subscribes. Here `subscribe` is called at once, so the request goes out.",
+      "check": {
+        "type": "choice",
+        "prompt": "What if the code called `this.http.get('/api/books')` but never subscribed?",
+        "options": [
+          { "text": "No request is sent at all", "correct": true, "why": "Right. HTTP Observables are cold; subscribing (directly, with the async pipe or `toSignal`) triggers the request." },
+          { "text": "The request is sent and the result is discarded", "why": "That is how a Promise from fetch behaves, not an Observable from HttpClient." },
+          { "text": "Angular throws an error", "why": "No error; it just silently does nothing, which is a classic bug." }
+        ]
+      }
+    },
+    {
+      "from": "http", "to": "http", "channel": "compute",
+      "payload": "interceptor chain", "title": "Interceptors add headers and handle errors",
+      "wire": "export const authInterceptor: HttpInterceptorFn = (req, next) =>\n  next(req.clone({ setHeaders: { Authorization: `Bearer ${auth.token()}` } }));\n\nprovideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))",
+      "why": "Interceptors are middleware for every request: auth headers, correlation ids, retries and central error handling. Requests are immutable, so you `clone` them.",
+      "note": { "severity": "info", "text": "Keep tokens out of localStorage when you can; an XSS bug can read it. A secure, HttpOnly session cookie or an in-memory token is safer." }
+    },
+    {
+      "from": "http", "to": "api", "channel": "net",
+      "payload": "GET /api/books", "title": "The request leaves the browser",
+      "wire": "GET http://localhost:4200/api/books\nAuthorization: Bearer …",
+      "why": "During development the request goes to the Angular dev server, which forwards it. Open the inner sequence to see the proxy.",
+      "inner": {
+        "subtitle": "The dev server proxy makes the API look same-origin, so the browser does not need CORS during development.",
+        "participants": [ { "id": "proxy", "name": "ng serve proxy", "role": "port 4200", "kind": "server" } ],
+        "steps": [
+          {
+            "from": "http", "to": "proxy", "channel": "net",
+            "payload": "GET :4200/api/books", "title": "Same-origin request to the dev server",
+            "wire": "GET /api/books HTTP/1.1\nHost: localhost:4200",
+            "why": "The page was loaded from localhost:4200, so this is a same-origin request and the browser applies no CORS checks."
+          },
+          {
+            "from": "proxy", "to": "api", "channel": "net",
+            "payload": "GET :8081/api/books", "title": "proxy.conf.json forwards /api to 8081",
+            "wire": "{ \"/api\": { \"target\": \"http://localhost:8081\", \"secure\": false } }",
+            "why": "In production the same effect comes from serving the app and API under one domain behind a reverse proxy, or from a deliberate CORS policy on the API.",
+            "note": { "severity": "warning", "text": "Do not fix CORS errors with `allowedOrigins(\"*\")` together with credentials; allow only your real front-end origins." }
+          },
+          {
+            "from": "api", "to": "proxy", "channel": "net", "kind": "return",
+            "payload": "200 JSON", "title": "The API answers the proxy",
+            "wire": "HTTP/1.1 200\n[{\"title\":\"Dune\",\"author\":\"Frank Herbert\",\"id\":1}, …]",
+            "why": "The proxy passes the response back unchanged."
+          }
+        ]
+      }
+    },
+    {
+      "from": "api", "to": "http", "channel": "net", "kind": "return",
+      "payload": "200 [books]", "title": "The list arrives",
+      "wire": "HTTP/1.1 200\n[{\"title\":\"Dune\",\"author\":\"Frank Herbert\",\"id\":1}, {\"title\":\"Neuromancer\",…,\"id\":7}]",
+      "why": "The API decided what this user may see. Note there is no `read` field from this backend, so `read` is undefined, which the app treats as unread."
+    },
+    {
+      "from": "api", "to": "http", "channel": "net", "kind": "return",
+      "payload": "401 Unauthorized", "title": "Or: the token has expired",
+      "wire": "HTTP/1.1 401\nerrorInterceptor: catchError(err => { if (err.status === 401) router.navigate(['/login']); return throwError(() => err); })",
+      "why": "One interceptor handles expired sessions for every call, instead of each component repeating the logic."
+    },
+    {
+      "from": "http", "to": "service", "channel": "rx", "kind": "return",
+      "payload": "next(list)", "title": "The Observable emits the list, then completes",
+      "why": "A one-shot HTTP Observable completes after one value, so no manual unsubscribe is needed.",
+      "check": { "type": "who", "answer": "http", "why": "HttpClient pushes the parsed body to the subscriber in BookService." }
+    },
+    {
+      "from": "service", "to": "service", "channel": "compute",
+      "payload": "_books.set(list)", "title": "The service updates its signal",
+      "wire": "_books.set(list)   ->   books() and unreadCount() are now stale and will recompute when read",
+      "why": "Signals track who reads them. Setting a new array marks every dependent computed signal and template as needing an update.",
+      "holds": { "service": { "remove": ["_books signal: []"], "add": ["_books signal: 2 books"] } }
+    },
+    {
+      "from": "service", "to": "detail", "channel": "call", "kind": "async",
+      "payload": "signal changed", "title": "Angular re-renders only what read the signal",
+      "wire": "book() -> { id: 7, title: 'Neuromancer', author: 'William Gibson' }\ntemplate: @if (book(); as b) { <h2>{{ b.title }}</h2> }",
+      "why": "New Angular 22 projects are zoneless: there is no Zone.js patching every event. Signal changes schedule the update, and only views that read the changed signals are refreshed.",
+      "holds": { "detail": { "add": ["shows 'Neuromancer'"] } }
+    }
+  ],
+  "fragments": [
+    { "kind": "alt", "start": 7, "end": 8, "branches": [
+      { "condition": "token valid", "start": 7, "end": 7 },
+      { "condition": "token expired", "start": 8, "end": 8 }
+    ] }
+  ],
+  "closing": [
+    "Data flowed down (route parameter to input, signal to template) and requests flowed out through one HttpClient pipeline with shared interceptors.",
+    "Guards and hidden buttons shape the user experience; the API's own checks are the security."
+  ]
+}

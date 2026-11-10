@@ -1,0 +1,611 @@
+{
+  "schemaVersion": 1,
+  "title": "Signing in a Java desktop client with OAuth 2.0 and PKCE",
+  "subtitle": "TradeDesk, the Swing client from the lab, signs the user in through the system browser, keeps tokens in the OS keystore and calls the trading API. Step 3 opens the ((TLS 1.3)) handshake underneath.",
+  "theme": "slate",
+  "compareLabel": "Show the insecure way it is often done",
+  "zones": [
+    {
+      "id": "device",
+      "name": "Your device",
+      "description": "The trader's laptop. You control it, and so could malware on it."
+    },
+    {
+      "id": "bank",
+      "name": "The bank",
+      "description": "Servers the bank operates. The only place security decisions can be trusted."
+    }
+  ],
+  "participants": [
+    {
+      "id": "trader",
+      "name": "Trader",
+      "role": "a person",
+      "kind": "person",
+      "zone": "device",
+      "holds": [
+        "password",
+        "authenticator app"
+      ]
+    },
+    {
+      "id": "client",
+      "name": "TradeDesk",
+      "role": "Swing desktop client",
+      "kind": "app",
+      "zone": "device",
+      "holds": [
+        "client_id (public)"
+      ]
+    },
+    {
+      "id": "browser",
+      "name": "System browser",
+      "role": "shows the login page",
+      "kind": "browser",
+      "zone": "device"
+    },
+    {
+      "id": "keystore",
+      "name": "OS keystore",
+      "role": "Keychain, DPAPI, Secret Service",
+      "kind": "database",
+      "zone": "device"
+    },
+    {
+      "id": "idp",
+      "name": "Identity provider",
+      "role": "issues tokens",
+      "kind": "server",
+      "zone": "bank",
+      "holds": [
+        "signing key (private)",
+        "user directory"
+      ]
+    },
+    {
+      "id": "api",
+      "name": "Trading API",
+      "role": "decides every action",
+      "kind": "server",
+      "zone": "bank",
+      "holds": [
+        "IdP public key",
+        "entitlements"
+      ]
+    }
+  ],
+  "channels": [
+    {
+      "id": "local",
+      "name": "Local, on the device",
+      "color": "slate",
+      "description": "Never leaves the machine, but malware on the machine can see it."
+    },
+    {
+      "id": "loopback",
+      "name": "Loopback redirect (127.0.0.1)",
+      "color": "violet",
+      "description": "The browser hands the result back to the app over the local loopback interface."
+    },
+    {
+      "id": "front",
+      "name": "Front channel, through the browser (TLS)",
+      "color": "amber",
+      "description": "Encrypted on the network, but the URL passes through the browser, its history and any extensions."
+    },
+    {
+      "id": "back",
+      "name": "Back channel, app to server (TLS)",
+      "color": "green",
+      "description": "A direct encrypted request; the browser never sees it."
+    },
+    {
+      "id": "clear",
+      "name": "Visible on the network",
+      "color": "red",
+      "description": "Readable by anyone on the path, such as hotel Wi-Fi."
+    },
+    {
+      "id": "compute",
+      "name": "Local computation",
+      "color": "teal",
+      "description": "Work done inside one party; nothing is sent."
+    }
+  ],
+  "steps": [
+    {
+      "from": "trader",
+      "to": "client",
+      "channel": "local",
+      "payload": "click Sign in",
+      "title": "The trader starts TradeDesk and clicks Sign in",
+      "why": "The client holds no passwords and no database credentials. Signing in will only give it a short-lived token that the server checks on every call.",
+      "compare": {
+        "label": "The insecure way",
+        "text": "The old client showed its own password dialog and opened a JDBC connection with a shared service account compiled into the JAR. Anyone could extract that password with `javap`."
+      }
+    },
+    {
+      "from": "client",
+      "to": "client",
+      "channel": "compute",
+      "payload": "verifier + challenge",
+      "title": "The client creates a PKCE verifier, a challenge and a state value",
+      "wire": "code_verifier  = 43 to 128 random characters   (kept secret, in memory)\ncode_challenge = BASE64URL(SHA-256(code_verifier))\nstate          = random value                  (to match the reply later)",
+      "why": "A desktop app cannot keep a client secret, because anything in the JAR can be extracted. ((PKCE)) replaces the secret with a one-time random value: only the challenge (its hash) is sent now, and the verifier is revealed only when redeeming the code, over the back channel.",
+      "holds": {
+        "client": {
+          "add": [
+            "code_verifier",
+            "state"
+          ]
+        }
+      },
+      "note": {
+        "severity": "info",
+        "text": "Use the `S256` method. The `plain` method sends the verifier itself and protects much less."
+      }
+    },
+    {
+      "from": "client",
+      "to": "browser",
+      "channel": "local",
+      "kind": "async",
+      "payload": "open authorize URL",
+      "title": "The client opens the system browser at the authorize URL",
+      "wire": "https://login.bank.example/authorize\n  ?response_type=code\n  &client_id=tradedesk\n  &redirect_uri=http://127.0.0.1:53682/callback\n  &scope=openid trades:read trades:approve\n  &code_challenge=E9Melhoa2Ow…&code_challenge_method=S256\n  &state=af0ifjsldkj…",
+      "why": "Using the real system browser (not an embedded WebView) means the client never sees the password, the user gets the browser's address bar and password manager, and existing single sign-on and MFA work. This is the approach in RFC 8252, OAuth for native apps.",
+      "compare": {
+        "label": "Embedded login form",
+        "text": "An embedded WebView or Swing dialog lets the app read every keystroke, trains users to type passwords into any window, and breaks phishing-resistant MFA such as passkeys."
+      },
+      "holds": {
+        "browser": {
+          "add": [
+            "authorize URL"
+          ]
+        }
+      }
+    },
+    {
+      "from": "browser",
+      "to": "idp",
+      "channel": "front",
+      "payload": "GET /authorize",
+      "title": "The browser requests the authorize page over HTTPS",
+      "wire": "GET /authorize?response_type=code&client_id=tradedesk&code_challenge=E9Mel…&state=af0if… HTTP/1.1\nHost: login.bank.example",
+      "why": "Before any of this travels, the browser and the identity provider set up an encrypted, authenticated connection. Open the inner sequence to watch the ((TLS 1.3)) handshake.",
+      "holds": {
+        "idp": {
+          "add": [
+            "code_challenge",
+            "state (echoed back later)"
+          ]
+        }
+      },
+      "inner": {
+        "subtitle": "How the browser and the server agree on keys and prove the server's identity, in one round trip.",
+        "steps": [
+          {
+            "from": "browser",
+            "to": "idp",
+            "channel": "clear",
+            "payload": "ClientHello",
+            "title": "ClientHello: versions, ciphers and a key share",
+            "wire": "ClientHello\n  supported_versions: TLS 1.3\n  cipher_suites: TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256\n  key_share: x25519 public key (ephemeral)\n  server_name: login.bank.example",
+            "why": "The browser proposes algorithms and sends its half of an ephemeral Diffie-Hellman exchange straight away, which is why TLS 1.3 needs only one round trip.",
+            "note": {
+              "severity": "warning",
+              "text": "This message is not encrypted: the server name (SNI) is visible to the network unless Encrypted Client Hello is used."
+            },
+            "holds": {
+              "browser": {
+                "add": [
+                  "ephemeral private key"
+                ]
+              }
+            }
+          },
+          {
+            "from": "idp",
+            "to": "browser",
+            "channel": "clear",
+            "kind": "return",
+            "payload": "ServerHello + cert",
+            "title": "ServerHello, then the certificate and proof, already encrypted",
+            "wire": "ServerHello            key_share: x25519 public key        (clear)\n{EncryptedExtensions}\n{Certificate}          login.bank.example <- intermediate CA <- root CA\n{CertificateVerify}    signature over the handshake with the server's private key\n{Finished}             MAC over the whole handshake",
+            "why": "After ServerHello both sides can compute the same shared secret, so everything after it is encrypted. CertificateVerify proves the server holds the private key for the certificate, and Finished proves nobody altered the handshake.",
+            "holds": {
+              "browser": {
+                "add": [
+                  "shared handshake keys",
+                  "server certificate chain"
+                ]
+              },
+              "idp": {
+                "add": [
+                  "shared handshake keys"
+                ]
+              }
+            }
+          },
+          {
+            "from": "browser",
+            "to": "browser",
+            "channel": "compute",
+            "payload": "verify certificate",
+            "title": "The browser checks the certificate chain",
+            "wire": "1. chain ends at a root in the trust store\n2. name matches login.bank.example\n3. not expired, not revoked\n4. CertificateVerify signature is valid",
+            "why": "This is where ((PKI)) earns its keep. Without this check, anyone on the network could pretend to be the bank and read the whole login.",
+            "note": {
+              "severity": "danger",
+              "text": "Java code that installs a trust-all `TrustManager` or a hostname verifier that returns true removes exactly this protection. Flag it in every review."
+            },
+            "check": {
+              "type": "choice",
+              "prompt": "What does checking the certificate protect against?",
+              "options": [
+                {
+                  "text": "Someone on the network impersonating the server (man in the middle)",
+                  "correct": true,
+                  "why": "Right. Encryption alone is useless if you are encrypted to the attacker; the certificate proves who is on the other end."
+                },
+                {
+                  "text": "SQL injection on the login form",
+                  "why": "No. TLS protects the transport; the server must still handle input safely."
+                },
+                {
+                  "text": "Malware on the trader's laptop",
+                  "why": "No. Malware on the endpoint sees data before encryption and after decryption."
+                }
+              ]
+            }
+          },
+          {
+            "from": "browser",
+            "to": "idp",
+            "channel": "front",
+            "payload": "Finished + request",
+            "title": "The browser sends Finished and then the real HTTP request",
+            "wire": "{Finished}\n[application data]  GET /authorize?… HTTP/1.1",
+            "why": "Both sides now switch to application traffic keys. From here on, the authorize request and everything after it are encrypted and integrity-protected.",
+            "holds": {
+              "browser": {
+                "add": [
+                  "application traffic keys"
+                ]
+              },
+              "idp": {
+                "add": [
+                  "application traffic keys",
+                  "code_challenge",
+                  "state (echoed back later)"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "from": "idp",
+      "to": "browser",
+      "channel": "front",
+      "kind": "return",
+      "payload": "login page",
+      "title": "The identity provider shows its login page",
+      "why": "The password is typed into the bank's own page, under the bank's domain in the address bar, never into TradeDesk.",
+      "wire": "HTTP/1.1 200 OK\nContent-Type: text/html\nContent-Security-Policy: frame-ancestors 'none'\n\n<form action=\"/login\"> username, password, passkey prompt </form>"
+    },
+    {
+      "from": "trader",
+      "to": "browser",
+      "channel": "local",
+      "payload": "password + passkey",
+      "title": "The trader enters the password and confirms MFA",
+      "why": "Strong authentication happens at the identity provider, where it can be enforced and audited for every app at once. A passkey (FIDO2/WebAuthn) is phishing-resistant because it is bound to the real domain.",
+      "check": {
+        "type": "who",
+        "answer": "trader",
+        "why": "Only the person can supply the password and approve the second factor; the client never touches them."
+      }
+    },
+    {
+      "from": "browser",
+      "to": "idp",
+      "channel": "front",
+      "payload": "POST /login",
+      "title": "The browser submits the login",
+      "wire": "POST /login\nusername=a.trader&password=…&webauthn_assertion=…",
+      "why": "The identity provider checks the password hash and the MFA assertion, then starts a login session for the browser.",
+      "holds": {
+        "browser": {
+          "add": [
+            "IdP session cookie"
+          ]
+        }
+      }
+    },
+    {
+      "from": "idp",
+      "to": "browser",
+      "channel": "front",
+      "kind": "return",
+      "payload": "302 to 127.0.0.1",
+      "title": "The identity provider redirects back with a one-time code",
+      "wire": "HTTP/1.1 302 Found\nLocation: http://127.0.0.1:53682/callback?code=SplxlOBeZQQYbYS6WxSbIA&state=af0ifjsldkj…",
+      "why": "The authorization code is short-lived (seconds to a minute) and single-use. It travels through the browser, so assume it can leak: in history, logs, or to another app on the machine.",
+      "holds": {
+        "idp": {
+          "add": [
+            "issued code (bound to the challenge)"
+          ]
+        },
+        "browser": {
+          "add": [
+            "authorization code"
+          ]
+        }
+      },
+      "note": {
+        "severity": "warning",
+        "text": "The code alone must not be enough to get tokens. PKCE is what makes a leaked code useless."
+      }
+    },
+    {
+      "from": "browser",
+      "to": "client",
+      "channel": "loopback",
+      "payload": "code + state",
+      "title": "The browser delivers the code to the app's loopback listener",
+      "wire": "GET /callback?code=SplxlOBeZQQYbYS6WxSbIA&state=af0ifjsldkj… HTTP/1.1\nHost: 127.0.0.1:53682",
+      "why": "TradeDesk opened a temporary listener on a random port bound to 127.0.0.1 only. It closes it as soon as the code arrives.",
+      "holds": {
+        "client": {
+          "add": [
+            "authorization code"
+          ]
+        }
+      },
+      "check": {
+        "type": "who",
+        "answer": "browser",
+        "why": "The redirect goes to the browser first; the browser then calls the app's loopback address."
+      },
+      "note": {
+        "severity": "warning",
+        "text": "Bind the listener to 127.0.0.1, not 0.0.0.0, or other machines on the network can reach it."
+      }
+    },
+    {
+      "from": "client",
+      "to": "client",
+      "channel": "compute",
+      "payload": "state matches?",
+      "title": "The client checks that state matches",
+      "why": "If the returned state differs from the one the client generated, the reply was not caused by this login attempt, so the client discards it.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does the client compare the returned **state** with its own?",
+        "options": [
+          {
+            "text": "To stop an attacker from injecting their own code into the client's login (login CSRF)",
+            "correct": true,
+            "why": "Right. Without state, an attacker could make the app finish a login with the attacker's code and account."
+          },
+          {
+            "text": "To decrypt the authorization code",
+            "why": "No. The code is not encrypted with state; state only ties the reply to the request."
+          },
+          {
+            "text": "To refresh the access token",
+            "why": "No. Refreshing uses the refresh token at the token endpoint."
+          }
+        ]
+      },
+      "wire": "returned state == state generated in step 2 ?   -> yes, continue\n                                                -> no, discard the code and show an error"
+    },
+    {
+      "from": "client",
+      "to": "idp",
+      "channel": "back",
+      "payload": "code + verifier",
+      "title": "The client redeems the code with the PKCE verifier",
+      "wire": "POST /token\nContent-Type: application/x-www-form-urlencoded\n\ngrant_type=authorization_code\n&code=SplxlOBeZQQYbYS6WxSbIA\n&redirect_uri=http://127.0.0.1:53682/callback\n&client_id=tradedesk\n&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+      "why": "This request goes straight from the app to the identity provider over TLS. The verifier proves it comes from the same app that started the login.",
+      "compare": {
+        "label": "With a client secret in the JAR",
+        "text": "Older desktop apps sent `client_secret=…` here. It ships in every copy of the JAR, so it is not a secret: anyone who decompiles the app can impersonate it."
+      },
+      "holds": {
+        "client": {
+          "remove": [
+            "authorization code"
+          ]
+        }
+      }
+    },
+    {
+      "from": "idp",
+      "to": "idp",
+      "channel": "compute",
+      "payload": "SHA-256(verifier)",
+      "title": "The identity provider checks the verifier against the challenge",
+      "wire": "BASE64URL(SHA-256(code_verifier)) == stored code_challenge ?   -> yes\ncode unused and not expired ?                                  -> yes\nredirect_uri matches ?                                         -> yes",
+      "why": "Someone who stole the code from the browser never saw the verifier (only its hash was sent earlier), so they cannot redeem it.",
+      "holds": {
+        "idp": {
+          "remove": [
+            "issued code (bound to the challenge)"
+          ]
+        }
+      },
+      "check": {
+        "type": "choice",
+        "prompt": "Malware on the laptop captured the authorization code from the redirect. Why can't it get tokens?",
+        "options": [
+          {
+            "text": "It does not have the code_verifier, which only TradeDesk holds in memory",
+            "correct": true,
+            "why": "Right. The code is bound to the challenge, and only the verifier matches it."
+          },
+          {
+            "text": "The code is encrypted",
+            "why": "No. The code is a plain random string; PKCE, not encryption, protects it."
+          },
+          {
+            "text": "Malware cannot make HTTPS requests",
+            "why": "No. It can; it just cannot produce the right verifier."
+          }
+        ]
+      }
+    },
+    {
+      "from": "idp",
+      "to": "client",
+      "channel": "back",
+      "kind": "return",
+      "payload": "access + refresh token",
+      "title": "The identity provider returns tokens",
+      "wire": "{\n  \"access_token\": \"eyJhbGciOiJSUzI1NiIs…\",   // JWT, expires in 300 s\n  \"refresh_token\": \"8xLOxBtZp8…\",             // rotated on every use\n  \"id_token\": \"eyJhbGciOiJSUzI1NiIs…\",\n  \"expires_in\": 300,\n  \"token_type\": \"Bearer\"\n}",
+      "why": "The access token is short-lived and scoped (trades:read, trades:approve). The refresh token lets the client get new access tokens without another login, so it is the valuable one to protect.",
+      "holds": {
+        "client": {
+          "add": [
+            "access token (5 min)",
+            "refresh token"
+          ],
+          "remove": [
+            "code_verifier",
+            "state"
+          ]
+        }
+      }
+    },
+    {
+      "from": "client",
+      "to": "keystore",
+      "channel": "local",
+      "payload": "store refresh token",
+      "title": "The client stores the refresh token in the OS keystore",
+      "wire": "macOS: Keychain   Windows: Credential Manager / DPAPI   Linux: Secret Service\nitem: tradedesk/refresh-token   access: this user only",
+      "why": "The OS keystore ties the secret to the user's login and keeps it out of plain files. The access token stays in memory only.",
+      "compare": {
+        "label": "The insecure way",
+        "text": "Writing tokens to `~/.tradedesk/config.properties` leaves them readable by any process running as the user, and they end up in backups."
+      },
+      "holds": {
+        "keystore": {
+          "add": [
+            "refresh token"
+          ]
+        },
+        "client": {
+          "remove": [
+            "refresh token"
+          ]
+        }
+      }
+    },
+    {
+      "from": "client",
+      "to": "api",
+      "channel": "back",
+      "payload": "POST /approve + Bearer",
+      "title": "The trader approves a trade; the client calls the API",
+      "wire": "POST /api/trades/88231/approve HTTP/1.1\nHost: api.bank.example\nAuthorization: Bearer eyJhbGciOiJSUzI1NiIs…",
+      "why": "The client only asks. Whether this user may approve this trade is decided on the server.",
+      "check": {
+        "type": "who",
+        "answer": "client",
+        "why": "The desktop client sends API calls directly over TLS with the access token; the browser was only needed for login."
+      }
+    },
+    {
+      "from": "api",
+      "to": "api",
+      "channel": "compute",
+      "payload": "verify JWT + entitlement",
+      "title": "The API verifies the token and the user's entitlement",
+      "wire": "1. signature valid with the IdP's public key (alg RS256 only)\n2. iss = https://login.bank.example, aud = trading-api\n3. exp in the future\n4. scope contains trades:approve\n5. user is a supervisor for desk FX-2 and did not book trade 88231   (four-eyes rule)",
+      "why": "Steps 1 to 4 are authentication of the token; step 5 is authorization of this action on this object. Most real breaches skip one of them.",
+      "note": {
+        "severity": "danger",
+        "text": "Never decode a JWT and use its claims without verifying the signature, and never accept `alg: none`."
+      }
+    },
+    {
+      "from": "api",
+      "to": "client",
+      "channel": "back",
+      "kind": "return",
+      "payload": "200 approved",
+      "title": "Allowed: the API approves the trade and writes an audit record",
+      "wire": "HTTP/1.1 200 OK\n{\"trade\":88231,\"status\":\"APPROVED\",\"approvedBy\":\"a.trader\"}",
+      "why": "The audit record (who, what, when, from where) is what answers \"I never approved that\" later.",
+      "holds": {
+        "api": {
+          "add": [
+            "audit record"
+          ]
+        }
+      }
+    },
+    {
+      "from": "api",
+      "to": "client",
+      "channel": "back",
+      "kind": "return",
+      "payload": "403 / 401",
+      "title": "Refused: wrong role, own trade, or a bad token",
+      "wire": "HTTP/1.1 403 Forbidden\n{\"error\":\"not_entitled\"}          // or 401 for an expired or invalid token",
+      "why": "Even a patched client that shows the Approve button to everyone gets the same answer, because the decision is made here."
+    }
+  ],
+  "fragments": [
+    {
+      "kind": "group",
+      "label": "Login at the identity provider",
+      "summary": "The bank's page takes the password and passkey and starts a browser session.",
+      "start": 4,
+      "end": 6,
+      "collapsed": false
+    },
+    {
+      "kind": "alt",
+      "start": 16,
+      "end": 17,
+      "branches": [
+        {
+          "condition": "token valid and user entitled",
+          "start": 16,
+          "end": 16
+        },
+        {
+          "condition": "not entitled or token invalid",
+          "start": 17,
+          "end": 17
+        }
+      ]
+    }
+  ],
+  "glossary": [
+    {
+      "term": "PKCE",
+      "definition": "Proof Key for Code Exchange (RFC 7636). The app sends a hash of a random secret when starting the login and the secret itself when redeeming the code, so a stolen code is useless."
+    },
+    {
+      "term": "TLS 1.3",
+      "definition": "The current version of the protocol behind HTTPS. It agrees on keys with ephemeral Diffie-Hellman, authenticates the server with a certificate, and encrypts everything after the first round trip."
+    },
+    {
+      "term": "PKI",
+      "definition": "Public key infrastructure: the certificate authorities, certificates and trust stores that let a client check that a public key really belongs to a named server."
+    }
+  ],
+  "closing": [
+    "The client never held a password, a database credential or a client secret. It held a one-time verifier for a few seconds and a refresh token in the OS keystore.",
+    "Every security decision happened in the bank's zone: the identity provider authenticated the person, and the API authorized the action. That is what **never trust the client** looks like in a working design."
+  ]
+}

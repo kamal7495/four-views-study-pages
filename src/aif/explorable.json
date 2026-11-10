@@ -1,0 +1,870 @@
+{
+  "schemaVersion": 1,
+  "title": "Tuning models: knobs the exam asks about",
+  "subtitle": "Temperature, top-p, token cost, Provisioned Throughput and classification thresholds, as live models you can change.",
+  "theme": "lab",
+  "seed": 7,
+  "intro": {
+    "kicker": "AIF-C01 explorable",
+    "question": "What really changes when you turn the knobs on a foundation model or a classifier?",
+    "body": [
+      "Six short experiments. In each one you **predict** first, then watch the model do it, then play with the controls yourself.",
+      "Numbers are illustrative: the next-word scores, prices and the fraud model are simplified, but they behave the way the real things do, which is what the exam tests."
+    ]
+  },
+  "model": {
+    "variables": [
+      {
+        "id": "temperature",
+        "label": "Temperature",
+        "min": 0.1,
+        "max": 2,
+        "default": 0.7,
+        "step": 0.05,
+        "format": "dp2"
+      },
+      {
+        "id": "topP",
+        "label": "Top-p",
+        "min": 0.1,
+        "max": 1,
+        "default": 1,
+        "step": 0.05,
+        "format": "dp2"
+      },
+      {
+        "id": "inputTokens",
+        "label": "Input tokens per request",
+        "min": 100,
+        "max": 40000,
+        "default": 800,
+        "step": 100,
+        "format": "int"
+      },
+      {
+        "id": "outputTokens",
+        "label": "Output tokens per request",
+        "min": 50,
+        "max": 4000,
+        "default": 200,
+        "step": 50,
+        "format": "int"
+      },
+      {
+        "id": "requestsPerDay",
+        "label": "Requests per day",
+        "min": 1000,
+        "max": 1000000,
+        "default": 20000,
+        "step": 1000,
+        "format": "compact"
+      },
+      {
+        "id": "threshold",
+        "label": "Fraud threshold",
+        "min": 0.05,
+        "max": 0.99,
+        "default": 0.5,
+        "step": 0.01,
+        "format": "dp2"
+      },
+      {
+        "id": "fraudRate",
+        "label": "Share of fraud",
+        "min": 0.001,
+        "max": 0.2,
+        "default": 0.01,
+        "step": 0.001,
+        "format": "pct1"
+      }
+    ],
+    "formulas": [
+      {
+        "id": "e1",
+        "expr": "exp(3 / temperature)"
+      },
+      {
+        "id": "e2",
+        "expr": "exp(2.2 / temperature)"
+      },
+      {
+        "id": "e3",
+        "expr": "exp(1 / temperature)"
+      },
+      {
+        "id": "e4",
+        "expr": "exp(-1 / temperature)"
+      },
+      {
+        "id": "z",
+        "expr": "e1 + e2 + e3 + e4"
+      },
+      {
+        "id": "p1",
+        "expr": "e1 / z",
+        "label": "P(refund)",
+        "format": "pct1"
+      },
+      {
+        "id": "p2",
+        "expr": "e2 / z",
+        "label": "P(return)",
+        "format": "pct1"
+      },
+      {
+        "id": "p3",
+        "expr": "e3 / z",
+        "label": "P(replace)",
+        "format": "pct1"
+      },
+      {
+        "id": "p4",
+        "expr": "e4 / z",
+        "label": "P(banana)",
+        "format": "pct1"
+      },
+      {
+        "id": "inc2",
+        "expr": "if(p1 < topP, 1, 0)"
+      },
+      {
+        "id": "inc3",
+        "expr": "if(p1 + p2 < topP, 1, 0)"
+      },
+      {
+        "id": "inc4",
+        "expr": "if(p1 + p2 + p3 < topP, 1, 0)"
+      },
+      {
+        "id": "kept",
+        "expr": "1 + inc2 + inc3 + inc4",
+        "label": "Words kept",
+        "format": "int"
+      },
+      {
+        "id": "zz",
+        "expr": "p1 + p2 * inc2 + p3 * inc3 + p4 * inc4"
+      },
+      {
+        "id": "q1",
+        "expr": "p1 / zz",
+        "format": "pct1"
+      },
+      {
+        "id": "q2",
+        "expr": "p2 * inc2 / zz",
+        "format": "pct1"
+      },
+      {
+        "id": "q3",
+        "expr": "p3 * inc3 / zz",
+        "format": "pct1"
+      },
+      {
+        "id": "q4",
+        "expr": "p4 * inc4 / zz",
+        "format": "pct1"
+      },
+      {
+        "id": "costPerReq",
+        "expr": "inputTokens / 1000 * 0.0006 + outputTokens / 1000 * 0.0024"
+      },
+      {
+        "id": "costPer1k",
+        "expr": "costPerReq * 1000",
+        "label": "Cost per 1,000 requests",
+        "format": "dp2",
+        "prefix": "$"
+      },
+      {
+        "id": "monthlyOnDemand",
+        "expr": "requestsPerDay * 30 * costPerReq",
+        "label": "On-demand per month",
+        "format": "int",
+        "prefix": "$"
+      },
+      {
+        "id": "monthlyProvisioned",
+        "expr": "14600",
+        "label": "Provisioned per month",
+        "format": "int",
+        "prefix": "$"
+      },
+      {
+        "id": "pos",
+        "expr": "10000 * fraudRate",
+        "format": "int"
+      },
+      {
+        "id": "neg",
+        "expr": "10000 - pos",
+        "format": "int"
+      },
+      {
+        "id": "recall",
+        "expr": "1 / (1 + exp((threshold - 0.6) / 0.08))",
+        "label": "Recall",
+        "format": "pct1"
+      },
+      {
+        "id": "fpr",
+        "expr": "1 / (1 + exp((threshold - 0.3) / 0.07))",
+        "format": "pct1"
+      },
+      {
+        "id": "tp",
+        "expr": "pos * recall",
+        "label": "Fraud caught",
+        "format": "int"
+      },
+      {
+        "id": "fp",
+        "expr": "neg * fpr",
+        "label": "False alarms",
+        "format": "int"
+      },
+      {
+        "id": "fn",
+        "expr": "pos - tp",
+        "label": "Fraud missed",
+        "format": "int"
+      },
+      {
+        "id": "tn",
+        "expr": "neg - fp",
+        "format": "int"
+      },
+      {
+        "id": "precision",
+        "expr": "if(tp + fp > 0, tp / (tp + fp), 0)",
+        "label": "Precision",
+        "format": "pct1"
+      },
+      {
+        "id": "f1",
+        "expr": "if(precision + recall > 0, 2 * precision * recall / (precision + recall), 0)",
+        "label": "F1",
+        "format": "dp2"
+      },
+      {
+        "id": "accuracy",
+        "expr": "(tp + tn) / 10000",
+        "label": "Accuracy",
+        "format": "pct1"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "temperature",
+      "title": "Temperature reshapes the next word",
+      "kicker": "Inference parameters",
+      "body": [
+        "A support bot is completing the sentence \"You can ask for a …\". The model scores four candidate ((token))s; ((temperature)) turns those scores into probabilities before one is sampled.",
+        "At temperature [[temperature]], \"refund\" has {p1} and \"banana\" has {p4}."
+      ],
+      "start": {
+        "temperature": 0.2
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Next-word probability",
+          "format": "pct1",
+          "max": 1,
+          "bars": [
+            {
+              "label": "refund",
+              "value": "p1",
+              "color": "accent"
+            },
+            {
+              "label": "return",
+              "value": "p2",
+              "color": "teal"
+            },
+            {
+              "label": "replace",
+              "value": "p3",
+              "color": "violet"
+            },
+            {
+              "label": "banana",
+              "value": "p4",
+              "color": "red"
+            }
+          ],
+          "caption": "Fixed scores 3.0, 2.2, 1.0 and −1.0, divided by the temperature and then normalised (softmax)."
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "temperature"
+        }
+      ],
+      "predict": {
+        "prompt": "Raise the temperature from 0.2 to 1.5. What happens to the four probabilities?",
+        "options": [
+          {
+            "text": "Very little: the best word stays almost certain",
+            "why": "At low temperatures that is true, but the change is not linear. Dividing by a bigger number shrinks the gaps between scores a lot."
+          },
+          {
+            "text": "They flatten: unlikely words such as \"banana\" get a real chance",
+            "correct": true,
+            "why": "Higher temperature divides every score by a bigger number, so the gaps shrink and the distribution spreads out. That is why high temperature is creative and less consistent."
+          },
+          {
+            "text": "The top word becomes even more likely",
+            "why": "That is what a *lower* temperature does."
+          }
+        ],
+        "set": {
+          "temperature": "1.5"
+        },
+        "expect": "p4 > 0.02 && p1 < 0.6",
+        "notice": "\"refund\" drops to {p1} and \"banana\" rises to {p4}. For factual or extraction tasks keep temperature low; for brainstorming raise it."
+      },
+      "takeaway": "Low temperature gives consistent, likely words; high temperature flattens the choice and adds variety and risk."
+    },
+    {
+      "id": "top-p",
+      "title": "Top-p cuts the tail",
+      "kicker": "Inference parameters",
+      "body": [
+        "((Top-p)) keeps only the most likely words whose probabilities add up to at least the top-p value, then samples among them.",
+        "With top-p at [[topP]] and temperature [[temperature]], the model keeps {kept} of 4 words."
+      ],
+      "start": {
+        "temperature": 1,
+        "topP": 1
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Probability after top-p",
+          "format": "pct1",
+          "max": 1,
+          "bars": [
+            {
+              "label": "refund",
+              "value": "q1",
+              "color": "accent"
+            },
+            {
+              "label": "return",
+              "value": "q2",
+              "color": "teal"
+            },
+            {
+              "label": "replace",
+              "value": "q3",
+              "color": "violet"
+            },
+            {
+              "label": "banana",
+              "value": "q4",
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Words kept",
+              "value": "kept",
+              "format": "int"
+            },
+            {
+              "label": "P(refund) before top-p",
+              "value": "p1",
+              "format": "pct1"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "topP"
+        },
+        {
+          "kind": "slider",
+          "var": "temperature"
+        }
+      ],
+      "predict": {
+        "prompt": "At temperature 1, set top-p to 0.9. Which words can still be chosen?",
+        "options": [
+          {
+            "text": "Everything except \"banana\"",
+            "why": "Reasonable, since banana is tiny. But refund and return already add up to just over 90%, so replace is cut as well."
+          },
+          {
+            "text": "Only \"refund\" and \"return\"",
+            "correct": true,
+            "why": "Refund (about 62%) plus return (about 28%) already passes 0.9, so the tail is cut there."
+          },
+          {
+            "text": "All four: 0.9 is almost 1",
+            "why": "Top-p 1.0 keeps everything, but 0.9 removes whatever lies beyond the first 90% of probability."
+          }
+        ],
+        "set": {
+          "topP": "0.9"
+        },
+        "expect": "kept == 2",
+        "notice": "Only {kept} words survive, and they are renormalised: refund {q1}, return {q2}. Top-p trims unlikely words without changing the order of the likely ones."
+      },
+      "takeaway": "Top-p removes the unlikely tail; temperature reshapes the whole distribution. Usually tune one of them, not both."
+    },
+    {
+      "id": "context-cost",
+      "title": "What a long prompt costs",
+      "kicker": "Token pricing",
+      "body": [
+        "On-demand pricing charges per ((token)), with output usually several times dearer than input. Here: $0.0006 per 1,000 input and $0.0024 per 1,000 output tokens (illustrative).",
+        "Each request sends [[inputTokens]] input tokens and gets [[outputTokens]] back: {costPer1k} per 1,000 requests."
+      ],
+      "start": {
+        "inputTokens": 800,
+        "outputTokens": 200,
+        "requestsPerDay": 20000
+      },
+      "visuals": [
+        {
+          "kind": "compare",
+          "title": "Short prompt versus whole document",
+          "scenarios": [
+            {
+              "label": "RAG: 800 tokens",
+              "set": {
+                "inputTokens": "800"
+              },
+              "color": "teal"
+            },
+            {
+              "label": "Whole document: 20k",
+              "set": {
+                "inputTokens": "20000"
+              },
+              "color": "red"
+            }
+          ],
+          "metrics": [
+            {
+              "label": "Per 1,000 requests",
+              "value": "costPer1k",
+              "format": "dp2",
+              "prefix": "$",
+              "better": "lower"
+            },
+            {
+              "label": "Per month",
+              "value": "monthlyOnDemand",
+              "format": "int",
+              "prefix": "$",
+              "better": "lower"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Cost per 1,000 requests",
+              "value": "costPer1k",
+              "format": "dp2",
+              "prefix": "$"
+            },
+            {
+              "label": "Per month, 20k requests a day",
+              "value": "monthlyOnDemand",
+              "format": "int",
+              "prefix": "$"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "inputTokens"
+        },
+        {
+          "kind": "slider",
+          "var": "outputTokens"
+        }
+      ],
+      "predict": {
+        "prompt": "Instead of retrieving 800 tokens of context, the app pastes a 20,000-token document into every prompt. Cost per request becomes roughly…",
+        "options": [
+          {
+            "text": "25 times higher, like the input",
+            "why": "Input does grow 25-fold, but the output cost stays the same, so the total grows a little less."
+          },
+          {
+            "text": "About 13 times higher",
+            "correct": true,
+            "why": "Input cost goes from $0.00048 to $0.012 while output stays at $0.00048, so the total rises from about $0.001 to $0.0125."
+          },
+          {
+            "text": "About twice as high",
+            "why": "That would be true only if input were a small share of the cost. Here it dominates once the prompt is long."
+          }
+        ],
+        "set": {
+          "inputTokens": "20000"
+        },
+        "expect": "costPer1k > 12 && costPer1k < 13",
+        "notice": "Cost per 1,000 requests rises to {costPer1k}, or {monthlyOnDemand} a month. RAG (send only the relevant chunks), prompt caching and a smaller model are the usual fixes."
+      },
+      "takeaway": "Cost scales with tokens: long prompts multiply cost and latency, so send only the context the model needs."
+    },
+    {
+      "id": "provisioned",
+      "title": "On-demand or Provisioned Throughput?",
+      "kicker": "Pricing models",
+      "body": [
+        "((Provisioned Throughput)) buys reserved model capacity for a fixed price (here an illustrative $14,600 a month), whatever you send. On-demand pays per token.",
+        "At [[requestsPerDay]] requests a day, on-demand costs {monthlyOnDemand} a month."
+      ],
+      "start": {
+        "inputTokens": 800,
+        "outputTokens": 200,
+        "requestsPerDay": 20000
+      },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Monthly cost by daily volume",
+          "x": {
+            "id": "r",
+            "from": 0,
+            "to": 1000000,
+            "label": "Requests per day",
+            "format": "compact"
+          },
+          "series": [
+            {
+              "label": "On-demand",
+              "y": "r * 30 * costPerReq",
+              "color": "teal"
+            },
+            {
+              "label": "Provisioned",
+              "y": "14600",
+              "color": "amber",
+              "dashed": true
+            }
+          ],
+          "marker": "requestsPerDay",
+          "markerLabel": "you",
+          "format": "int",
+          "yLabel": "USD per month"
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "On-demand",
+              "value": "monthlyOnDemand",
+              "format": "int",
+              "prefix": "$"
+            },
+            {
+              "label": "Provisioned",
+              "value": "monthlyProvisioned",
+              "format": "int",
+              "prefix": "$"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "requestsPerDay"
+        },
+        {
+          "kind": "slider",
+          "var": "inputTokens"
+        }
+      ],
+      "predict": {
+        "prompt": "A new internal assistant handles 20,000 requests a day. Which is cheaper?",
+        "options": [
+          {
+            "text": "Provisioned Throughput: reserving capacity is always a discount",
+            "why": "Reserved capacity only pays off when you would otherwise spend more on tokens than the fixed price."
+          },
+          {
+            "text": "On-demand, by a wide margin",
+            "correct": true,
+            "why": "20,000 short requests a day cost about $576 a month on demand, far below the fixed price."
+          },
+          {
+            "text": "About the same",
+            "why": "Not at this volume; the lines cross much further to the right."
+          }
+        ],
+        "expect": "monthlyOnDemand < monthlyProvisioned / 10",
+        "notice": "On-demand is {monthlyOnDemand} against {monthlyProvisioned}. Provisioned Throughput suits steady, very high volume, or serving a customised model."
+      },
+      "challenge": {
+        "prompt": "Find the daily volume where Provisioned Throughput becomes the cheaper option.",
+        "when": "monthlyOnDemand > monthlyProvisioned",
+        "success": "At {requestsPerDay|compact} requests a day on-demand costs {monthlyOnDemand}, more than the fixed {monthlyProvisioned}.",
+        "hint": "Drag the volume to the right until the solid line crosses the dashed one, or make the prompts longer."
+      },
+      "takeaway": "On-demand fits variable or low volume; Provisioned Throughput fits steady high volume and custom models."
+    },
+    {
+      "id": "threshold",
+      "title": "Precision against recall",
+      "kicker": "Evaluating a classifier",
+      "body": [
+        "A fraud model gives each of 10,000 transactions a score; anything above the ((threshold)) is flagged. {pos|int} of them are really fraud.",
+        "At threshold [[threshold]]: ((precision)) {precision}, ((recall)) {recall}, ((F1 score)) {f1}."
+      ],
+      "start": {
+        "threshold": 0.5,
+        "fraudRate": 0.01
+      },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Metrics by threshold",
+          "x": {
+            "id": "t",
+            "from": 0.05,
+            "to": 0.99,
+            "label": "Threshold",
+            "format": "dp2"
+          },
+          "series": [
+            {
+              "label": "Recall",
+              "y": "1 / (1 + exp((t - 0.6) / 0.08))",
+              "color": "teal"
+            },
+            {
+              "label": "Precision",
+              "y": "(10000 * fraudRate / (1 + exp((t - 0.6) / 0.08))) / max(0.000001, 10000 * fraudRate / (1 + exp((t - 0.6) / 0.08)) + (10000 - 10000 * fraudRate) / (1 + exp((t - 0.3) / 0.07)))",
+              "color": "amber"
+            }
+          ],
+          "marker": "threshold",
+          "markerLabel": "now",
+          "format": "pct",
+          "yMin": 0,
+          "yMax": 1
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Fraud caught",
+              "value": "tp",
+              "format": "int"
+            },
+            {
+              "label": "False alarms",
+              "value": "fp",
+              "format": "int"
+            },
+            {
+              "label": "Fraud missed",
+              "value": "fn",
+              "format": "int"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "threshold"
+        }
+      ],
+      "predict": {
+        "prompt": "Raise the threshold from 0.5 to 0.8, so only very suspicious transactions are flagged. What happens?",
+        "options": [
+          {
+            "text": "Precision rises and recall falls",
+            "correct": true,
+            "why": "Fewer, more certain flags mean fewer false alarms (higher precision) but more fraud slips through (lower recall)."
+          },
+          {
+            "text": "Both improve: a stricter model is a better model",
+            "why": "Raising the threshold does not make the model better; it only moves along the same trade-off."
+          },
+          {
+            "text": "Recall rises because the model is more careful",
+            "why": "Recall counts how much real fraud is caught; flagging less can only catch less."
+          }
+        ],
+        "set": {
+          "threshold": "0.8"
+        },
+        "expect": "precision > 0.4 && recall < 0.1",
+        "notice": "Precision rises to {precision} but recall falls to {recall}: {fn|int} of {pos|int} frauds are missed. When missed fraud is expensive, favour recall."
+      },
+      "challenge": {
+        "prompt": "Find a threshold where F1, the balance of precision and recall, is above 0.34.",
+        "when": "f1 > 0.34",
+        "success": "F1 is {f1} at threshold {threshold}: precision {precision}, recall {recall}.",
+        "hint": "The best balance is where the two curves cross, a little above 0.6."
+      },
+      "takeaway": "The threshold trades precision for recall; choose it from the cost of a false alarm versus a missed case."
+    },
+    {
+      "id": "accuracy-trap",
+      "title": "The 99% accuracy trap",
+      "kicker": "Imbalanced data",
+      "body": [
+        "Only {fraudRate|pct1} of transactions are fraud. Watch ((accuracy)) when the model flags almost nothing.",
+        "At threshold [[threshold]], accuracy is {accuracy} and recall is {recall}."
+      ],
+      "start": {
+        "threshold": 0.5,
+        "fraudRate": 0.01
+      },
+      "visuals": [
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Accuracy",
+              "value": "accuracy",
+              "format": "pct1"
+            },
+            {
+              "label": "Recall",
+              "value": "recall",
+              "format": "pct1"
+            },
+            {
+              "label": "Fraud caught",
+              "value": "tp",
+              "format": "int"
+            }
+          ]
+        },
+        {
+          "kind": "stack",
+          "title": "Where the 10,000 transactions end up",
+          "shape": "bar",
+          "parts": [
+            {
+              "label": "Correctly passed",
+              "value": "tn",
+              "color": "grey"
+            },
+            {
+              "label": "False alarms",
+              "value": "fp",
+              "color": "amber"
+            },
+            {
+              "label": "Fraud caught",
+              "value": "tp",
+              "color": "green"
+            },
+            {
+              "label": "Fraud missed",
+              "value": "fn",
+              "color": "red"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "threshold"
+        },
+        {
+          "kind": "slider",
+          "var": "fraudRate"
+        }
+      ],
+      "predict": {
+        "prompt": "Set the threshold to 0.99 so the model flags almost nothing. What is its accuracy?",
+        "options": [
+          {
+            "text": "About 50%",
+            "why": "Accuracy counts every correct answer, and almost all transactions are honest."
+          },
+          {
+            "text": "About 99%, while catching almost no fraud",
+            "correct": true,
+            "why": "Calling everything honest is right 99% of the time when only 1% is fraud. Accuracy hides the failure; recall exposes it."
+          },
+          {
+            "text": "Close to 0%",
+            "why": "It still classifies the honest majority correctly."
+          }
+        ],
+        "set": {
+          "threshold": "0.99"
+        },
+        "expect": "accuracy > 0.985 && recall < 0.02",
+        "notice": "Accuracy is {accuracy} but recall is {recall}: the model catches {tp|int} of {pos|int} frauds. On imbalanced data judge models with recall, precision, F1 or AUC."
+      },
+      "takeaway": "On imbalanced data accuracy can look excellent while the model is useless; use recall, precision and F1."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "token",
+      "definition": "A chunk of text, roughly four characters in English. Models read and write tokens, and on-demand pricing is per input and output token."
+    },
+    {
+      "term": "temperature",
+      "definition": "An inference parameter that scales randomness: low values make the most likely words dominate, high values flatten the choice."
+    },
+    {
+      "term": "top-p",
+      "definition": "Nucleus sampling: keep the smallest set of most likely words whose probabilities add up to at least p, then sample among them."
+    },
+    {
+      "term": "Provisioned Throughput",
+      "definition": "Amazon Bedrock's reserved capacity, billed per hour whatever you send. It suits steady high volume and serving custom models."
+    },
+    {
+      "term": "threshold",
+      "definition": "The score above which a classifier says yes. Moving it trades precision against recall."
+    },
+    {
+      "term": "precision",
+      "definition": "Of the items flagged, the share that really are positive. High precision means few false alarms."
+    },
+    {
+      "term": "recall",
+      "definition": "Of the real positives, the share the model found. High recall means few misses."
+    },
+    {
+      "term": "F1 score",
+      "definition": "The harmonic mean of precision and recall; high only when both are reasonably high."
+    },
+    {
+      "term": "accuracy",
+      "definition": "The share of all predictions that are correct. Misleading when one class is rare."
+    }
+  ],
+  "wrapUp": {
+    "heading": "What you discovered",
+    "body": [
+      "Temperature and top-p both shape which word comes next: temperature flattens or sharpens the whole distribution, top-p cuts off its tail. Tokens drive cost, so long prompts multiply it, and Provisioned Throughput only pays off at steady high volume.",
+      "For classifiers, the threshold slides along a fixed trade-off between precision and recall, and on imbalanced data accuracy says almost nothing. Pick the metric from the cost of each kind of mistake."
+    ],
+    "next": [
+      "In step 1, find the temperature at which \"banana\" first passes 1%.",
+      "In step 5, set fraud to 10% and see how precision changes at the same threshold.",
+      "In step 4, double the input tokens and watch the break-even volume move left."
+    ]
+  }
+}

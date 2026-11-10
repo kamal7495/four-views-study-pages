@@ -1,0 +1,441 @@
+{
+  "schemaVersion": 1,
+  "title": "One change through Gerrit review",
+  "subtitle": "From a local commit to a merged change: the Change-Id, patchsets, CI and reviewer votes, a rebase, and submit. Behaviour checked against a real Gerrit 3.14 server.",
+  "theme": "blueprint",
+  "compareLabel": "Show how a GitHub-style pull request differs",
+  "zones": [
+    {
+      "id": "laptop",
+      "name": "Your machine"
+    },
+    {
+      "id": "server",
+      "name": "Gerrit server"
+    },
+    {
+      "id": "team",
+      "name": "The team"
+    }
+  ],
+  "participants": [
+    {
+      "id": "dev",
+      "name": "Developer",
+      "role": "writes the fix",
+      "kind": "person",
+      "zone": "laptop"
+    },
+    {
+      "id": "repo",
+      "name": "Local repo",
+      "role": "git + commit-msg hook",
+      "kind": "app",
+      "zone": "laptop",
+      "holds": [
+        "origin/main at a1b2c3d",
+        "commit-msg hook"
+      ]
+    },
+    {
+      "id": "gerrit",
+      "name": "Gerrit",
+      "role": "changes, votes, branches",
+      "kind": "server",
+      "zone": "server",
+      "holds": [
+        "refs/heads/main at a1b2c3d"
+      ]
+    },
+    {
+      "id": "ci",
+      "name": "CI bot",
+      "role": "builds every patchset",
+      "kind": "service",
+      "zone": "team"
+    },
+    {
+      "id": "reviewer",
+      "name": "Reviewer",
+      "role": "approves the code",
+      "kind": "person",
+      "zone": "team"
+    }
+  ],
+  "channels": [
+    {
+      "id": "local",
+      "name": "Local work",
+      "color": "slate"
+    },
+    {
+      "id": "ssh",
+      "name": "Git over SSH (port 29418)",
+      "color": "blue",
+      "description": "Pushes and fetches between your repository and Gerrit."
+    },
+    {
+      "id": "event",
+      "name": "Events and notifications",
+      "color": "violet",
+      "description": "Stream events, webhooks and email sent by Gerrit."
+    },
+    {
+      "id": "web",
+      "name": "Web UI or REST API",
+      "color": "green",
+      "description": "Votes, comments and submit, over HTTPS."
+    }
+  ],
+  "steps": [
+    {
+      "from": "dev",
+      "to": "repo",
+      "channel": "local",
+      "payload": "git commit",
+      "title": "The developer commits the fix",
+      "wire": "git switch -c fix-login origin/main\n# edit files\ngit commit -am \"Fix login redirect\"",
+      "why": "In Gerrit one commit is one review. Branch names stay local; what matters is the commit you push."
+    },
+    {
+      "from": "repo",
+      "to": "repo",
+      "channel": "local",
+      "payload": "add Change-Id",
+      "title": "The commit-msg hook adds a Change-Id footer",
+      "wire": "Fix login redirect\n\nChange-Id: Ie632a036ecca327620fc1e3760d75e3066db8b9b",
+      "why": "The ((Change-Id)) is how Gerrit recognises later versions of the same commit, even though amending or rebasing changes its hash.",
+      "note": {
+        "severity": "info",
+        "text": "Install the hook once per clone: `scp -O -p -P 29418 you@gerrit:hooks/commit-msg .git/hooks/`. Without `-O`, OpenSSH 9+ fails with \"subsystem request failed\"."
+      },
+      "holds": {
+        "repo": {
+          "add": [
+            "commit bc78764 (Change-Id Ie632…)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "repo",
+      "to": "gerrit",
+      "channel": "ssh",
+      "payload": "push refs/for/main",
+      "title": "Push for review to the magic branch",
+      "wire": "git push origin HEAD:refs/for/main",
+      "why": "`refs/for/main` is not a real branch. Gerrit intercepts the push and turns the commit into a change waiting for review on main.",
+      "compare": {
+        "label": "GitHub-style pull request",
+        "text": "There you push a branch and open a pull request from it; follow-up commits are added on top. In Gerrit you push one commit and replace it with new versions (patchsets)."
+      },
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if the developer runs `git push origin HEAD:main` instead?",
+        "options": [
+          {
+            "text": "Gerrit rejects it: \"prohibited by Gerrit: not permitted: update\"",
+            "correct": true,
+            "why": "Right. Direct pushes to the branch are normally not allowed, so every change goes through review."
+          },
+          {
+            "text": "It merges straight into main",
+            "why": "Only if a project grants direct push, which review-based projects do not."
+          },
+          {
+            "text": "It creates a second change",
+            "why": "No. Only pushes to `refs/for/<branch>` create changes."
+          }
+        ]
+      }
+    },
+    {
+      "from": "gerrit",
+      "to": "repo",
+      "channel": "ssh",
+      "kind": "return",
+      "payload": "change 1 [NEW]",
+      "title": "Gerrit creates change 1, patchset 1",
+      "wire": "remote: Processing changes: refs: 1, new: 1, done\nremote: SUCCESS\nremote:   http://localhost:8089/c/project/+/1 Fix login redirect [NEW]\n * [new reference]   HEAD -> refs/for/main",
+      "why": "The change gets a number and a URL. Patchset 1 is stored under `refs/changes/01/1/1`, so anyone can fetch exactly what is being reviewed.",
+      "holds": {
+        "gerrit": {
+          "add": [
+            "change 1, patchset 1"
+          ]
+        }
+      }
+    },
+    {
+      "from": "gerrit",
+      "to": "ci",
+      "channel": "event",
+      "kind": "async",
+      "payload": "patchset-created",
+      "title": "Gerrit tells CI about the new patchset",
+      "wire": "{\"type\":\"patchset-created\",\"change\":{\"number\":1,\"id\":\"Ie632…\"},\"patchSet\":{\"number\":1,\"ref\":\"refs/changes/01/1/1\"}}",
+      "why": "CI listens to stream events or a webhook and builds every patchset before a human spends time on it."
+    },
+    {
+      "from": "ci",
+      "to": "gerrit",
+      "channel": "web",
+      "payload": "Verified +1",
+      "title": "CI builds and votes Verified +1",
+      "wire": "POST /a/changes/1/revisions/1/review\n{\"labels\":{\"Verified\":1},\"message\":\"Build 4182: 312 tests passed\"}",
+      "why": "Votes are labels on a specific patchset. Verified is the machine's vote; Code-Review is the humans'.",
+      "holds": {
+        "gerrit": {
+          "add": [
+            "PS1: Verified +1"
+          ]
+        }
+      }
+    },
+    {
+      "from": "gerrit",
+      "to": "reviewer",
+      "channel": "event",
+      "kind": "async",
+      "payload": "review request",
+      "title": "The reviewer is notified",
+      "why": "Reviewers are added by the author, by an owners plugin or by project rules, and get an email or a dashboard entry.",
+      "wire": "To: reviewer@example.com\nSubject: Change in project[main]: Fix login redirect\nhttp://localhost:8089/c/project/+/1"
+    },
+    {
+      "from": "reviewer",
+      "to": "gerrit",
+      "channel": "web",
+      "payload": "Code-Review -1",
+      "title": "The reviewer asks for a change",
+      "wire": "Comment on LoginController.java line 42: redirect target must be validated (open redirect).\nCode-Review -1",
+      "why": "A -1 means \"not like this\"; it does not block forever. The author answers with a new patchset of the same change.",
+      "holds": {
+        "gerrit": {
+          "add": [
+            "PS1: Code-Review -1"
+          ]
+        }
+      }
+    },
+    {
+      "from": "dev",
+      "to": "repo",
+      "channel": "local",
+      "payload": "git commit --amend",
+      "title": "The developer amends the same commit",
+      "wire": "# fix the code\ngit commit -a --amend --no-edit     # same message, same Change-Id",
+      "why": "In Gerrit you rework the commit instead of adding a \"fix review comments\" commit on top. The hash changes, the Change-Id does not.",
+      "check": {
+        "type": "choice",
+        "prompt": "The developer amends but edits the message and deletes the Change-Id line. What happens on push?",
+        "options": [
+          {
+            "text": "The hook adds a new Change-Id, so Gerrit opens a second, separate change",
+            "correct": true,
+            "why": "Right. Without the original Change-Id, Gerrit cannot connect the new commit to change 1. Keep the footer."
+          },
+          {
+            "text": "Gerrit still finds change 1 by the branch name",
+            "why": "No. Gerrit does not track local branch names; it matches on Change-Id."
+          },
+          {
+            "text": "The push is rejected",
+            "why": "Not necessarily; it simply becomes a new change, which is usually not what you want."
+          }
+        ]
+      },
+      "holds": {
+        "repo": {
+          "remove": [
+            "commit bc78764 (Change-Id Ie632…)"
+          ],
+          "add": [
+            "commit 74ff421 (Change-Id Ie632…)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "repo",
+      "to": "gerrit",
+      "channel": "ssh",
+      "payload": "push refs/for/main",
+      "title": "Push again: patchset 2",
+      "wire": "git push origin HEAD:refs/for/main\nremote: SUCCESS\nremote:   http://localhost:8089/c/project/+/1 Fix login redirect",
+      "why": "Same Change-Id, so Gerrit adds patchset 2 to change 1. Reviewers can diff patchset 1 against 2 to see exactly what changed.",
+      "note": {
+        "severity": "warning",
+        "text": "Pushing a commit Gerrit already has is rejected with `(no new changes)`. Amend or rebase first."
+      },
+      "holds": {
+        "gerrit": {
+          "add": [
+            "change 1, patchset 2"
+          ]
+        }
+      }
+    },
+    {
+      "from": "ci",
+      "to": "gerrit",
+      "channel": "web",
+      "payload": "Verified +1",
+      "title": "CI verifies patchset 2",
+      "why": "Votes belong to a patchset. Depending on project settings, a new patchset clears earlier votes, so CI and reviewers vote again.",
+      "holds": {
+        "gerrit": {
+          "add": [
+            "PS2: Verified +1"
+          ]
+        }
+      },
+      "wire": "POST /a/changes/1/revisions/2/review\n{\"labels\":{\"Verified\":1}}"
+    },
+    {
+      "from": "reviewer",
+      "to": "gerrit",
+      "channel": "web",
+      "payload": "Code-Review +2",
+      "title": "The reviewer approves",
+      "wire": "Code-Review +2  \"Looks good to me, approved\"",
+      "why": "+2 is the approval. +1 means \"looks good to me, but someone else must approve\". Who may give +2 is set per project.",
+      "holds": {
+        "gerrit": {
+          "add": [
+            "PS2: Code-Review +2"
+          ]
+        }
+      },
+      "check": {
+        "type": "who",
+        "answer": "reviewer",
+        "why": "Approval comes from a person with +2 rights on the project, not from CI."
+      }
+    },
+    {
+      "from": "repo",
+      "to": "repo",
+      "channel": "local",
+      "payload": "rebase origin/main",
+      "title": "main moved on: rebase locally",
+      "wire": "git fetch origin\ngit rebase origin/main\n# resolve conflicts if any; the Change-Id footer stays",
+      "why": "If another change was merged first and the submit type needs it, the change must sit on the new tip. A clean rebase can also be done with the Rebase button in the UI.",
+      "holds": {
+        "repo": {
+          "remove": [
+            "commit 74ff421 (Change-Id Ie632…)",
+            "origin/main at a1b2c3d"
+          ],
+          "add": [
+            "commit 5d1e0aa (Change-Id Ie632…)",
+            "origin/main at 9f8e7d6"
+          ]
+        }
+      }
+    },
+    {
+      "from": "repo",
+      "to": "gerrit",
+      "channel": "ssh",
+      "payload": "push refs/for/main",
+      "title": "Push the rebased commit: patchset 3",
+      "why": "Gerrit records the rebase as patchset 3. A trivial rebase usually keeps the +2 if the project copies approvals on trivial rebases; CI verifies again.",
+      "holds": {
+        "gerrit": {
+          "add": [
+            "change 1, patchset 3",
+            "PS3: Verified +1, Code-Review +2"
+          ]
+        }
+      },
+      "wire": "git push origin HEAD:refs/for/main\nremote:   http://localhost:8089/c/project/+/1 Fix login redirect"
+    },
+    {
+      "from": "dev",
+      "to": "gerrit",
+      "channel": "web",
+      "payload": "Submit",
+      "title": "Submit",
+      "wire": "POST /a/changes/1/submit\n→ status: MERGED",
+      "why": "Submit is allowed only when the submit requirements are met, typically Verified +1 and Code-Review +2 with no -2. Gerrit then merges using the project's submit type.",
+      "check": {
+        "type": "who",
+        "answer": "dev",
+        "why": "Anyone with submit permission can press Submit, often the author once the votes are in."
+      }
+    },
+    {
+      "from": "gerrit",
+      "to": "gerrit",
+      "channel": "local",
+      "payload": "update main",
+      "title": "Gerrit updates main and closes the change",
+      "wire": "refs/heads/main: 9f8e7d6 -> 5d1e0aa   (fast-forward or rebase, per submit type)\nchange 1: MERGED",
+      "why": "Only Gerrit writes to main. Your local main catches up on the next fetch.",
+      "holds": {
+        "gerrit": {
+          "remove": [
+            "refs/heads/main at a1b2c3d"
+          ],
+          "add": [
+            "refs/heads/main at 5d1e0aa",
+            "change 1 MERGED"
+          ]
+        }
+      }
+    },
+    {
+      "from": "gerrit",
+      "to": "repo",
+      "channel": "ssh",
+      "kind": "return",
+      "payload": "git fetch",
+      "title": "The developer fetches the merged main",
+      "wire": "git fetch origin && git switch main && git merge --ff-only origin/main",
+      "why": "The local branch `fix-login` can now be deleted; the change lives on in main and in Gerrit's history.",
+      "holds": {
+        "repo": {
+          "remove": [
+            "origin/main at 9f8e7d6"
+          ],
+          "add": [
+            "origin/main at 5d1e0aa"
+          ]
+        }
+      }
+    }
+  ],
+  "fragments": [
+    {
+      "kind": "group",
+      "label": "First review round",
+      "summary": "CI verifies patchset 1, the reviewer gives -1 with a comment.",
+      "start": 4,
+      "end": 7,
+      "collapsed": false
+    },
+    {
+      "kind": "loop",
+      "condition": "until approved",
+      "start": 8,
+      "end": 11
+    },
+    {
+      "kind": "opt",
+      "condition": "main moved since the change was based",
+      "start": 12,
+      "end": 13
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Change-Id",
+      "definition": "A footer line added by the commit-msg hook. Gerrit uses it to match new versions of a commit to the same change, across amends and rebases."
+    }
+  ],
+  "closing": [
+    "One change, three patchsets, one Change-Id. Every version was reviewed and verified, and only Gerrit wrote to main.",
+    "The habits that make this work: one logical change per commit, keep the Change-Id when amending, and rebase instead of merging main into your change."
+  ]
+}

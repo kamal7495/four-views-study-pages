@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "title": "How Cucumber runs one scenario",
+  "subtitle": "\"A member borrows an available book\" from the lab, from Maven discovering the feature file to the green tick. Checked with Cucumber JVM 8.0.4 and Spring Boot 4.1.",
+  "theme": "mint",
+  "zones": [
+    { "id": "build", "name": "Build and test runner" },
+    { "id": "jvm", "name": "Test JVM" }
+  ],
+  "participants": [
+    { "id": "junit", "name": "Surefire + JUnit", "role": "JUnit Platform 6", "kind": "app", "zone": "build", "holds": ["RunCucumberTest (@Suite)"] },
+    { "id": "engine", "name": "Cucumber engine", "role": "parses and matches", "kind": "service", "zone": "jvm", "holds": ["glue: com.example.library.bdd"] },
+    { "id": "spring", "name": "Spring context", "role": "@SpringBootTest", "kind": "service", "zone": "jvm" },
+    { "id": "glue", "name": "Step definitions", "role": "LibrarySteps", "kind": "app", "zone": "jvm" },
+    { "id": "api", "name": "Library API", "role": "random port", "kind": "server", "zone": "jvm" },
+    { "id": "db", "name": "H2 database", "role": "in memory", "kind": "database", "zone": "jvm" }
+  ],
+  "channels": [
+    { "id": "call", "name": "Method call", "color": "violet" },
+    { "id": "http", "name": "HTTP on localhost", "color": "amber" },
+    { "id": "jdbc", "name": "JDBC", "color": "teal" },
+    { "id": "compute", "name": "Local computation", "color": "pink" }
+  ],
+  "steps": [
+    {
+      "from": "junit", "to": "engine", "channel": "call",
+      "payload": "discover @Suite", "title": "JUnit discovers the suite and hands it to the Cucumber engine",
+      "wire": "@Suite @IncludeEngines(\"cucumber\") @SelectPackages(\"features\")\n-> classpath:features/borrowing.feature",
+      "why": "Cucumber 8 is a JUnit Platform engine, so Maven Surefire finds it like any other tests. The suite says which engine to use and where the feature files are."
+    },
+    {
+      "from": "engine", "to": "engine", "channel": "compute",
+      "payload": "parse to pickles", "title": "Gherkin is compiled into runnable scenarios (pickles)",
+      "wire": "borrowing.feature -> 5 pickles\n  Background steps copied in front of each scenario\n  Scenario Outline -> 3 pickles, one per Examples row\n  tag filter applied (none)",
+      "why": "Each pickle is one scenario ready to run, with Background steps included and Outline placeholders filled in. That is why the Outline appears as three tests.",
+      "holds": { "engine": { "add": ["5 pickles"] } }
+    },
+    {
+      "from": "engine", "to": "spring", "channel": "call",
+      "payload": "start context once", "title": "cucumber-spring starts the Spring Boot test context",
+      "wire": "@CucumberContextConfiguration @SpringBootTest(webEnvironment = RANDOM_PORT)\nTomcat started on port 54321\n@Primary TestClock replaces the system Clock",
+      "why": "The context starts once and is reused by every scenario, so the suite stays fast. Without @CucumberContextConfiguration this fails with \"Please annotate a glue class with some context configuration\".",
+      "holds": { "spring": { "add": ["app on port 54321", "TestClock"] } }
+    },
+    {
+      "from": "engine", "to": "glue", "channel": "call",
+      "payload": "new scenario objects", "title": "A fresh set of step objects for this scenario",
+      "wire": "new ScenarioState()          (@ScenarioScope, injected as a proxy)\nnew LibrarySteps(books, loans, testClock, state, port)",
+      "why": "Step classes and scenario-scoped beans are created again for every scenario, so nothing leaks from the previous one through them.",
+      "check": {
+        "type": "choice",
+        "prompt": "LibrarySteps reads `state.bookIds` directly and gets null. Why?",
+        "options": [
+          { "text": "The scenario-scoped bean is a proxy; fields are not forwarded, only method calls", "correct": true, "why": "Right. That exact error happened in the lab; accessing state through methods fixed it." },
+          { "text": "Cucumber creates ScenarioState after the first step", "why": "No. It exists before the first step; the problem is reading a field on the proxy." },
+          { "text": "Spring cannot inject maps", "why": "Spring has nothing to do with this field; it is initialised by the class itself." }
+        ]
+      },
+      "holds": { "glue": { "add": ["ScenarioState (empty)"] } }
+    },
+    {
+      "from": "engine", "to": "glue", "channel": "call",
+      "payload": "@Before hook", "title": "The @Before hook cleans the database",
+      "wire": "@Before public void cleanDatabase() { loans.deleteAll(); books.deleteAll(); }",
+      "why": "Hooks run before every scenario. Resetting data here is what lets scenarios run alone, in any order, or in parallel."
+    },
+    {
+      "from": "engine", "to": "engine", "channel": "compute",
+      "payload": "match step text", "title": "The engine matches the first step against the glue",
+      "wire": "\"the library has these books:\"\n  ✔ @Given(\"the library has these books:\")   LibrarySteps.theLibraryHas(DataTable)\n  ✘ \"{string} borrows {string}\"\n  … exactly one match",
+      "why": "Matching ignores the keyword and uses the text. No match means undefined (Cucumber prints a snippet); two matches mean ambiguous.",
+      "note": { "severity": "info", "text": "Cucumber 8 prints a hint when glue is not configured efficiently, for example a glue package that scans far more classes than needed." }
+    },
+    {
+      "from": "glue", "to": "db", "channel": "jdbc",
+      "payload": "INSERT 4 books", "title": "Given: the books are saved directly through repositories",
+      "wire": "books.save(new Book(\"Dune\", \"Frank Herbert\"))  -> id 1\n… Neuromancer, Emma, Middlemarch",
+      "why": "Setup does not need to go through the API. Writing directly with repositories is faster and keeps Given steps simple.",
+      "holds": { "db": { "add": ["4 books"] }, "glue": { "add": ["ids by title"] } }
+    },
+    {
+      "from": "engine", "to": "glue", "channel": "call",
+      "payload": "today is {localDate}", "title": "A custom parameter type converts the date",
+      "wire": "\"today is 2026-11-10\"  -> @ParameterType localDate(\"2026-11-10\") -> LocalDate\n-> todayIs(LocalDate.of(2026, 11, 10)) -> testClock.setToday(...)",
+      "why": "The step method receives a LocalDate, not a String. The scenario now controls what \"today\" means for the application.",
+      "holds": { "spring": { "remove": ["TestClock"], "add": ["TestClock = 2026-11-10"] } }
+    },
+    {
+      "from": "glue", "to": "api", "channel": "http",
+      "payload": "POST /api/loans", "title": "When: the step calls the real API",
+      "wire": "POST http://localhost:54321/api/loans\n{\"bookId\":1,\"member\":\"alice\"}",
+      "why": "The action under test goes through HTTP, validation, the controller and the service exactly as in production.",
+      "check": { "type": "who", "answer": "glue", "why": "The When step definition sends the request with RestClient; Cucumber itself knows nothing about HTTP." }
+    },
+    {
+      "from": "api", "to": "db", "channel": "jdbc",
+      "payload": "check + INSERT loan", "title": "The service applies the rules and saves the loan",
+      "wire": "book exists ✓   not on loan ✓   alice holds 0 < 3 ✓\ndueDate = LocalDate.now(clock) + 14 days = 2026-11-24",
+      "why": "Because the service reads time from the injected Clock, the due date is exact on every machine and at every hour.",
+      "holds": { "db": { "add": ["loan: Dune -> alice, due 2026-11-24"] } }
+    },
+    {
+      "from": "api", "to": "glue", "channel": "http", "kind": "return",
+      "payload": "201 {dueDate}", "title": "The API answers; the step stores the response",
+      "wire": "HTTP/1.1 201\n{\"id\":1,\"bookId\":1,\"member\":\"alice\",\"dueDate\":\"2026-11-24\",\"returned\":false}",
+      "why": "The When step does not assert. It records status and body in ScenarioState for the Then steps.",
+      "holds": { "glue": { "add": ["last response: 201"] } }
+    },
+    {
+      "from": "glue", "to": "glue", "channel": "compute",
+      "payload": "assert ✔", "title": "Then: the assertions pass",
+      "wire": "  ✔ Then the loan is accepted                 status 201\n  ✔ And the book is due back on 2026-11-24   body contains \"dueDate\":\"2026-11-24\"",
+      "why": "A Then step is just an assertion; if it returns normally, the step passes."
+    },
+    {
+      "from": "glue", "to": "glue", "channel": "compute",
+      "payload": "AssertionError ✘", "title": "Or: an assertion fails",
+      "wire": "  ✘ Then the loan is accepted\n    expected: 201  but was: 409  (Dune is already on loan)\n  ↷ And the book is due back on 2026-11-24   (skipped)",
+      "why": "An exception fails the step; Cucumber skips the remaining steps of the scenario and moves on to the next one."
+    },
+    {
+      "from": "engine", "to": "junit", "channel": "call", "kind": "return",
+      "payload": "scenario result", "title": "The result is reported to JUnit and the plugins",
+      "wire": "pretty -> console     html -> target/cucumber-report.html\nTests run: 5, Failures: 0, Errors: 0, Skipped: 0",
+      "why": "Each scenario is a JUnit test, so CI dashboards show it; the HTML report is the living documentation.",
+      "holds": { "junit": { "add": ["5 passed"] } }
+    }
+  ],
+  "fragments": [
+    { "kind": "group", "label": "Per-scenario setup", "summary": "Fresh step objects and scenario state, then the @Before hook resets the database.", "start": 3, "end": 4, "collapsed": false },
+    { "kind": "alt", "start": 11, "end": 12, "branches": [
+      { "condition": "assertions hold", "start": 11, "end": 11 },
+      { "condition": "an assertion fails", "start": 12, "end": 12 }
+    ] },
+    { "kind": "loop", "condition": "for each of the 5 pickles", "start": 3, "end": 12 }
+  ],
+  "closing": [
+    "Cucumber's own job is small: parse Gherkin, match each step to one method, call it, and report. Everything else (Spring, HTTP, the database, the clock) is ordinary Java you control.",
+    "That is why good BDD suites keep step definitions thin and put the effort into isolation and controllable dependencies."
+  ]
+}

@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "title": "Inside one Playwright test",
+  "subtitle": "The \"marks a book as read\" test from the lab, message by message: a fresh browser context, a mocked API, auto-waiting actions and retrying assertions. Checked with Playwright 1.65.",
+  "theme": "mint",
+  "zones": [
+    { "id": "node", "name": "Node.js (test runner)" },
+    { "id": "browser", "name": "Browser process" },
+    { "id": "server", "name": "Dev server" }
+  ],
+  "participants": [
+    { "id": "test", "name": "Test worker", "role": "@playwright/test", "kind": "app", "zone": "node", "holds": ["books.spec.ts", "mock data: 2 books"] },
+    { "id": "browser", "name": "Browser", "role": "Chromium, Firefox or WebKit", "kind": "browser", "zone": "browser" },
+    { "id": "page", "name": "App in the tab", "role": "the Angular book tracker", "kind": "app", "zone": "browser" },
+    { "id": "server", "name": "ng serve", "role": "localhost:4200", "kind": "server", "zone": "server" }
+  ],
+  "channels": [
+    { "id": "protocol", "name": "Playwright protocol (WebSocket or pipe)", "color": "violet", "description": "Commands from the Node test to the browser, and events back." },
+    { "id": "http", "name": "HTTP", "color": "amber" },
+    { "id": "dom", "name": "Inside the page", "color": "teal" },
+    { "id": "compute", "name": "Local computation", "color": "pink" }
+  ],
+  "steps": [
+    {
+      "from": "test", "to": "browser", "channel": "protocol",
+      "payload": "newContext + newPage", "title": "The page fixture creates a fresh browser context",
+      "wire": "browser.newContext({ baseURL: 'http://localhost:4200', ...devices['Desktop Chrome'] })\ncontext.newPage()",
+      "why": "Every test gets a new context: its own cookies, storage and cache, like a separate incognito window. That isolation is what lets tests run in parallel without affecting each other.",
+      "holds": { "browser": { "add": ["context #1 (empty storage)"] } }
+    },
+    {
+      "from": "test", "to": "browser", "channel": "protocol",
+      "payload": "route('**/api/books')", "title": "beforeEach registers a network mock",
+      "wire": "await page.route('**/api/books', route => route.fulfill({ json: books }));",
+      "why": "The handler function stays in Node. The browser only learns to pause matching requests and ask the test what to do.",
+      "holds": { "browser": { "add": ["route: **/api/books"] } }
+    },
+    {
+      "from": "test", "to": "browser", "channel": "protocol",
+      "payload": "goto('/')", "title": "page.goto('/') navigates and waits for load",
+      "wire": "await page.goto('/');     // resolves at the 'load' event by default",
+      "why": "`/` is resolved against baseURL. goto waits for the page's load event, but not for every later API call, which is why assertions must wait too."
+    },
+    {
+      "from": "browser", "to": "server", "channel": "http",
+      "payload": "GET / + scripts", "title": "The browser loads the app from the dev server",
+      "wire": "GET http://localhost:4200/\nGET /main-ABC123.js\nGET /styles-DEF456.css",
+      "why": "These requests do not match the route pattern, so they go to the real dev server."
+    },
+    {
+      "from": "page", "to": "browser", "channel": "http",
+      "payload": "fetch /api/books", "title": "The app requests its book list",
+      "wire": "GET http://localhost:4200/api/books",
+      "why": "The app does not know it is under test; it makes its normal API call.",
+      "check": {
+        "type": "choice",
+        "prompt": "Where does this request go?",
+        "options": [
+          { "text": "It is paused in the browser and handed to the route handler in the Node test", "correct": true, "why": "Right. The URL matches the registered pattern, so the network is never touched." },
+          { "text": "To the dev server, which forwards it to the Spring API", "why": "That would happen without the route. With it, the test answers instead." },
+          { "text": "Nowhere: Playwright blocks all API calls by default", "why": "No. Only requests matching a registered route are intercepted." }
+        ]
+      }
+    },
+    {
+      "from": "browser", "to": "test", "channel": "protocol", "kind": "async",
+      "payload": "route event", "title": "The browser asks the test how to handle it",
+      "wire": "event: route { url: '/api/books', method: 'GET' }   (request paused)",
+      "why": "Handlers run in Node, so they can use test data, count calls, or delay a response to test a loading state."
+    },
+    {
+      "from": "test", "to": "browser", "channel": "protocol",
+      "payload": "fulfill(json)", "title": "The handler fulfils it with mock data",
+      "wire": "route.fulfill({ json: [ { id: 1, title: 'Dune', read: true }, { id: 2, title: 'Neuromancer', read: false } ] })",
+      "why": "The response is built in the test. The data is identical on every run, which removes a whole class of flaky tests.",
+      "note": { "severity": "info", "text": "The most recently registered route wins, so one test can override the beforeEach default (for example with an empty list)." }
+    },
+    {
+      "from": "browser", "to": "page", "channel": "dom", "kind": "return",
+      "payload": "200 [2 books]", "title": "The app receives the mocked response and renders",
+      "wire": "<h2>My books (1 unread)</h2>\n<label><input type=\"checkbox\"> Neuromancer <small>by William Gibson</small></label>",
+      "why": "From the app's point of view this is a normal 200 response.",
+      "holds": { "page": { "add": ["heading: 1 unread"] } }
+    },
+    {
+      "from": "test", "to": "browser", "channel": "protocol",
+      "payload": "checkbox.check()", "title": "The test checks the Neuromancer box",
+      "wire": "await page.getByRole('checkbox', { name: 'Neuromancer' }).check();",
+      "why": "A locator is a recipe, not an element. Each action re-finds the element and waits until it is actionable. Open the inner sequence for what that means.",
+      "inner": {
+        "subtitle": "Auto-waiting: the checks Playwright repeats until they pass or the action times out.",
+        "steps": [
+          {
+            "from": "browser", "to": "browser", "channel": "compute",
+            "payload": "resolve locator", "title": "Find exactly one matching element",
+            "wire": "role=checkbox name~=\"Neuromancer\"  ->  1 element   (2 would be a strict mode violation)",
+            "why": "Strict mode refuses ambiguous locators, so a test cannot click the wrong row by accident."
+          },
+          {
+            "from": "browser", "to": "browser", "channel": "compute",
+            "payload": "actionability", "title": "Wait until it is actionable",
+            "wire": "attached ✓  visible ✓  stable (not animating) ✓  enabled ✓  receives events (not covered) ✓",
+            "why": "These checks replace hand-written sleeps. If one fails, Playwright retries until the action timeout instead of failing at once.",
+            "note": { "severity": "warning", "text": "`page.waitForTimeout(2000)` is the usual cause of slow, still-flaky tests. Rely on auto-waiting and web-first assertions instead." }
+          },
+          {
+            "from": "browser", "to": "page", "channel": "dom",
+            "payload": "real mouse click", "title": "Dispatch a real click, then verify it is checked",
+            "wire": "scroll into view -> mouse move -> mousedown -> mouseup -> click\nthen: checked === true ?",
+            "why": "The input events are the same ones a user produces, so the app's real handlers run. `check()` also confirms the final state."
+          }
+        ]
+      }
+    },
+    {
+      "from": "page", "to": "page", "channel": "dom",
+      "payload": "update count", "title": "The app updates the heading",
+      "wire": "toggleRead(2) -> signal update -> <h2>My books (0 unread)</h2>",
+      "why": "The update happens asynchronously in the app, a moment after the click.",
+      "holds": { "page": { "remove": ["heading: 1 unread"], "add": ["heading: 0 unread"] } }
+    },
+    {
+      "from": "test", "to": "browser", "channel": "protocol",
+      "payload": "expect … toContainText", "title": "The assertion polls until it passes",
+      "wire": "await expect(heading).toContainText('0 unread');\npoll 1: \"My books (1 unread)\"   poll 2: \"My books (0 unread)\"  ✓",
+      "why": "Web-first assertions retry until the expected state appears or the timeout (5 seconds by default) is reached, so they cope with asynchronous updates.",
+      "check": { "type": "who", "answer": "test", "why": "The assertion runs in the Node test and repeatedly asks the browser for the element's text." }
+    },
+    {
+      "from": "test", "to": "test", "channel": "compute",
+      "payload": "pass ✓", "title": "Pass: the test ends",
+      "wire": "  ✓  [chromium] › tests/books.spec.ts › marks a book as read (643ms)",
+      "why": "Nothing else to do; the fixture cleans up next."
+    },
+    {
+      "from": "test", "to": "test", "channel": "compute",
+      "payload": "fail ✗", "title": "Or: the text never appears and the test fails",
+      "wire": "Error: expect(locator).toContainText(expected) failed\nExpected substring: \"0 unread\"\nReceived string:    \"My books (1 unread)\"\nTimeout: 5000ms\ntest-results/…/test-failed-1.png",
+      "why": "With `screenshot: 'only-on-failure'` and `trace: 'on-first-retry'` you get a screenshot now and a full trace when CI retries the test."
+    },
+    {
+      "from": "test", "to": "browser", "channel": "protocol",
+      "payload": "context.close()", "title": "The fixture closes the context",
+      "why": "Cookies, storage and routes disappear with the context, so the next test starts clean. The browser process itself is reused for speed.",
+      "holds": { "browser": { "remove": ["context #1 (empty storage)", "route: **/api/books"] } }
+    }
+  ],
+  "fragments": [
+    { "kind": "group", "label": "Mocked API call", "summary": "The app's GET /api/books is paused, answered by the Node handler, and never reaches the network.", "start": 4, "end": 7, "collapsed": false },
+    { "kind": "alt", "start": 11, "end": 12, "branches": [
+      { "condition": "text appears within 5 s", "start": 11, "end": 11 },
+      { "condition": "timeout", "start": 12, "end": 12 }
+    ] }
+  ],
+  "closing": [
+    "Isolation (a fresh context), determinism (a mocked API), auto-waiting actions and retrying assertions: those four together are why a Playwright test can be fast and stable at the same time.",
+    "When a test is flaky, look for the step that broke one of them: shared data, a real backend, a manual sleep, or a one-shot check instead of a web-first assertion."
+  ]
+}

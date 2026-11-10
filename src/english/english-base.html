@@ -1,0 +1,681 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Better English in Four Views</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one 760px reading column under a sticky four-tab bar. Text examples sit in quiet cards; marked words show the fix. */
+:root{
+  --bg:#F5F4F7; --surface:#FFFFFF; --ink:#1E1A24; --muted:#5E5868; --line:#DDD8E3;
+  --accent:#B0306A; --on-accent:#FFFFFF; --tint:#FBE8F0; --tag:#8E2455;
+  --good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;
+  --code-bg:#FFFFFF; --code-head:#F0ECF4; --code-ink:#1E1A24; --code-dim:#5E5868;
+  --t-a:#B0306A; --t-k:#6A3FA0; --t-s:#17724C; --t-c:#7B7488; --t-n:#B3261E;
+  --font-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --font-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#141018; --surface:#1D1824; --ink:#F1ECF5; --muted:#ABA3B8; --line:#342C40;
+    --accent:#F58FB8; --on-accent:#2B0716; --tint:#3A1426; --tag:#F7A9C9;
+    --good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;
+    --code-bg:#1D1824; --code-head:#271F30; --code-ink:#F1ECF5; --code-dim:#ABA3B8; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141018; --surface:#1D1824; --ink:#F1ECF5; --muted:#ABA3B8; --line:#342C40;
+  --accent:#F58FB8; --on-accent:#2B0716; --tint:#3A1426; --tag:#F7A9C9;
+  --good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;
+  --code-bg:#1D1824; --code-head:#271F30; --code-ink:#F1ECF5; --code-dim:#ABA3B8; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6;padding-block:0 56px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.hero{padding-block:30px 18px}
+.hero h1{font:800 clamp(32px,9vw,46px)/1.04 var(--font-display);margin:0 0 12px;letter-spacing:-0.01em;text-wrap:balance}
+.hero .sub{margin:0;color:var(--muted);max-width:60ch}
+
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none}
+.tabs a{flex:1 0 auto;text-align:center;padding:13px 16px;font:700 15px var(--font-display);color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;min-height:48px}
+.tabs a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
+
+main{padding-block:22px 0}
+.sec-head h2{font:800 28px/1.12 var(--font-display);margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 14px;max-width:62ch}
+
+.eyebrow{font:500 12px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h3{font:700 22px/1.2 var(--font-display);margin:6px 0 12px;text-wrap:balance}
+p{margin:0 0 12px;max-width:66ch}
+code{font:500 .88em var(--font-mono);background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+ul.items,ol.steps{margin:0 0 12px;padding-left:22px;max-width:66ch}
+ul.items li,ol.steps li{margin-bottom:8px}
+ol.steps li::marker{font-family:var(--font-mono);color:var(--tag)}
+
+.concept{padding-block:26px;border-top:1px solid var(--line);scroll-margin-top:64px}
+.scroll-anchor{scroll-margin-top:64px}
+.analogy{background:var(--tint);border-radius:8px;padding:12px 14px;margin:14px 0;max-width:66ch}
+.say{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:14px 0;max-width:66ch}
+.tag{display:block;font:500 11px var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--tag);margin-bottom:4px}
+.say .tag{color:var(--muted)}
+
+.chips{display:flex;gap:8px;overflow-x:auto;padding-block:4px 14px;scrollbar-width:thin}
+.chip{flex:0 0 auto;font:500 13px var(--font-mono);padding:8px 13px;min-height:40px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;cursor:pointer}
+.chip.seen{border-color:var(--accent)}
+.chip.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+.btn{font:600 15px var(--font-body);padding:11px 18px;min-height:46px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.pager{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:22px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+
+.codefig{margin:14px 0 0;max-width:100%}
+.codefig figcaption{background:var(--code-head);color:var(--code-dim);font:500 12px var(--font-mono);padding:7px 14px;border-radius:8px 8px 0 0}
+.codefig pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:14px;overflow-x:auto;border-radius:0 0 8px 8px;font:400 13px/1.6 var(--font-mono);tab-size:4}
+.codefig pre code{background:none;padding:0;font:inherit;color:inherit;overflow-wrap:normal}
+.t-a{color:var(--t-a)}.t-k{color:var(--t-k)}.t-s{color:var(--t-s)}.t-c{color:var(--t-c)}.t-n{color:var(--t-n)}
+
+.status{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font:500 12px var(--font-mono);color:var(--muted);margin:14px 0 8px}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent)}
+.qtext{font:700 18px/1.4 var(--font-display);margin:18px 0 2px;max-width:62ch}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:400 15px/1.45 var(--font-body);cursor:pointer;min-height:48px}
+.opt .ltr{flex:0 0 auto;font:500 12px var(--font-mono);width:22px;height:22px;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;color:var(--muted);margin-top:1px}
+.opt .txt{flex:1;min-width:0}
+.opt .mark{flex:0 0 auto;font:500 11px var(--font-mono);text-transform:uppercase;letter-spacing:.06em;margin-top:3px}
+.opt:not(:disabled):hover{border-color:var(--accent)}
+.opt:disabled{cursor:default}
+.opt[data-state="ok"]{border-color:var(--good);background:var(--good-bg)}
+.opt[data-state="ok"] .mark{color:var(--good)}
+.opt[data-state="bad"]{border-color:var(--bad);background:var(--bad-bg)}
+.opt[data-state="bad"] .mark{color:var(--bad)}
+.opt[data-state="dim"]{color:var(--muted)}
+.fb{margin-top:16px;padding:14px;border-radius:8px;background:var(--surface);border:1px solid var(--line);max-width:66ch}
+.fb strong{font-family:var(--font-display)}
+.fb.ok strong{color:var(--good)}
+.fb.bad strong{color:var(--bad)}
+.score{font:800 44px/1 var(--font-display);margin:10px 0 6px}
+.review{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.review li{display:flex;gap:10px;align-items:baseline;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.review .m{flex:0 0 auto;font:500 12px var(--font-mono);min-width:3.2em}
+.review .m.ok{color:var(--good)}.review .m.bad{color:var(--bad)}
+.review span.t{min-width:0}
+.fine{color:var(--muted);font-size:14px;margin-top:22px}
+a{color:var(--tag)}
+
+.pairs{display:grid;gap:10px;margin:14px 0}
+.pair{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;max-width:66ch}
+.pair .row2{display:grid;grid-template-columns:5.5em 1fr;gap:2px 10px;align-items:baseline;margin:3px 0;line-height:1.5}
+.pair .lab{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.pair .bad{color:var(--ink)}
+.pair .why{margin:6px 0 0;font-size:14px;color:var(--muted)}
+@media (max-width:480px){.pair .row2{grid-template-columns:1fr}}
+mark{background:transparent;color:inherit;font-weight:600;border-radius:3px;padding:0 2px}
+.pair .bad mark,.textfig .tx mark.b{background:var(--bad-bg);color:var(--bad)}
+.pair .good mark,.textfig .tx mark{background:var(--good-bg);color:var(--good)}
+del{color:var(--bad);text-decoration-thickness:1.5px}
+.textfig{margin:14px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.textfig .cap{background:var(--code-head);color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:7px 14px}
+.textfig .tx{padding:12px 14px;line-height:1.65;white-space:normal;max-width:66ch}
+@media (prefers-reduced-motion:no-preference){.meter i{transition:width .25s ease}}
+</style>
+
+<header class="hero wrap">
+  <h1>Better English in Four Views</h1>
+  <p class="sub">One subject, four ways in. Read the rules, rewrite a rough email step by step, answer quick-fire questions, then fix real sentences. Covers grammar, sentence structure, richer phrasing and clearer speaking.</p>
+</header>
+<div id="sentinel"></div>
+<div class="top">
+  <nav class="tabs wrap" aria-label="Views">
+    <a id="tab-learn" href="#learn">Learn</a>
+    <a id="tab-build" href="#build">Rewrite</a>
+    <a id="tab-quiz" href="#quiz">Quiz</a>
+    <a id="tab-debug" href="#debug">Fix it</a>
+  </nav>
+</div>
+<main class="wrap">
+  <section id="v-learn"></section>
+  <section id="v-build" hidden></section>
+  <section id="v-quiz" hidden></section>
+  <section id="v-debug" hidden></section>
+</main>
+
+<script>
+(function(){
+"use strict";
+var VIEWS=['learn','build','quiz','debug'];
+var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function $(s,r){return (r||document).querySelector(s);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function inl(s){return esc(s).replace(/\[\[(.+?)\]\](?!\])/g,'<mark>$1</mark>');}
+function tx(s){return esc(s).replace(/\[\[(.+?)\]\](?!\])/g,'<mark>$1</mark>').replace(/\n/g,'<br>');}
+function textFig(cap,t){return '<figure class="textfig"><div class="cap">'+esc(cap)+'</div><div class="tx">'+tx(t)+'</div></figure>';}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+/* ---------- tiny syntax highlighter ---------- */
+function hlJava(src){
+  var re=/(\/\/.*$|\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*")|(@\w+)|\b(public|private|protected|class|interface|record|return|new|void|static|final|extends|implements|throws|import|package|if|else|try|catch|throw|this|null|true|false|var|super)\b|\b(\d+L?)\b/gm;
+  var out='',last=0,m;
+  while((m=re.exec(src))){
+    out+=esc(src.slice(last,m.index));
+    var c=m[1]?'c':m[2]?'s':m[3]?'a':m[4]?'k':'n';
+    out+='<span class="t-'+c+'">'+esc(m[0])+'</span>';
+    last=re.lastIndex;
+  }
+  return out+esc(src.slice(last));
+}
+function hlXml(src){
+  var re=/(<!--[\s\S]*?-->)|(<\/?[\w.-]+)/g,out='',last=0,m;
+  while((m=re.exec(src))){
+    out+=esc(src.slice(last,m.index));
+    out+='<span class="t-'+(m[1]?'c':'k')+'">'+esc(m[0])+'</span>';
+    last=re.lastIndex;
+  }
+  return out+esc(src.slice(last));
+}
+function hlProps(src){
+  return src.split('\n').map(function(line){
+    if(/^\s*#/.test(line))return '<span class="t-c">'+esc(line)+'</span>';
+    var m=line.match(/^([^=]+)=(.*)$/);
+    if(m)return '<span class="t-a">'+esc(m[1])+'</span>=<span class="t-s">'+esc(m[2])+'</span>';
+    return esc(line);
+  }).join('\n');
+}
+function hl(src,lang){
+  if(lang==='props')return hlProps(src);
+  if(lang==='xml')return hlXml(src);
+  if(lang==='log')return esc(src);
+  return hlJava(src);
+}
+function codeBlock(file,code,lang){
+  var clean=String(code).replace(/^\n+/,'').replace(/\s+$/,'');
+  return '<figure class="codefig"><figcaption>'+esc(file)+'</figcaption><pre class="code" tabindex="0"><code>'+hl(clean,lang||'java')+'</code></pre></figure>';
+}
+
+/* ---------- LEARN data ---------- */
+var CONCEPTS=[
+{id:'sentence',short:'Sentences',title:`Build a clear sentence`,
+ body:[
+  `A strong sentence names who does what: subject, verb, then the object or detail. Put the doer and the action early, and give each sentence one main idea.`,
+  `Two habits weaken sentences. Passive voice hides the doer ("a decision was taken"), and abstract nouns replace verbs ("the decision about the release" instead of "we decided to release"). Turn them back into verbs.`],
+ pairs:[
+  [`[[There are many problems that were found by us]] in the module.`,`[[We found several problems]] in the module.`,`Name the doer, use the active voice, and drop the empty opener "There are".`],
+  [`[[The decision about the release was taken by management.]]`,`[[Management decided to postpone the release.]]`,`Turn the noun "decision" back into the verb "decided".`],
+  [`[[It is important to note that the testing is being done by the QA team.]]`,`[[The QA team is testing it.]]`,`Cut the lead-in. The point is the fact itself.`]],
+ analogy:`A sentence is a function call. The subject is the caller, the verb is the function, and the object is the argument. Keep the signature simple, and a reader can parse it on the first pass.`,
+ say:`Who does what? Say that first, in the active voice, with a real verb.`},
+
+{id:'tenses',short:'Tenses',title:`Tenses that matter most at work`,
+ body:[
+  `The pair that causes the most trouble is the past simple and the present perfect. Use the past simple when the time is finished and named: yesterday, last week, in 2019. Use the present perfect ([[have/has + past participle]]) when there is no finished time, or when the period is still running: since, for, so far, this week, already, yet.`,
+  `Also remember that state verbs such as know, understand, want, prefer and belong are normally not used in the continuous form.`],
+ pairs:[
+  [`I [[have completed]] the migration yesterday.`,`I [[completed]] the migration yesterday.`,`A finished time word like "yesterday" needs the past simple.`],
+  [`I [[am working]] here since 2019.`,`I [[have worked]] here since 2019. (or: I [[have been working]] here since 2019.)`,`A situation that started in the past and continues now uses the present perfect with "since" or "for".`],
+  [`I [[am knowing]] the answer.`,`I [[know]] the answer.`,`State verbs do not take the continuous form.`],
+  [`We [[finished]] three modules so far.`,`We [[have finished]] three modules so far.`,`"So far" means the period is not over, so use the present perfect.`]],
+ analogy:`Past simple is an event with a timestamp. Present perfect is an event whose result is still visible in the current state, like a side effect you can observe right now.`,
+ say:`Finished and named time: past simple. Connected to now, or time not named: present perfect.`},
+
+{id:'agreement',short:'Agreement',title:`Agreement and uncountable nouns`,
+ body:[
+  `The verb must match its subject, not the nearest noun. Find the head noun: in "the list of defects", the subject is "list". Words like each, every, either and neither take a singular verb.`,
+  `Uncountable nouns have no plural form and no "a": information, advice, feedback, equipment, knowledge, software, research, news. Count them with a unit: a piece of information, an item of feedback.`],
+ pairs:[
+  [`I need some [[informations]] about the issue.`,`I need some [[information]] about the issue.`,`Information is uncountable: no -s, no "a".`],
+  [`The list of defects [[are]] long.`,`The list of defects [[is]] long.`,`The subject is "list", not "defects".`],
+  [`Each of the engineers [[have]] a laptop.`,`Each of the engineers [[has]] a laptop.`,`"Each" is singular.`],
+  [`The number of bugs [[have]] increased.`,`The number of bugs [[has]] increased. A number of bugs [[have]] been fixed.`,`"The number of" is singular. "A number of" means "several" and takes a plural verb.`],
+  [`Thanks for your [[valuable feedbacks]].`,`Thanks for your [[valuable feedback]].`,`Feedback is uncountable.`]],
+ analogy:`Agreement is type checking: the verb's number must match the subject's. Uncountable nouns are like a scalar with no array form, so they cannot be pluralized.`,
+ say:`Find the real subject, then match the verb. Information, advice and feedback never take an s.`},
+
+{id:'articles',short:'Articles',title:`Articles: a, an, the, and none`,
+ body:[
+  `Use [[a/an]] for one of many, or for a thing mentioned the first time. Use [[the]] when both of you know which one: it was mentioned before, it is unique, or the context makes it obvious. Use no article for general plural and uncountable nouns, and for languages, most places and many fixed phrases.`,
+  `Choose a or an by sound, not spelling: an hour, an MBA, a university, a one-time fix.`],
+ pairs:[
+  [`I sent [[mail]] to [[client]].`,`I sent [[an email]] to [[the client]].`,`A singular countable noun needs an article or another determiner such as my or this.`],
+  [`We use [[the Java]] for [[backend]].`,`We use [[Java]] for [[the backend]].`,`Languages are general, so no article. "The backend" is the specific part we both know.`],
+  [`She is [[an]] university graduate.`,`She is [[a]] university graduate.`,`"University" starts with a "y" sound, so use a.`],
+  [`Please send me [[updated document]] after [[meeting]].`,`Please send me [[the updated document]] after [[the meeting]].`,`Both are specific and known to the reader.`]],
+ analogy:`"A" creates a new instance, "the" refers to an existing known object, and no article names the general type. First mention is a declaration, and later mentions are references.`,
+ say:`New or one of many: a. Known to both of us: the. General idea, plural or uncountable: nothing.`},
+
+{id:'prepositions',short:'Prepositions',title:`Prepositions and fixed pairs`,
+ body:[
+  `Many verbs, adjectives and nouns come with a fixed preposition. Learn them as one unit, the way you learn a method name. Some verbs take no preposition at all: discuss, reach, contact, emphasize, enter.`,
+  `After a preposition, use a noun or an -ing form: "look forward to meeting you", "interested in joining", "responsible for testing".`],
+ pairs:[
+  [`Let us [[discuss about]] the plan.`,`Let us [[discuss]] the plan.`,`"Discuss" takes a direct object. No "about".`],
+  [`I am looking forward [[to meet]] you.`,`I am looking forward [[to meeting]] you.`,`Here "to" is a preposition, so an -ing form follows.`],
+  [`It [[depends of]] the load.`,`It [[depends on]] the load.`,`Fixed pairs must be learned together.`],
+  [`We will [[reach to]] the office by nine.`,`We will [[reach]] the office by nine. (or: [[arrive at]] the office)`,`"Reach" takes a direct object. "Arrive" takes "at" or "in".`],
+  [`She is good [[in]] data modelling.`,`She is good [[at]] data modelling.`,`good at, interested in, afraid of, responsible for.`]],
+ analogy:`Fixed prepositions are API signatures. You cannot swap one for another, however similar the meaning looks. You memorize the full call, not the parts.`,
+ say:`Learn the verb together with its preposition, and after a preposition use a noun or an -ing form.`},
+
+{id:'vocab',short:'Better words',title:`Synonyms and sharper phrasing`,
+ body:[
+  `Swap vague words for specific ones, and replace "very + adjective" with one stronger adjective. Prefer a verb that says exactly what happened over a weak verb plus a noun.`,
+  `Synonyms are not interchangeable. Check the register (formal or casual) and the words that usually go with it: you make a decision, take a decision in some varieties, but you do not "do a decision". When unsure, search the phrase in quotation marks and see how often it appears.`],
+ pairs:[
+  [`It is a [[very good]] design.`,`It is a [[robust]] / [[well-structured]] / [[elegant]] design.`,`Pick the quality you mean: strong, clear, simple.`],
+  [`This is [[very important]].`,`This is [[critical]] / [[essential]] / [[a priority]].`,`One precise word beats an intensifier.`],
+  [`We have [[a lot of]] defects.`,`We have [[numerous]] / [[a large number of]] defects. (spoken: [[plenty of]])`,`"A lot of" is fine in speech. Reports usually prefer a more formal choice.`],
+  [`This will [[help]] the team.`,`This will [[support]] / [[enable]] / [[speed up]] the team.`,`Say how it helps.`],
+  [`The chart [[shows]] growth.`,`The chart [[illustrates]] / [[indicates]] / [[confirms]] growth.`,`Indicate suggests a signal. Confirm adds certainty.`],
+  [`I [[think]] it will fail.`,`I [[expect]] / [[suspect]] / [[am concerned]] it will fail.`,`Each one shows a different level of certainty.`]],
+ analogy:`Synonyms are overloaded methods with slightly different contracts. They look similar, but the right one depends on the caller's context, not on length or novelty.`,
+ say:`Replace "very + adjective" with one stronger word, and check that the new word fits the phrase around it.`},
+
+{id:'connect',short:'Linking',title:`Linking ideas and punctuation`,
+ body:[
+  `Connectors show how ideas relate: contrast (however, although, whereas), cause (because, so, as a result), addition (in addition, also), sequence (first, then, finally), example (for instance), summary (overall, in short).`,
+  `Three common faults: a comma splice (two full sentences joined by only a comma), using "although" and "but" together, and a "because" clause left alone as if it were a sentence.`],
+ pairs:[
+  [`The build failed[[,]] we reverted the change.`,`The build failed[[, so]] we reverted the change.`,`A comma alone cannot join two full sentences. Add a conjunction, or use a period.`],
+  [`[[Although]] the fix is simple, [[but]] it needs testing.`,`[[Although]] the fix is simple, it needs testing. (or: The fix is simple, [[but]] it needs testing.)`,`Use one contrast word, not two.`],
+  [`The release is delayed. [[Because the tests failed.]]`,`The release is delayed [[because the tests failed]].`,`A "because" clause cannot stand on its own.`],
+  [`The plan is good. [[However it]] needs approval.`,`The plan is good[[; however, it]] needs approval. (or: The plan is good. [[However, it]] needs approval.)`,`"However" needs a comma after it, and a semicolon or period before it.`]],
+ analogy:`Connectors are the control-flow keywords of writing: if, else, then, because. A comma splice is a missing statement terminator, since the parser cannot tell where one statement ends.`,
+ say:`Say how two ideas relate with one connector, and never join two full sentences with just a comma.`},
+
+{id:'tone',short:'Tone',title:`Tone, politeness and clear phrases`,
+ body:[
+  `The same request can sound blunt, neutral or formal. Soften requests with could, would and a deadline, and state the exact action you need.`,
+  `Some phrases are common in some workplaces but confuse colleagues elsewhere. Prefer wording that is understood everywhere: "reply" instead of "revert", a specific request instead of "do the needful", and "move earlier" instead of "prepone".`],
+ pairs:[
+  [`[[Kindly revert]] by end of day.`,`[[Could you please reply]] by end of day?`,`In most varieties of English "revert" means to go back to an earlier state. "Reply" is clear everywhere.`],
+  [`Please [[do the needful]].`,`Please [[send me the signed form by Friday]].`,`Say the specific action.`],
+  [`The meeting is [[preponed]] to 3 pm.`,`The meeting has been [[moved earlier]], to 3 pm.`,`"Prepone" is not widely understood outside South Asia.`],
+  [`[[Send me]] the file.`,`[[Could you send me]] the file when you have a moment?`,`Soften a request with could or would.`],
+  [`[[You are wrong.]]`,`[[I see it differently.]] Could we check the numbers together?`,`Disagree with the idea, not the person.`]],
+ analogy:`Tone is serialization for a specific client. The data is the same, but an audience of seniors, peers or customers needs a different format.`,
+ say:`Ask for one specific action, with a deadline, in a form that every reader will understand.`},
+
+{id:'speaking',short:'Speaking',title:`Speaking clearly and confidently`,
+ body:[`Spoken English needs structure more than perfect grammar. For most answers, use four short parts, often called PREP:`],
+ steps:[
+  `[[Point]]: answer in one sentence.`,
+  `[[Reason]]: say why, in one sentence.`,
+  `[[Example]]: give one specific case, with a number if you can.`,
+  `[[Point]]: repeat the takeaway in a few words.`],
+ after:[
+  `Replace fillers (um, like, you know, basically) with a short silence. Signpost long answers: "There are three points." Stress the important words and let the others be quick. To practise, record yourself for one minute, listen once, and fix one thing. Shadowing, which means repeating a short clip right after the speaker, trains rhythm and pronunciation.`],
+ pairs:[
+  [`[[Um, so basically, like,]] I worked on, you know, the migration.`,`I [[led the migration]]. It moved forty services to the new platform in six weeks.`,`Lead with the point and replace fillers with a pause.`],
+  [`[[I did not understand your question.]]`,`[[Could you clarify what you mean by "scope"?]]`,`Ask about the specific part.`],
+  [`[[Any questions?]]`,`[[What would you like me to go through again?]]`,`An open question invites a real answer.`],
+  [`[[Does it make sense?]]`,`[[Shall I give an example?]]`,`Offer help instead of checking the listener.`]],
+ analogy:`A good spoken answer is like a well-designed API response: status first, then details. A pause is a flush, giving the listener time to read the output.`,
+ say:`Point, reason, example, point. Short sentences, a pause instead of a filler, and the key word stressed.`},
+
+{id:'conditionals',short:'If and modals',title:`Conditionals and modal verbs`,
+ body:[
+  `Conditionals connect a condition to a result. Use the first conditional (if + present, will + verb) for real future possibilities, and the second conditional (if + past, would + verb) for unlikely or imagined ones. Do not put "will" or "would" in the "if" part.`,
+  `Modal verbs set how strong a statement is: must and have to for obligation or a firm conclusion, should for advice, might and could for possibility, and could or would for polite requests. Pick the one that matches how sure, or how polite, you need to be.`],
+ pairs:[
+  [`If the build [[will fail]], we will roll back.`,`If the build [[fails]], we [[will roll back]].`,`No "will" after "if" in a first conditional.`],
+  [`If I [[would have]] more time, I would refactor it.`,`If I [[had]] more time, I [[would refactor]] it.`,`Second conditional: past tense after "if", "would" in the result.`],
+  [`You [[must probably]] restart the server.`,`You [[should]] restart the server. (or: You [[might need to]] restart the server.)`,`"Must" is strong. Choose the modal that matches your certainty.`],
+  [`[[Can you send]] me the logs?`,`[[Could you send]] me the logs?`,`"Could" makes the request softer and more polite.`]],
+ analogy:`A conditional is an if-statement: the condition takes present or past tense, and the result branch carries "will" or "would". Modals are confidence levels attached to a statement.`,
+ say:`No "will" or "would" after "if". Match the modal to how sure or how polite you need to be.`}
+];
+
+/* ---------- REWRITE data ---------- */
+var STEPS=[
+{title:`Diagnose the draft`,
+ what:`Here is a rough status email. Read it as a colleague in another country would, and mark anything that is unclear, ungrammatical or abrupt. Fix one kind of problem per pass, the way you would fix one class of defect per commit.`,
+ versions:[{label:`Rough draft, problems marked`,text:`Hi sir,
+
+I [[am working]] on the payment module [[since]] last week. I [[have fixed]] the bugs yesterday, but still some [[informations are]] pending from the client so we cannot proceed. There are [[many problem]] also in testing.
+
+[[Kindly do the needful and revert back asap.]]`}],
+ hood:`Diagnosis first prevents random rewriting. Here the issues fall into groups: tense (am working since, have fixed yesterday), an uncountable noun (informations), plural (many problem), vague wording (some information, many problem), and an unclear, abrupt request (do the needful, revert back).`},
+
+{title:`Fix the grammar`,
+ what:`First pass: grammar only. Do not change the meaning yet.`,
+ versions:[{label:`After pass 1: tenses, agreement, plural`,text:`Hi sir,
+
+I [[have been working]] on the payment module since last week. I [[fixed]] the bugs yesterday, but some [[information is]] still pending from the client, so we cannot proceed. There are [[many problems]] in testing [[as well]].
+
+Kindly do the needful and revert back asap.`}],
+ hood:`"Since last week" continues until now, so use the present perfect continuous. "Yesterday" is a finished time, so use the past simple. "Information" is uncountable, so it takes "is". "Many" needs a plural noun. A comma before "so" joins two full clauses correctly.`},
+
+{title:`Lead with the point`,
+ what:`Second pass: structure. Put the status in the first sentence, one idea per sentence, and say what is blocking you.`,
+ versions:[{label:`After pass 2: status first`,text:`Hi sir,
+
+[[The payment module is on track, with one blocker.]] We have been waiting for information from the client since Monday, so we cannot start integration testing. [[In the meantime,]] I fixed the bugs from last week's review, but several test cases still fail.
+
+Kindly do the needful and revert back asap.`}],
+ hood:`A busy reader learns the answer from the first sentence. Writing the point first is the same as returning the status code before the response body. The sentences are now short, active, and each carries one idea.`},
+
+{title:`Replace vague words`,
+ what:`Third pass: precision. Swap general words for exact ones, and add numbers where you have them.`,
+ versions:[{label:`After pass 3: specific words`,text:`Hi sir,
+
+The payment module is on track, with one blocker. We have been waiting for [[the API specification]] from the client since Monday, so we cannot start integration testing. In the meantime, I fixed [[the five defects]] from last week's review, but [[three test cases]] still fail.
+
+Kindly do the needful and revert back asap.`}],
+ hood:`"Some information" became "the API specification". "The bugs" became "the five defects". "Several test cases" became "three test cases". Specific words let the reader act without asking a follow-up question.`},
+
+{title:`Connect the ideas`,
+ what:`Fourth pass: show how the ideas relate, using the right connector for contrast, cause and sequence.`,
+ versions:[{label:`After pass 4: connectors`,text:`Hi sir,
+
+The payment module is on track, [[but]] one blocker remains. We have been waiting for the API specification from the client since Monday, [[so]] we cannot start integration testing. [[Meanwhile]], I fixed the five defects from last week's review[[. However,]] three test cases still fail[[, and I am investigating them]].
+
+Kindly do the needful and revert back asap.`}],
+ hood:`"But" shows contrast, "so" shows result, "meanwhile" shows two things at the same time, and "however" introduces a new problem. Each connector tells the reader how to relate the sentence to the previous one. "However" gets a comma, and it starts a new sentence.`},
+
+{title:`Fix the tone and the request`,
+ what:`Fifth pass: remove phrases that confuse or sound abrupt, and make one clear, polite request with a date.`,
+ versions:[{label:`After pass 5: tone`,text:`Hi[[,]]
+
+The payment module is on track, but one blocker remains. We have been waiting for the API specification from the client since Monday, so we cannot start integration testing. Meanwhile, I fixed the five defects from last week's review. However, three test cases still fail, and I am investigating them.
+
+[[Could you please ask the client to send the specification by Thursday? Then we can start integration testing on Friday.]]`}],
+ hood:`"Kindly do the needful and revert back asap" gave no action and no date. The new request says who does what by when, and why it matters. "Could you please" softens the request, and the reason ("Then we can start") makes it easy to agree.`},
+
+{title:`Make it speakable`,
+ what:`Sixth pass: the same message for a daily stand-up. Spoken English needs shorter sentences and signposts.`,
+ versions:[{label:`Spoken version for a stand-up`,text:`Quick update on payments. [[Two points.]]
+
+[[First,]] the module is on track, but we are blocked. We are waiting for the API specification from the client.
+
+[[Second,]] I fixed five defects. Three test cases still fail, and I am looking into them.
+
+[[One request:]] could you ask the client to send the specification by Thursday?`}],
+ hood:`Listeners cannot re-read, so the speaker does the structuring: "two points", "first", "second", "one request". Short sentences leave room to breathe, and numbers are stressed.`,
+ run:{label:`Practice aloud`,cmd:`Read it aloud twice at a normal pace. Pause at every full stop instead of saying "um". Stress the key words: payments, blocked, five, three, Thursday. Record it once and listen for one thing to improve.`}},
+
+{title:`Final check`,
+ what:`Read the final written version aloud once. Cut anything that does not change what the reader will do.`,
+ versions:[{label:`Final email`,text:`Hi,
+
+The payment module is on track, but one blocker remains. We have been waiting for the API specification from the client since Monday, so we cannot start integration testing. Meanwhile, I fixed the five defects from last week's review. However, three test cases still fail, and I am investigating them.
+
+Could you please ask the client to send the specification by Thursday? Then we can start integration testing on Friday.
+
+Thanks`}],
+ hood:`The final version is shorter in effect and longer in information. It has the status, the blocker, the progress, the problem and one request, all in plain, correct English that anyone can understand.`,
+ run:{label:`Checklist for any message`,cmd:`1. Does the first sentence give the point?
+2. Is every verb tense matched to its time word?
+3. Are the articles, plurals and prepositions right?
+4. Are there specific words and numbers instead of vague ones?
+5. Is the request polite, specific and dated?
+6. Does it sound natural when read aloud?`}}
+];
+
+/* ---------- QUIZ data ---------- */
+var QUIZ=[
+{short:`Past simple and present perfect`,
+ q:`Which sentence is correct?`,
+ opts:[`I have met the client yesterday.`,`I met the client yesterday.`,`I am meeting the client yesterday.`,`I meet the client yesterday.`],ans:1,
+ exp:`"Yesterday" is a finished time, so use the past simple: "I met". The present perfect is used when no finished time is named, as in "I have met the client."`},
+{short:`Uncountable nouns`,
+ q:`Which sentence is correct?`,
+ opts:[`The informations are in the folder.`,`The information are in the folder.`,`The information is in the folder.`,`The informations is in the folder.`],ans:2,
+ exp:`"Information" is uncountable. It has no plural form and takes a singular verb. Use "a piece of information" to count it.`},
+{short:`The number of and a number of`,
+ q:`Choose the correct pair: "The number of defects [[___]] fallen, but a number of customers [[___]] still complaining."`,
+ opts:[`has / are`,`have / is`,`has / is`,`have / are`],ans:0,
+ exp:`"The number of defects" is singular, so "has". "A number of customers" means "several customers", so it takes a plural verb: "are".`},
+{short:`Articles`,
+ q:`Choose the correct pair: "She works as [[___]] engineer at [[___]] university."`,
+ opts:[`an / a`,`a / an`,`an / an`,`the / the`],ans:0,
+ exp:`Use "an" before the vowel sound in "engineer" and "a" before the "y" sound in "university". Choose by sound, not by spelling.`},
+{short:`Verbs without prepositions`,
+ q:`Which sentence is correct?`,
+ opts:[`We discussed about the plan.`,`We discussed the plan.`,`We discussed on the plan.`,`We discussed of the plan.`],ans:1,
+ exp:`"Discuss" takes a direct object and no preposition. "We had a discussion about the plan" is also correct, because the noun does take "about".`},
+{short:`Look forward to`,
+ q:`Which sentence is correct?`,
+ opts:[`I look forward to see you.`,`I look forward to seeing you.`,`I look forward for seeing you.`,`I look forward at seeing you.`],ans:1,
+ exp:`In "look forward to", the word "to" is a preposition, so it is followed by a noun or an -ing form.`},
+{short:`Comma splice`,
+ q:`Which sentence is punctuated correctly?`,
+ opts:[`The build failed, we reverted the change.`,`The build failed so, we reverted the change.`,`The build failed, so we reverted the change.`,`The build failed so we, reverted the change.`],ans:2,
+ exp:`Two full sentences cannot be joined by only a comma. Add a conjunction such as "so", or use a period or semicolon.`},
+{short:`Polite and clear requests`,
+ q:`Which request is best for a first email to a senior colleague in another country?`,
+ opts:[`Do the needful and revert back.`,`Send me the report now.`,`Could you please send me the report by Friday?`,`Kindly revert with the report ASAP.`],ans:2,
+ exp:`It is polite, specific, dated and understood everywhere. "Do the needful" gives no action, "revert" is easily misunderstood, and a bare command sounds abrupt.`},
+{short:`Sharper phrasing`,
+ q:`Which phrase best replaces "a lot of problems" in a formal report?`,
+ opts:[`numerous issues`,`lots problems`,`much problems`,`a lot problems`],ans:0,
+ exp:`"Numerous issues" is formal, specific and grammatical. "Problems" is countable, so "much" is wrong, and "a lot of" needs "of".`},
+{short:`Answer first`,
+ q:`An interviewer asks, "What is your biggest strength?" Which opening is strongest?`,
+ opts:[`Um, I think, maybe, I am a good team player, you know.`,`I break large problems into small, testable steps. For example, last quarter I ...`,`I have many strengths, so it is difficult to choose.`,`Everyone says I work hard.`],ans:1,
+ exp:`It answers in the first sentence and promises an example, which is the point-then-evidence structure. The others hedge, stall, or offer a claim with no proof.`},
+{short:`First conditional`,
+ q:`Which sentence is correct?`,
+ opts:[`If it will rain, we will cancel the event.`,`If it rains, we will cancel the event.`,`If it rained, we will cancel the event.`,`If it rains, we would cancel the event.`],ans:1,
+ exp:`For a real future possibility, use the present tense after "if" and "will" in the result. "Will" does not go in the "if" part.`},
+{short:`Second conditional`,
+ q:`Which sentence is correct?`,
+ opts:[`If I would be the manager, I would approve it.`,`If I were the manager, I would approve it.`,`If I am the manager, I would approve it.`,`If I were the manager, I will approve it.`],ans:1,
+ exp:`An imagined situation takes the past tense after "if" and "would" in the result. "Were" is the standard form for every subject here; "If I was" is common in speech.`},
+{short:`Modals of certainty`,
+ q:`The server is not responding and its status light is off. Which sentence fits best?`,
+ opts:[`It might be down.`,`It must be down.`,`It should be down.`,`It can be down.`],ans:1,
+ exp:`"Must" expresses a firm conclusion drawn from evidence. "Might" is too weak for this evidence, and "should" would mean it is expected to be down.`},
+{short:`Make or do`,
+ q:`Which phrase is natural?`,
+ opts:[`do a mistake`,`make a mistake`,`take a mistake`,`give a mistake`],ans:1,
+ exp:`We make a mistake, a decision, progress and a request. We do work, a task, a favour and our best. These pairs are fixed and are learned together.`},
+{short:`Since or for`,
+ q:`Fill the gap: "I have been waiting [[___]] two hours."`,
+ opts:[`since`,`for`,`from`,`during`],ans:1,
+ exp:`"For" goes with a length of time (for two hours, for a week). "Since" goes with a starting point (since 9 am, since Monday).`}
+];
+
+/* ---------- FIX IT data ---------- */
+var CASES=[
+{title:`Subject-verb agreement`,cap:`Email draft`,
+ symptom:`The list of open defects [[are]] too long.`,
+ opts:[`The list of open defects is too long.`,`The list of open defect are too long.`,`The lists of open defects is too long.`,`The list of open defects were too long.`],ans:0,
+ exp:`The subject is "list", which is singular, so the verb is "is". "Defects" is only part of the phrase that describes the list.`},
+{title:`Tense with since`,cap:`Interview answer`,
+ symptom:`I [[am working]] in this company [[since]] 2018.`,
+ opts:[`I have been working at this company since 2018.`,`I am working at this company from 2018.`,`I worked at this company since 2018.`,`I was working at this company since 2018.`],ans:0,
+ exp:`A situation that began in 2018 and continues now takes the present perfect (continuous) with "since". Also say "at this company".`},
+{title:`Missing articles`,cap:`Chat message`,
+ symptom:`I will send you [[updated document]] after [[meeting]].`,
+ opts:[`I will send you the updated document after the meeting.`,`I will send you an updated document after meeting.`,`I will send you updated document after the meeting.`,`I will send you the updated documents after a meeting.`],ans:0,
+ exp:`Both nouns are specific and known to the reader, so each needs "the". A singular countable noun cannot stand alone.`},
+{title:`Extra prepositions`,cap:`Meeting invite`,
+ symptom:`We should [[discuss about]] the budget and [[reach to]] a decision.`,
+ opts:[`We should discuss about the budget and reach a decision.`,`We should discuss the budget and reach to a decision.`,`We should discuss the budget and reach a decision.`,`We should discuss on the budget and reach at a decision.`],ans:2,
+ exp:`Both "discuss" and "reach" take a direct object and no preposition. You can also say "come to a decision".`},
+{title:`Wordy and vague`,cap:`Status report`,
+ symptom:`[[Due to the fact that there are a lot of problems in the module, it is very difficult for us to make the delivery on time.]]`,
+ opts:[`Because the module has numerous defects, we may miss the delivery date.`,`Due to the fact that the module has very many problems, delivery is very hard.`,`There are a lot of defects so the delivery is difficult to be on time.`,`The module has a lot of problems and the delivery on time is very difficult for us.`],ans:0,
+ exp:`It is shorter, uses "because" instead of "due to the fact that", replaces "a lot of problems" with a precise phrase, and names the actual risk.`},
+{title:`Abrupt and unclear request`,cap:`Email`,
+ symptom:`[[Do the needful and revert back to me ASAP.]]`,
+ opts:[`Could you please confirm by Friday whether the plan works for you?`,`Kindly revert back at the earliest.`,`Please do the needful immediately.`,`Revert ASAP.`],ans:0,
+ exp:`It asks for one action, gives a deadline and is polite. The others are vague, abrupt, or use "revert" in a way many readers will not understand.`},
+{title:`Fillers and vague words`,cap:`As spoken in an interview`,
+ symptom:`[[Um, so basically, like, I was, you know, working on the, um, migration thing and it was, like, good.]]`,
+ opts:[`I led the migration of forty services to the new platform, and we finished two weeks early.`,`I was working on the migration thing and it went good.`,`Basically I did the migration and it was really very good.`,`Um, I worked on migration, you know, and it was good.`],ans:0,
+ exp:`It leads with a specific action, adds numbers as evidence, uses a real verb, and has no fillers. Take a short pause where you used to say "um".`}
+];
+
+/* ---------- LEARN view ---------- */
+function conceptHTML(c,i){
+  var h='<article class="concept" id="c-'+c.id+'"><div class="eyebrow">Concept '+(i+1)+' of '+CONCEPTS.length+'</div><h3>'+esc(c.title)+'</h3>';
+  (c.body||[]).forEach(function(p){h+='<p>'+inl(p)+'</p>';});
+  if(c.items)h+='<ul class="items">'+c.items.map(function(t){return '<li>'+inl(t)+'</li>';}).join('')+'</ul>';
+  if(c.steps)h+='<ol class="steps">'+c.steps.map(function(t){return '<li>'+inl(t)+'</li>';}).join('')+'</ol>';
+  (c.after||[]).forEach(function(p){h+='<p>'+inl(p)+'</p>';});
+  if(c.pairs)h+='<div class="pairs">'+c.pairs.map(function(p){return '<div class="pair"><div class="row2"><span class="lab">Instead of</span><span class="bad">'+inl(p[0])+'</span></div><div class="row2"><span class="lab">Try</span><span class="good">'+inl(p[1])+'</span></div><p class="why">'+inl(p[2])+'</p></div>';}).join('')+'</div>';
+  if(c.analogy)h+='<div class="analogy"><span class="tag">CS analogy</span>'+inl(c.analogy)+'</div>';
+  (c.codes||[]).forEach(function(x){h+=codeBlock(x.file,x.code,x.lang);});
+  if(c.say)h+='<div class="say"><span class="tag">Rule of thumb</span>'+inl(c.say)+'</div>';
+  return h+'</article>';
+}
+function renderLearn(){
+  var el=$('#v-learn');
+  el.innerHTML='<header class="sec-head"><h2>Learn</h2><p class="lead">Ten short topics. Each has a plain explanation, before-and-after examples, a CS analogy, and a rule of thumb to remember.</p></header>'+
+   '<nav class="chips" aria-label="Jump to a concept">'+CONCEPTS.map(function(c){return '<button class="chip" data-jump="'+c.id+'">'+esc(c.short)+'</button>';}).join('')+'</nav>'+
+   CONCEPTS.map(conceptHTML).join('')+
+   '<div class="row"><a class="btn primary" href="#build">Start rewriting</a></div>';
+  el.addEventListener('click',function(e){
+    var b=e.target.closest('[data-jump]');if(!b)return;
+    var t=document.getElementById('c-'+b.getAttribute('data-jump'));
+    if(t)t.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});
+  });
+}
+
+/* ---------- BUILD view ---------- */
+var B={i:0,seen:{0:true}};
+function renderBuild(){
+  var el=$('#v-build'),s=STEPS[B.i],last=B.i===STEPS.length-1;
+  var h='<header class="sec-head"><h2>Rewrite</h2><p class="lead">Improve one rough status email in eight passes. Each pass fixes one kind of problem, and the last one makes it ready to say aloud.</p></header>';
+  h+='<nav class="chips" aria-label="Steps">'+STEPS.map(function(x,k){
+    var cls='chip'+(k===B.i?' on':(B.seen[k]?' seen':''));
+    return '<button class="'+cls+'" data-step="'+k+'" aria-label="Step '+(k+1)+': '+esc(x.title)+'"'+(k===B.i?' aria-current="step"':'')+'>'+(k+1)+'</button>';
+  }).join('')+'</nav>';
+  h+='<article id="b-panel" class="scroll-anchor"><div class="eyebrow">Step '+(B.i+1)+' of '+STEPS.length+'</div><h3>'+esc(s.title)+'</h3><p>'+inl(s.what)+'</p>';
+  (s.versions||[]).forEach(function(f){h+=textFig(f.label,f.text);});
+  h+='<div class="analogy"><span class="tag">Why it works</span>'+inl(s.hood)+'</div>';
+  if(s.run)h+=textFig(s.run.label||'Say it aloud',s.run.cmd);
+  h+='</article><div class="pager"><button class="btn" data-dir="-1"'+(B.i===0?' disabled':'')+'>Back</button>'+
+     (last?'<a class="btn primary" href="#quiz">Take the quiz</a>':'<button class="btn primary" data-dir="1">Next step</button>')+'</div>';
+  el.innerHTML=h;
+}
+function bindBuild(){
+  $('#v-build').addEventListener('click',function(e){
+    var st=e.target.closest('[data-step]'),dr=e.target.closest('[data-dir]'),n=null;
+    if(st)n=parseInt(st.getAttribute('data-step'),10);
+    else if(dr)n=B.i+parseInt(dr.getAttribute('data-dir'),10);
+    if(n===null||n<0||n>=STEPS.length)return;
+    B.i=n;B.seen[n]=true;renderBuild();
+    var p=$('#b-panel');if(p)p.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});
+  });
+}
+
+/* ---------- shared quiz-style helpers ---------- */
+function optionsHTML(order,opts,ans,picked){
+  var answered=picked!==null;
+  return '<div class="opts">'+order.map(function(orig,pos){
+    var st='';
+    if(answered){st=orig===ans?'ok':(orig===picked?'bad':'dim');}
+    var mark=st==='ok'?'<span class="mark">Correct</span>':(st==='bad'?'<span class="mark">Your pick</span>':'');
+    return '<button class="opt" data-pick="'+orig+'" data-state="'+st+'"'+(answered?' disabled':'')+'><span class="ltr">'+'ABCD'.charAt(pos)+'</span><span class="txt">'+inl(opts[orig])+'</span>'+mark+'</button>';
+  }).join('')+'</div>';
+}
+function meter(pct){return '<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div>';}
+
+/* ---------- QUIZ view ---------- */
+var Q={i:0,score:0,picked:null,orders:[],log:[],done:false};
+function startQuiz(){Q.i=0;Q.score=0;Q.picked=null;Q.log=[];Q.done=false;Q.orders=QUIZ.map(function(q){return shuffle(q.opts.map(function(_,k){return k;}));});}
+function renderQuiz(){
+  var el=$('#v-quiz'),h='<header class="sec-head"><h2>Quiz</h2><p class="lead">Fifteen quick-fire questions. Pick an answer to see why.</p></header>';
+  if(Q.done){
+    var verdict=Q.score>=QUIZ.length-1?'Ready to use these in meetings and interviews.':(Q.score>=Math.ceil(QUIZ.length*0.6)?'Solid. Re-read the concepts behind the ones you missed.':'Go back through Learn, then retry.');
+    h+='<div class="score">'+Q.score+' / '+QUIZ.length+'</div><p>'+verdict+'</p><ul class="review">'+
+      QUIZ.map(function(q,k){var ok=Q.log[k];return '<li><span class="m '+(ok?'ok':'bad')+'">'+(ok?'Right':'Missed')+'</span><span class="t">'+esc(q.short)+'</span></li>';}).join('')+'</ul>'+
+      '<div class="row"><button class="btn primary" data-restart>Try again</button><a class="btn" href="#learn">Review concepts</a><a class="btn" href="#debug">Fix more sentences</a></div>';
+    el.innerHTML=h;return;
+  }
+  var q=QUIZ[Q.i],answered=Q.picked!==null,ok=answered&&Q.picked===q.ans;
+  h+='<div class="status"><span>Question '+(Q.i+1)+' of '+QUIZ.length+'</span><span>Score '+Q.score+'</span></div>'+meter(Math.round(Q.i/QUIZ.length*100));
+  h+='<div class="qtext">'+inl(q.q)+'</div>';
+  
+  h+=optionsHTML(Q.orders[Q.i],q.opts,q.ans,Q.picked);
+  if(answered){
+    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Correct.':'Not quite.')+'</strong> '+inl(q.exp)+'</div>'+
+       '<div class="row"><button class="btn primary" data-next>'+(Q.i===QUIZ.length-1?'See results':'Next question')+'</button></div>';
+  }
+  el.innerHTML=h;
+}
+function bindQuiz(){
+  $('#v-quiz').addEventListener('click',function(e){
+    if(e.target.closest('[data-restart]')){startQuiz();renderQuiz();window.scrollTo(0,$('#sentinel').offsetTop);return;}
+    var p=e.target.closest('[data-pick]');
+    if(p&&Q.picked===null&&!Q.done){
+      var orig=parseInt(p.getAttribute('data-pick'),10),ok=orig===QUIZ[Q.i].ans;
+      Q.picked=orig;if(ok)Q.score++;Q.log[Q.i]=ok;renderQuiz();
+      var fb=$('#v-quiz .fb');if(fb)fb.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'});
+      return;
+    }
+    if(e.target.closest('[data-next]')){
+      if(Q.i===QUIZ.length-1)Q.done=true;else{Q.i++;Q.picked=null;}
+      renderQuiz();window.scrollTo(0,$('#sentinel').offsetTop);
+    }
+  });
+}
+
+/* ---------- DEBUG view ---------- */
+var D={i:0,score:0,streak:0,gain:0,picked:null,orders:[],log:[],done:false};
+function startDebug(){D.i=0;D.score=0;D.streak=0;D.gain=0;D.picked=null;D.log=[];D.done=false;D.orders=CASES.map(function(c){return shuffle(c.opts.map(function(_,k){return k;}));});}
+function renderDebug(){
+  var el=$('#v-debug'),h='<header class="sec-head"><h2>Fix it</h2><p class="lead">Seven real sentences that need work. Choose the best fix. Correct answers in a row are worth more.</p></header>';
+  if(D.done){
+    var rank=D.score>=90?'Polished communicator':(D.score>=65?'Fluent':(D.score>=40?'Confident':'Getting there'));
+    h+='<div class="score">'+D.score+' / 100</div><p>Rank: <strong>'+rank+'</strong>.</p><ul class="review">'+
+      CASES.map(function(c,k){var ok=D.log[k];return '<li><span class="m '+(ok?'ok':'bad')+'">'+(ok?'Fixed':'Missed')+'</span><span class="t">'+esc(c.title)+'</span></li>';}).join('')+'</ul>'+
+      '<div class="row"><button class="btn primary" data-restart>Play again</button><a class="btn" href="#learn">Review concepts</a></div>';
+    el.innerHTML=h;return;
+  }
+  var c=CASES[D.i],answered=D.picked!==null,ok=answered&&D.picked===c.ans;
+  h+='<div class="status"><span>Case '+(D.i+1)+' of '+CASES.length+'</span><span>Score '+D.score+' · Streak '+D.streak+'</span></div>'+meter(Math.round(D.i/CASES.length*100));
+  h+='<div class="qtext">'+esc(c.title)+': choose the best fix</div>'+textFig(c.cap||'As written',c.symptom);
+  h+=optionsHTML(D.orders[D.i],c.opts,c.ans,D.picked);
+  if(answered){
+    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Fixed. +'+D.gain+' points.':'Not this one.')+'</strong> '+inl(c.exp)+'</div>'+
+       '<div class="row"><button class="btn primary" data-next>'+(D.i===CASES.length-1?'See results':'Next case')+'</button></div>';
+  }
+  el.innerHTML=h;
+}
+function bindDebug(){
+  $('#v-debug').addEventListener('click',function(e){
+    if(e.target.closest('[data-restart]')){startDebug();renderDebug();window.scrollTo(0,$('#sentinel').offsetTop);return;}
+    var p=e.target.closest('[data-pick]');
+    if(p&&D.picked===null&&!D.done){
+      var orig=parseInt(p.getAttribute('data-pick'),10),ok=orig===CASES[D.i].ans;
+      D.gain=ok?10+(D.streak>=1?5:0):0;D.score+=D.gain;D.streak=ok?D.streak+1:0;D.picked=orig;D.log[D.i]=ok;renderDebug();
+      var fb=$('#v-debug .fb');if(fb)fb.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'});
+      return;
+    }
+    if(e.target.closest('[data-next]')){
+      if(D.i===CASES.length-1)D.done=true;else{D.i++;D.picked=null;}
+      renderDebug();window.scrollTo(0,$('#sentinel').offsetTop);
+    }
+  });
+}
+
+/* ---------- routing ---------- */
+var first=true;
+function route(){
+  var h=(location.hash||'').slice(1),v=VIEWS.indexOf(h)>=0?h:'learn';
+  VIEWS.forEach(function(n){
+    $('#v-'+n).hidden=(n!==v);
+    var t=$('#tab-'+n);
+    if(n===v)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');
+  });
+  if(!first)window.scrollTo(0,$('#sentinel').offsetTop);
+  first=false;
+}
+
+startQuiz();startDebug();
+renderLearn();renderBuild();renderQuiz();renderDebug();
+bindBuild();bindQuiz();bindDebug();
+window.addEventListener('hashchange',route);
+route();
+})();
+</script>
+
+</body></html>

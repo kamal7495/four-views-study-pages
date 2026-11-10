@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 1,
+  "title": "What happens after kubectl apply",
+  "subtitle": "A new image version of the Library API rolls out: through the API server, etcd, the controllers, the scheduler and the kubelet, until the new pod is ready and receives traffic.",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "you",
+      "name": "Your laptop or CI"
+    },
+    {
+      "id": "control",
+      "name": "Control plane"
+    },
+    {
+      "id": "node",
+      "name": "Worker node"
+    }
+  ],
+  "participants": [
+    {
+      "id": "kubectl",
+      "name": "kubectl",
+      "role": "client",
+      "kind": "app",
+      "zone": "you",
+      "holds": [
+        "kubeconfig (cert or token)",
+        "k8s/app.yaml"
+      ]
+    },
+    {
+      "id": "api",
+      "name": "API server",
+      "role": "the only door in",
+      "kind": "server",
+      "zone": "control"
+    },
+    {
+      "id": "etcd",
+      "name": "etcd",
+      "role": "cluster state",
+      "kind": "database",
+      "zone": "control",
+      "holds": [
+        "Deployment library (image :9c0d1e2)",
+        "ReplicaSet library-7f6d (3 pods)"
+      ]
+    },
+    {
+      "id": "controllers",
+      "name": "Controller manager",
+      "role": "Deployment, ReplicaSet, EndpointSlice",
+      "kind": "service",
+      "zone": "control"
+    },
+    {
+      "id": "scheduler",
+      "name": "Scheduler",
+      "role": "picks a node",
+      "kind": "service",
+      "zone": "control"
+    },
+    {
+      "id": "kubelet",
+      "name": "Kubelet",
+      "role": "agent on node-2",
+      "kind": "service",
+      "zone": "node"
+    },
+    {
+      "id": "runtime",
+      "name": "containerd",
+      "role": "container runtime",
+      "kind": "service",
+      "zone": "node"
+    }
+  ],
+  "channels": [
+    {
+      "id": "https",
+      "name": "HTTPS to the API server (TLS)",
+      "color": "green",
+      "description": "Every component talks to the API server over TLS and is authenticated."
+    },
+    {
+      "id": "watch",
+      "name": "Watch stream",
+      "color": "violet",
+      "description": "Long-lived watches: the API server pushes changes to the components that subscribed."
+    },
+    {
+      "id": "grpc",
+      "name": "etcd gRPC (mTLS)",
+      "color": "teal",
+      "description": "Only the API server talks to etcd."
+    },
+    {
+      "id": "cri",
+      "name": "CRI over a local socket",
+      "color": "amber",
+      "description": "Kubelet to the container runtime on the same node."
+    },
+    {
+      "id": "registry",
+      "name": "Registry pull (HTTPS)",
+      "color": "blue"
+    },
+    {
+      "id": "compute",
+      "name": "Local computation",
+      "color": "pink"
+    }
+  ],
+  "steps": [
+    {
+      "from": "kubectl",
+      "to": "kubectl",
+      "channel": "compute",
+      "payload": "kubectl apply",
+      "title": "The engineer runs kubectl apply",
+      "wire": "$ kubectl apply -f k8s/app.yaml     # image: ghcr.io/acme/library:4b5c6d7\nreads kubeconfig: cluster URL, CA, credentials",
+      "why": "You declare the desired state; you do not tell Kubernetes what steps to take. Everything that follows is controllers closing the gap between desired and actual state."
+    },
+    {
+      "from": "kubectl",
+      "to": "api",
+      "channel": "https",
+      "payload": "PATCH Deployment",
+      "title": "kubectl sends the change to the API server",
+      "wire": "PATCH /apis/apps/v1/namespaces/library/deployments/library?fieldManager=kubectl-client-side-apply\nAuthorization: Bearer …   (or a client certificate)\n\nspec.template.spec.containers[0].image: ghcr.io/acme/library:4b5c6d7",
+      "why": "The API server is the only component anyone talks to. Open the inner sequence to see the checks every request passes before anything is stored.",
+      "holds": {
+        "etcd": {
+          "remove": [
+            "Deployment library (image :9c0d1e2)"
+          ],
+          "add": [
+            "Deployment library (image :4b5c6d7)"
+          ]
+        }
+      },
+      "inner": {
+        "subtitle": "The API request pipeline: who are you, may you do this, should it be changed or refused, is it valid, then store it.",
+        "steps": [
+          {
+            "from": "api",
+            "to": "api",
+            "channel": "compute",
+            "payload": "authenticate",
+            "title": "Authentication",
+            "wire": "client certificate CN=jane, or OIDC token sub=jane@acme.example, or ServiceAccount token for CI",
+            "why": "Kubernetes has no user database; it trusts certificates, tokens and OIDC providers you configure."
+          },
+          {
+            "from": "api",
+            "to": "api",
+            "channel": "compute",
+            "payload": "authorize (RBAC)",
+            "title": "Authorization with RBAC",
+            "wire": "can jane PATCH deployments.apps in namespace library?  -> RoleBinding deployer -> yes",
+            "why": "RBAC rules grant verbs on resources per namespace. Least privilege here is what stops a leaked CI token from reading every Secret.",
+            "note": {
+              "severity": "warning",
+              "text": "A CI ServiceAccount bound to `cluster-admin` turns any pipeline compromise into a cluster compromise."
+            }
+          },
+          {
+            "from": "api",
+            "to": "api",
+            "channel": "compute",
+            "payload": "admission",
+            "title": "Mutating and validating admission",
+            "wire": "mutating:   add default labels, inject sidecars\nvalidating: Pod Security 'restricted' -> runAsNonRoot ok, no privileged containers\n            policy: image must come from ghcr.io/acme and be signed",
+            "why": "Admission controllers and webhooks enforce policy before anything is stored: security context rules, allowed registries, signed images, resource limits."
+          },
+          {
+            "from": "api",
+            "to": "etcd",
+            "channel": "grpc",
+            "payload": "write Deployment",
+            "title": "Store the new desired state in etcd",
+            "wire": "PUT /registry/deployments/library/library  (resourceVersion 48211 -> 48230)",
+            "why": "Once etcd accepts the write, the change is durable and the API server answers the client. Nothing has started running yet.",
+            "holds": {
+              "etcd": {
+                "remove": [
+                  "Deployment library (image :9c0d1e2)"
+                ],
+                "add": [
+                  "Deployment library (image :4b5c6d7)"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "from": "api",
+      "to": "kubectl",
+      "channel": "https",
+      "kind": "return",
+      "payload": "200 configured",
+      "title": "kubectl reports success, before any pod changes",
+      "wire": "deployment.apps/library configured",
+      "why": "\"configured\" means the desired state was stored, not that the rollout worked. Use `kubectl rollout status` to wait for it.",
+      "check": {
+        "type": "choice",
+        "prompt": "kubectl printed \"configured\". What does that prove?",
+        "options": [
+          {
+            "text": "Only that the new desired state was accepted and stored",
+            "correct": true,
+            "why": "Right. The rollout happens asynchronously after this; it can still fail on image pulls or probes."
+          },
+          {
+            "text": "That the new pods are running",
+            "why": "No pod has even been created yet at this point."
+          },
+          {
+            "text": "That the old pods were deleted",
+            "why": "No. Old pods are removed gradually, only as new ones become ready."
+          }
+        ]
+      }
+    },
+    {
+      "from": "api",
+      "to": "controllers",
+      "channel": "watch",
+      "kind": "async",
+      "payload": "Deployment changed",
+      "title": "The Deployment controller sees the change",
+      "why": "Controllers do not poll; they keep a ((watch)) open and react to events. The pod template changed, so a new ReplicaSet is needed.",
+      "wire": "WATCH /apis/apps/v1/deployments?resourceVersion=48211\n<- MODIFIED deployments/library (resourceVersion 48230)"
+    },
+    {
+      "from": "controllers",
+      "to": "api",
+      "channel": "https",
+      "payload": "create ReplicaSet",
+      "title": "The Deployment controller creates a new ReplicaSet",
+      "wire": "POST /apis/apps/v1/namespaces/library/replicasets\nname: library-5c7b  replicas: 1   (old library-7f6d stays at 3)",
+      "why": "A rolling update runs two ReplicaSets side by side and moves replicas from old to new, within `maxSurge` and `maxUnavailable`.",
+      "holds": {
+        "etcd": {
+          "add": [
+            "ReplicaSet library-5c7b (1 pod)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "controllers",
+      "to": "api",
+      "channel": "https",
+      "payload": "create Pod",
+      "title": "The ReplicaSet controller creates a Pod with no node yet",
+      "wire": "POST /api/v1/namespaces/library/pods\nname: library-5c7b-x2kqp   spec.nodeName: \"\"",
+      "why": "The pod exists only as a record. It has not been placed anywhere.",
+      "holds": {
+        "etcd": {
+          "add": [
+            "Pod library-5c7b-x2kqp (Pending)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "api",
+      "to": "scheduler",
+      "channel": "watch",
+      "kind": "async",
+      "payload": "unscheduled pod",
+      "title": "The scheduler sees a pod without a node",
+      "check": {
+        "type": "who",
+        "answer": "api",
+        "why": "Everything flows through the API server: the scheduler learns about the pod from its watch, never from the controller directly."
+      },
+      "why": "The scheduler watches for pods whose `nodeName` is empty.",
+      "wire": "WATCH /api/v1/pods?fieldSelector=spec.nodeName=\n<- ADDED pods/library-5c7b-x2kqp"
+    },
+    {
+      "from": "scheduler",
+      "to": "scheduler",
+      "channel": "compute",
+      "payload": "filter + score",
+      "title": "The scheduler filters and scores nodes",
+      "wire": "filter: node-1 insufficient cpu (requests 500m)   node-3 taint dedicated=batch\nscore:  node-2 82   node-4 61\nchoice: node-2",
+      "why": "Filtering uses resource requests, taints and tolerations, affinity and volume topology; scoring spreads load. A pod that fits nowhere stays Pending with a FailedScheduling event.",
+      "note": {
+        "severity": "info",
+        "text": "Scheduling uses requests, not actual usage. Missing requests make nodes look emptier than they are."
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "api",
+      "channel": "https",
+      "payload": "Binding → node-2",
+      "title": "The scheduler binds the pod to node-2",
+      "wire": "POST /api/v1/namespaces/library/pods/library-5c7b-x2kqp/binding\ntarget: node-2",
+      "why": "The scheduler only records the decision; it starts nothing itself.",
+      "holds": {
+        "etcd": {
+          "remove": [
+            "Pod library-5c7b-x2kqp (Pending)"
+          ],
+          "add": [
+            "Pod library-5c7b-x2kqp (node-2)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "api",
+      "to": "kubelet",
+      "channel": "watch",
+      "kind": "async",
+      "payload": "pod for node-2",
+      "title": "The kubelet on node-2 sees its new pod",
+      "why": "Each kubelet watches only pods bound to its own node, and is authorised (Node authorizer) to read only what those pods need, such as their Secrets.",
+      "wire": "WATCH /api/v1/pods?fieldSelector=spec.nodeName=node-2\n<- MODIFIED pods/library-5c7b-x2kqp (nodeName: node-2)"
+    },
+    {
+      "from": "kubelet",
+      "to": "runtime",
+      "channel": "cri",
+      "payload": "RunPodSandbox + Start",
+      "title": "The kubelet asks containerd to run the containers",
+      "wire": "RunPodSandbox(library-5c7b-x2kqp)\nPullImage(ghcr.io/acme/library:4b5c6d7)\nCreateContainer + StartContainer(app)",
+      "why": "The kubelet speaks the Container Runtime Interface; containerd does the work. Open the inner sequence for the image pull.",
+      "holds": {
+        "runtime": {
+          "add": [
+            "image :4b5c6d7",
+            "container app (running)"
+          ]
+        }
+      },
+      "inner": {
+        "subtitle": "Pulling and starting the image on the node.",
+        "participants": [
+          {
+            "id": "registry",
+            "name": "Registry",
+            "role": "ghcr.io",
+            "kind": "server"
+          }
+        ],
+        "steps": [
+          {
+            "from": "runtime",
+            "to": "registry",
+            "channel": "registry",
+            "payload": "GET manifest",
+            "title": "Fetch the image manifest",
+            "wire": "GET /v2/acme/library/manifests/4b5c6d7\nAuthorization: Bearer …   (from the pod's imagePullSecret)",
+            "why": "A private registry needs credentials. A missing or wrong pull secret gives 401 here, and the pod shows ImagePullBackOff.",
+            "note": {
+              "severity": "warning",
+              "text": "Pin by digest (`@sha256:…`) in production so a tag cannot silently point to different code."
+            }
+          },
+          {
+            "from": "registry",
+            "to": "runtime",
+            "channel": "registry",
+            "kind": "return",
+            "payload": "manifest + layers",
+            "title": "Download the layers that are not cached",
+            "wire": "manifest digest sha256:7d1f…\nlayers: 3 cached, 2 downloaded (41 MB)",
+            "why": "Shared base layers are reused across images, which is why small, stable base images speed up rollouts.",
+            "holds": {
+              "runtime": {
+                "add": [
+                  "image :4b5c6d7"
+                ]
+              }
+            }
+          },
+          {
+            "from": "runtime",
+            "to": "runtime",
+            "channel": "compute",
+            "payload": "start container",
+            "title": "Create namespaces and cgroups, then start the process",
+            "wire": "namespaces: pid, net, mnt, uts, ipc\ncgroup: cpu 500m request / 1 limit, memory 512Mi limit\nuser: 10001 (non-root), read-only root filesystem\nexec: java -jar app.jar",
+            "why": "A container is an ordinary Linux process with its own view of the system and resource limits. Exceeding the memory limit gets it OOMKilled.",
+            "holds": {
+              "runtime": {
+                "add": [
+                  "container app (running)"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "from": "kubelet",
+      "to": "kubelet",
+      "channel": "compute",
+      "payload": "readiness probe",
+      "title": "The kubelet probes the app until it is ready",
+      "wire": "GET http://10.244.2.17:8080/actuator/health/readiness\n1st: connection refused   2nd: 503   3rd: 200 UP",
+      "why": "Readiness decides whether the pod gets traffic; liveness decides whether it is restarted. A slow-starting app needs a startup probe so liveness does not kill it while it boots."
+    },
+    {
+      "from": "kubelet",
+      "to": "api",
+      "channel": "https",
+      "payload": "status Ready",
+      "title": "The kubelet reports the pod Ready",
+      "wire": "PATCH /api/v1/namespaces/library/pods/library-5c7b-x2kqp/status\nconditions: Ready=True   podIP: 10.244.2.17",
+      "why": "Only now does the rest of the cluster treat the pod as available.",
+      "holds": {
+        "etcd": {
+          "remove": [
+            "Pod library-5c7b-x2kqp (node-2)"
+          ],
+          "add": [
+            "Pod library-5c7b-x2kqp (Ready)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "kubelet",
+      "to": "api",
+      "channel": "https",
+      "payload": "status NotReady",
+      "title": "Or: the probe keeps failing and the rollout stalls",
+      "wire": "Readiness probe failed: HTTP probe failed with statuscode: 404\n$ kubectl rollout status deploy/library\nWaiting for deployment \"library\" rollout to finish: 1 out of 3 new replicas have been updated...",
+      "why": "Old pods keep serving because the new one never becomes ready. Fix the probe or the app, or run `kubectl rollout undo`.",
+      "note": {
+        "severity": "info",
+        "text": "This is why rolling updates with readiness probes are safe: a broken version stalls instead of taking traffic."
+      }
+    },
+    {
+      "from": "api",
+      "to": "controllers",
+      "channel": "watch",
+      "kind": "async",
+      "payload": "pod Ready",
+      "title": "The EndpointSlice controller adds the pod to the Service",
+      "wire": "EndpointSlice library-abc12: + 10.244.2.17:8080 (ready)",
+      "why": "kube-proxy or the CNI on every node watches EndpointSlices and starts routing Service traffic to the new pod.",
+      "check": {
+        "type": "who",
+        "answer": "api",
+        "why": "The controller learns about the Ready pod from its watch on the API server."
+      }
+    },
+    {
+      "from": "controllers",
+      "to": "api",
+      "channel": "https",
+      "payload": "scale old RS 3 → 2",
+      "title": "The Deployment controller scales the old ReplicaSet down by one",
+      "wire": "PATCH replicasets/library-7f6d  replicas: 3 -> 2\nPATCH replicasets/library-5c7b  replicas: 1 -> 2",
+      "why": "One new ready pod allows one old pod to go. The loop repeats until the new ReplicaSet has all 3 replicas and the old one has 0.",
+      "holds": {
+        "etcd": {
+          "remove": [
+            "ReplicaSet library-7f6d (3 pods)",
+            "ReplicaSet library-5c7b (1 pod)"
+          ],
+          "add": [
+            "ReplicaSet library-7f6d (2 pods)",
+            "ReplicaSet library-5c7b (2 pods)"
+          ]
+        }
+      }
+    }
+  ],
+  "fragments": [
+    {
+      "kind": "group",
+      "label": "Scheduling",
+      "summary": "The scheduler finds a pod with no node, filters and scores nodes, and binds it to node-2.",
+      "start": 6,
+      "end": 8,
+      "collapsed": false
+    },
+    {
+      "kind": "alt",
+      "start": 12,
+      "end": 13,
+      "branches": [
+        {
+          "condition": "readiness probe passes",
+          "start": 12,
+          "end": 12
+        },
+        {
+          "condition": "readiness probe keeps failing",
+          "start": 13,
+          "end": 13
+        }
+      ]
+    },
+    {
+      "kind": "loop",
+      "condition": "until 3 new replicas are ready and the old RS is at 0",
+      "start": 5,
+      "end": 15
+    }
+  ],
+  "glossary": [
+    {
+      "term": "watch",
+      "definition": "A long-lived request to the API server that streams every change to a resource type, which is how all controllers react without polling."
+    }
+  ],
+  "closing": [
+    "Nobody sent orders down a chain. Each component watched the API server, saw a gap between desired and actual state, and closed its part of it. That reconciliation loop is the core idea of Kubernetes.",
+    "The places it usually breaks map to the Debug cases: RBAC and admission at the API server, Pending at the scheduler, ImagePullBackOff at the registry, OOMKilled at the runtime, and readiness at the kubelet."
+  ]
+}

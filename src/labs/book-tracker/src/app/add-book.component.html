@@ -1,0 +1,10 @@
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <label>Title <input formControlName="title"></label>
+  @if (form.controls.title.touched && form.controls.title.invalid) {
+    <small>Title needs at least 2 characters.</small>
+  }
+
+  <label>Author <input formControlName="author"></label>
+
+  <button type="submit" [disabled]="form.invalid">Add book</button>
+</form>

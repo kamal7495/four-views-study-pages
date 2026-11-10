@@ -1,0 +1,5 @@
+<label>
+  <input type="checkbox" [checked]="book().read" (change)="toggled.emit(book().id)">
+  {{ book().title }} <small>by {{ book().author }}</small>
+</label>
+<a [routerLink]="['/books', book().id]">details</a>
