@@ -8,6 +8,7 @@ NODE="${NODE:-.tools/node/bin/node}"
 "$NODE" src/aif/build.js                    # template: devops-base; writes src/aif/engine-base.html, then AWS page + Explore tab
 "$NODE" src/cyber/build.js                  # template: aif engine-base; Cyber page + Roadmap + Flow, plus the artifact copy
 "$NODE" src/sysdesign/build.js              # template: aif engine-base; System Design page + Explore + Flow
+"$NODE" src/architecture/build.js           # template: aif engine-base; Architecture page + Map + Decide
 "$NODE" src/cucumber/build.js               # template: aif engine-base; Cucumber page + Flow
 "$NODE" src/git/build-tabs.js               # git-base.html + Flow tab
 "$NODE" src/embed/tabs.js angular "One click, message by message: router matching and guards, component input binding, signals, HttpClient with interceptors, the dev proxy and the Spring API, then a zoneless re-render. Built with the NthView Sequence view."

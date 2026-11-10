@@ -1,0 +1,8 @@
+module agreements -> depends on []
+module exposure -> depends on [agreements]
+module margin -> depends on [exposure]
+module collateral -> depends on [margin]
+module reporting -> depends on [margin]
+collateral expected for agreement 812: 2750000.00
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

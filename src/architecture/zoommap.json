@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 1,
+  "title": "The margin platform, zoomable",
+  "subtitle": "A modular monolith for a collateral desk, from the big idea down to the lab's files",
+  "theme": "paper",
+  "levels": [
+    {
+      "label": "L0",
+      "name": "Big idea",
+      "meaning": "What the platform is, in one sentence."
+    },
+    {
+      "label": "L1",
+      "name": "Modules",
+      "meaning": "The five bounded contexts, plus the platform they run on."
+    },
+    {
+      "label": "L2",
+      "name": "Lifecycle",
+      "meaning": "One margin call from exposure to report."
+    },
+    {
+      "label": "L3",
+      "name": "Components",
+      "meaning": "The main parts inside each module."
+    },
+    {
+      "label": "L4",
+      "name": "Mechanisms",
+      "meaning": "How boundaries and events are enforced and delivered."
+    },
+    {
+      "label": "§",
+      "name": "File map",
+      "meaning": "Where each part lives in the lab project (src/labs/architecture).",
+      "fileMap": true
+    }
+  ],
+  "root": {
+    "id": "platform",
+    "title": "Margin platform",
+    "kind": "system",
+    "oneLiner": "One deployable with five enforced modules that talk through APIs and events, ready to split along those seams.",
+    "summary": "The platform decides and issues margin calls for a collateral desk. It is a ((modular monolith)): one Spring Boot application whose modules are checked by Spring Modulith on every build, so the boundaries are real even though everything runs in one process.",
+    "facts": [
+      "Spring Boot 4.1 with Spring Modulith 2.1",
+      "Dependencies point one way: agreements ← exposure ← margin ← collateral, reporting",
+      "Margin publishes MarginCallIssued; collateral and reporting listen",
+      "Fitness functions in CI: no cycles, no access to internals, no floating-point money"
+    ],
+    "children": [
+      {
+        "id": "agreements",
+        "title": "Agreements",
+        "kind": "pillar",
+        "tag": "Upstream",
+        "color": "teal",
+        "oneLiner": "The CSA terms everything else depends on: thresholds, minimum transfer, eligible collateral.",
+        "files": [
+          {
+            "path": "agreements/Agreements.java",
+            "role": "Public API: terms(id)",
+            "group": "agreements"
+          },
+          {
+            "path": "agreements/AgreementTerms.java",
+            "role": "Public record shared with other modules",
+            "group": "agreements"
+          }
+        ],
+        "children": [
+          {
+            "id": "agreements-api",
+            "title": "Terms API",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "The only way other modules read agreement data.",
+            "summary": "Other modules call `Agreements.terms(id)` and receive an `AgreementTerms` record; they never see the storage."
+          },
+          {
+            "id": "agreements-store",
+            "title": "Internal repository",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Storage details hidden in the internal package.",
+            "files": [
+              {
+                "path": "agreements/internal/AgreementRepository.java",
+                "role": "Private to the module",
+                "group": "agreements"
+              }
+            ],
+            "summary": "Lives in the module's internal package. Spring Modulith treats it as private, so a change to how agreements are stored touches no other module."
+          }
+        ]
+      },
+      {
+        "id": "exposure",
+        "title": "Exposure",
+        "kind": "pillar",
+        "tag": "Calculation",
+        "color": "violet",
+        "oneLiner": "Values positions and decides how much collateral is due above the threshold.",
+        "files": [
+          {
+            "path": "exposure/ExposureCalculator.java",
+            "role": "callAmount(agreementId, exposure)",
+            "group": "exposure"
+          }
+        ],
+        "children": [
+          {
+            "id": "call-amount",
+            "title": "Call amount rule",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Excess over threshold, only if it reaches the minimum transfer amount.",
+            "snippet": {
+              "label": "ExposureCalculator.java",
+              "lang": "java",
+              "code": "BigDecimal excess = exposure.subtract(t.threshold());\nreturn excess.compareTo(t.minimumTransfer()) >= 0 ? excess : BigDecimal.ZERO;",
+              "result": "exposure 3,750,000 − threshold 1,000,000 = 2,750,000 ≥ MTA 250,000 → call 2,750,000"
+            },
+            "summary": "A call is due only when exposure exceeds the threshold by at least the minimum transfer amount; amounts are BigDecimal throughout."
+          },
+          {
+            "id": "acl",
+            "title": "Anti-corruption layer",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Translates legacy trade and agreement codes into the platform's own model.",
+            "summary": "In production, positions come from the legacy system of record. The ((anti-corruption layer)) is the only code that knows its model."
+          }
+        ]
+      },
+      {
+        "id": "margin",
+        "title": "Margin",
+        "kind": "pillar",
+        "tag": "Core domain",
+        "color": "red",
+        "oneLiner": "Decides whether a call is due, issues it, and publishes MarginCallIssued.",
+        "files": [
+          {
+            "path": "margin/MarginService.java",
+            "role": "issueIfDue: transactional, publishes the event",
+            "group": "margin"
+          },
+          {
+            "path": "margin/MarginCallIssued.java",
+            "role": "Published event (part of the module's API)",
+            "group": "margin"
+          }
+        ],
+        "children": [
+          {
+            "id": "issue",
+            "title": "Issue a call",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "A transactional method that issues the call and publishes the event.",
+            "summary": "The event is published inside the transaction; listeners run after it commits."
+          },
+          {
+            "id": "event",
+            "title": "MarginCallIssued",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "The contract between margin and every module that reacts to calls.",
+            "note": "**A published event is a contract.** Add fields; never rename or remove them without a new version.",
+            "children": [
+              {
+                "id": "registry",
+                "title": "Event publication registry",
+                "kind": "mechanism",
+                "level": 4,
+                "oneLiner": "Stores each publication until its listener completes: a built-in outbox.",
+                "summary": "With the JPA starter, Spring Modulith records every event publication in the database and marks it complete when the listener succeeds, so incomplete ones can be retried after a crash."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "collateral",
+        "title": "Collateral",
+        "kind": "pillar",
+        "tag": "Downstream",
+        "color": "gold",
+        "oneLiner": "Tracks expected and received collateral; reacts to margin calls.",
+        "files": [
+          {
+            "path": "collateral/CollateralExpectations.java",
+            "role": "@ApplicationModuleListener for MarginCallIssued",
+            "group": "collateral"
+          }
+        ],
+        "children": [
+          {
+            "id": "listener",
+            "title": "Event listener",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Runs after the margin transaction commits, in its own transaction.",
+            "summary": "`@ApplicationModuleListener` makes the listener asynchronous and transactional, so a slow or failing collateral update never rolls back the margin call."
+          },
+          {
+            "id": "ledger",
+            "title": "Internal ledger",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Private to collateral; the lab's shortcut to it failed the build.",
+            "files": [
+              {
+                "path": "collateral/internal/CollateralLedger.java",
+                "role": "Private: margin may not use it",
+                "group": "collateral"
+              }
+            ],
+            "summary": "When the lab let margin write to it directly, verification failed with a cycle and a non-exposed type; the event-based design restored one-way dependencies."
+          }
+        ]
+      },
+      {
+        "id": "reporting",
+        "title": "Reporting",
+        "kind": "pillar",
+        "tag": "Downstream",
+        "color": "blue",
+        "oneLiner": "Builds regulatory reports from events, never from other modules' tables.",
+        "files": [
+          {
+            "path": "reporting/RegulatoryReport.java",
+            "role": "Listens to MarginCallIssued",
+            "group": "reporting"
+          }
+        ],
+        "children": [
+          {
+            "id": "read-model",
+            "title": "Own read model",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Data shaped for reports, fed by events.",
+            "summary": "Reporting keeps its own store, so the margin team can change its schema freely."
+          }
+        ]
+      },
+      {
+        "id": "governance",
+        "title": "Governance in CI",
+        "kind": "pillar",
+        "tag": "Fitness functions",
+        "color": "green",
+        "oneLiner": "Tests that keep the architecture true on every build, and generate its documentation.",
+        "files": [
+          {
+            "path": "test/ModularityTests.java",
+            "role": "verify() and Documenter",
+            "group": "tests"
+          },
+          {
+            "path": "test/ArchitectureFitnessTests.java",
+            "role": "ArchUnit rules",
+            "group": "tests"
+          },
+          {
+            "path": "test/margin/MarginToCollateralScenarioTests.java",
+            "role": "Cross-module Scenario test",
+            "group": "tests"
+          }
+        ],
+        "children": [
+          {
+            "id": "verify",
+            "title": "Module verification",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Fails the build on cycles and access to internals.",
+            "children": [
+              {
+                "id": "slices",
+                "title": "Slice cycle check",
+                "kind": "mechanism",
+                "level": 4,
+                "oneLiner": "ArchUnit slices, one per module, must be free of cycles.",
+                "summary": "Spring Modulith builds on ArchUnit: each module is a slice, and the verification reports any cycle with the exact field or call that causes it."
+              }
+            ]
+          },
+          {
+            "id": "money-rule",
+            "title": "No floating-point money",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Bans double and float fields anywhere in the platform.",
+            "summary": "`noFields().should().haveRawType(double.class)…` – precise, so it has no false positives. A first, name-based version flagged a service reference and had to be rewritten."
+          },
+          {
+            "id": "docs",
+            "title": "Generated C4 docs",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Component diagrams and module canvases written from the same model the tests check.",
+            "summary": "`Documenter` writes `components.puml` (C4 component diagram) plus a diagram and canvas per module into `target/spring-modulith-docs` on every build."
+          }
+        ]
+      }
+    ]
+  },
+  "pipelines": [
+    {
+      "id": "call-lifecycle",
+      "title": "One margin call",
+      "level": 2,
+      "steps": [
+        {
+          "node": "agreements-api",
+          "label": "Read terms",
+          "text": "Threshold and minimum transfer for agreement 812."
+        },
+        {
+          "node": "call-amount",
+          "label": "Compute",
+          "text": "Exposure 3.75 m gives a call of 2.75 m."
+        },
+        {
+          "node": "issue",
+          "label": "Issue",
+          "text": "Margin issues the call in a transaction."
+        },
+        {
+          "node": "event",
+          "label": "Publish",
+          "text": "MarginCallIssued is recorded and published."
+        },
+        {
+          "node": "listener",
+          "label": "React",
+          "text": "Collateral expects 2.75 m after commit."
+        },
+        {
+          "node": "read-model",
+          "label": "Report",
+          "text": "Reporting adds the call to its read model."
+        }
+      ],
+      "rule": "**Calls flow down, events flow out.** Modules call only the modules they depend on, and everything downstream learns about calls from the event."
+    }
+  ],
+  "relations": [
+    {
+      "from": "exposure",
+      "to": "agreements",
+      "label": "uses",
+      "text": "Reads terms through the public API only."
+    },
+    {
+      "from": "margin",
+      "to": "exposure",
+      "label": "uses",
+      "text": "Asks for the call amount."
+    },
+    {
+      "from": "collateral",
+      "to": "margin",
+      "label": "listens to",
+      "text": "Reacts to MarginCallIssued after commit."
+    },
+    {
+      "from": "reporting",
+      "to": "margin",
+      "label": "listens to",
+      "text": "Builds its read model from events."
+    },
+    {
+      "from": "verify",
+      "to": "ledger",
+      "label": "protects",
+      "text": "The build fails if another module uses the internal ledger."
+    },
+    {
+      "from": "money-rule",
+      "to": "event",
+      "label": "checks",
+      "text": "A double field on the event failed the build in the lab."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "modular monolith",
+      "meaning": "One deployable application divided into modules with enforced boundaries, so it keeps the simplicity of a monolith and most of the separation of services."
+    },
+    {
+      "term": "anti-corruption layer",
+      "meaning": "A translation layer that keeps a foreign or legacy model from leaking into your own model."
+    }
+  ],
+  "footer": "Back to [[the big idea|platform]]. The lab tab builds and breaks this structure step by step."
+}
