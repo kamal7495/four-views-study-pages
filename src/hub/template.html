@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Four Views Library</title>
+<meta name="description" content="Nine study pages and a spaced-repetition review of every quiz and debug question.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column; the review desk on top, the shelf of subjects below. */
+:root{
+  --bg:#F3F3F1; --surface:#FFFFFF; --ink:#18191D; --muted:#5A5D66; --line:#DCDCE0;
+  --accent:#2F4FB5; --on-accent:#FFFFFF; --tint:#E7ECFA;
+  --good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7; --warn:#8A5A00;
+  --code-bg:#15171D; --code-ink:#E4E6EC; --code-dim:#9EA3B0;
+  --font-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --font-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111215; --surface:#1A1B20; --ink:#ECECEF; --muted:#A2A4AE; --line:#2D2F37;
+  --accent:#93A9FF; --on-accent:#0B1430; --tint:#1E2440;
+  --good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19; --warn:#E8B85A;
+  --code-bg:#0B0C0F; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#111215; --surface:#1A1B20; --ink:#ECECEF; --muted:#A2A4AE; --line:#2D2F37;
+  --accent:#93A9FF; --on-accent:#0B1430; --tint:#1E2440;
+  --good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19; --warn:#E8B85A;
+  --code-bg:#0B0C0F; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font-body);padding-block:0 64px}
+.wrap{max-width:900px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+header.top{padding-block:32px 8px}
+header.top h1{font-size:clamp(30px,7vw,44px);font-weight:800;line-height:1.05}
+header.top p{color:var(--muted);margin:10px 0 0;max-width:62ch}
+.label{font:500 12px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* review desk */
+.desk{margin-top:24px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+.desk-head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.desk h2{font-size:24px}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px}
+.stat b{display:block;font:800 30px/1 var(--font-display)}
+.stat span{font-size:13px;color:var(--muted)}
+.stat.due b{color:var(--accent)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{font:500 13px var(--font-body);padding:6px 12px;min-height:36px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--tint)}
+.dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:var(--sc)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.btn{font:600 15px var(--font-body);padding:10px 18px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.hint{font-size:14px;color:var(--muted)}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent)}
+
+/* session */
+.session[hidden]{display:none}
+.s-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font:500 12px var(--font-mono);color:var(--muted);margin-bottom:8px}
+.q-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.tag{font:500 12px var(--font-mono);padding:3px 9px;border-radius:999px;border:1px solid var(--line);display:inline-flex;align-items:center;gap:6px}
+.qtext{font:700 19px/1.4 var(--font-display);margin:10px 0 0;max-width:62ch}
+code{font:500 .88em var(--font-mono);background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+figure{margin:14px 0 0}
+figcaption{font:500 12px var(--font-mono);color:var(--code-dim);background:var(--code-bg);padding:8px 14px 0;border-radius:8px 8px 0 0}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:10px 14px 14px;border-radius:0 0 8px 8px;overflow-x:auto;font:400 13px/1.55 var(--font-mono)}
+pre.solo{border-radius:8px;padding-top:14px}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:400 15px/1.45 var(--font-body);cursor:pointer}
+.opt .k{flex:0 0 22px;height:22px;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;font:500 12px var(--font-mono);color:var(--muted)}
+.opt span:last-child{min-width:0}
+.opt:not(:disabled):hover{border-color:var(--accent)}
+.opt:disabled{cursor:default}
+.opt[data-state="ok"]{border-color:var(--good);background:var(--good-bg)}
+.opt[data-state="bad"]{border-color:var(--bad);background:var(--bad-bg)}
+.fb{margin-top:14px;padding:14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);max-width:66ch}
+.fb strong{font-family:var(--font-display)}
+.fb.ok strong{color:var(--good)} .fb.bad strong{color:var(--bad)}
+.done-score{font:800 44px/1 var(--font-display);margin:8px 0}
+
+/* shelf */
+.shelf{margin-top:40px}
+.shelf h2{font-size:24px}
+.group{margin-top:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;margin-top:10px;align-items:start}
+.subject{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.subject h3{font-size:19px;display:flex;align-items:center;gap:9px}
+.subject h3 .dot{width:11px;height:11px}
+.subject p.sub{margin:0;font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs a{font:500 12px var(--font-mono);padding:3px 8px;border-radius:4px;background:var(--tint);color:var(--ink);text-decoration:none}
+.tabs a:hover{outline:1px solid var(--accent)}
+.counts{font-size:13px;color:var(--muted)}
+.verified{font-size:13px;color:var(--good)}
+.prog{display:grid;gap:4px;margin-top:auto}
+.prog .line{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.lesson ol{margin:0;padding-left:20px;font-size:14px}
+.lesson li{margin:2px 0}
+footer{margin-top:40px;font-size:14px;color:var(--muted)}
+footer p{max-width:70ch}
+.confirm{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (prefers-reduced-motion:no-preference){.meter i{transition:width .25s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="label">Study library</div>
+    <h1>Four Views Library</h1>
+    <p id="intro">Every study page in one place, and a daily review that brings back the quiz and debug questions you are about to forget.</p>
+  </header>
+
+  <section class="desk" id="desk" aria-labelledby="desk-title">
+    <div id="desk-home">
+      <div class="desk-head">
+        <div><div class="label">Review</div><h2 id="desk-title">Today's review</h2></div>
+        <div class="hint" id="today"></div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="filters" id="filters" role="group" aria-label="Subjects to review"></div>
+      <div class="row">
+        <button class="btn primary" id="start">Start review</button>
+        <span class="hint" id="start-hint"></span>
+      </div>
+    </div>
+    <div class="session" id="session" hidden></div>
+  </section>
+
+  <section class="shelf" aria-labelledby="shelf-title">
+    <h2 id="shelf-title">Subjects</h2>
+    <div id="shelf"></div>
+  </section>
+
+  <footer>
+    <p><strong>How review works.</strong> Each question sits in a box from 1 to 5. A correct answer moves it up one box and schedules it 1, 3, 7, 14 or 30 days later; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or 5 counts as mastered. Each session takes everything that is due, plus up to 10 new questions.</p>
+    <p>Progress is saved in this browser only. <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
+  </footer>
+</div>
+
+<script type="application/json" id="data">/*__DATA__*/</script>
+<script>
+(function(){
+"use strict";
+var D=JSON.parse(document.getElementById('data').textContent);
+var SUBJ={};D.subjects.forEach(function(s){SUBJ[s.slug]=s;});
+var KEY='four-views-review-v1',INTERVALS=[0,1,3,7,14,30],NEW_PER_SESSION=10,MAX_DUE=40;
+var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+function $(s){return document.querySelector(s);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function inl(s){return esc(s).replace(/\[\[([\s\S]+?)\]\]/g,'<code>$1</code>');}
+function color(slug){var s=SUBJ[slug];var t=document.documentElement.getAttribute('data-theme');var d=t==='dark'||(t!=='light'&&dark);return d?s.accentDark:s.accent;}
+function today(){var d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);}
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
+var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null;
+function rec(id){return ST.cards[id];}
+function selected(){return ST.filter&&ST.filter.length?ST.filter:D.subjects.map(function(s){return s.slug;});}
+function inFilter(c){return selected().indexOf(c.s)>=0;}
+function isDue(c,t){var r=rec(c.id);return r&&r.due<=t;}
+function isNew(c){return !rec(c.id);}
+function mastered(c){var r=rec(c.id);return r&&r.box>=4;}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=a[i];a[i]=a[j];a[j]=x;}return a;}
+function plural(n,w){return n+' '+w+(n===1?'':'s');}
+
+/* ---------- home ---------- */
+function renderHome(){
+  var t=today(),pool=D.cards.filter(inFilter);
+  var due=pool.filter(function(c){return isDue(c,t);}).length,nw=pool.filter(isNew).length,ms=pool.filter(mastered).length;
+  $('#today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  $('#stats').innerHTML=
+    '<div class="stat due tnum"><b>'+due+'</b><span>due now</span></div>'+
+    '<div class="stat tnum"><b>'+nw+'</b><span>not seen yet</span></div>'+
+    '<div class="stat tnum"><b>'+ms+'<small style="font-size:16px;color:var(--muted)"> / '+pool.length+'</small></b><span>mastered</span></div>';
+  var sel=selected(),all=!ST.filter||!ST.filter.length;
+  $('#filters').innerHTML='<button class="chip" data-f="all" aria-pressed="'+all+'">All subjects</button>'+
+    D.subjects.map(function(s){var on=!all&&sel.indexOf(s.slug)>=0;
+      return '<button class="chip" data-f="'+s.slug+'" aria-pressed="'+on+'" style="--sc:'+color(s.slug)+'"><span class="dot"></span>'+esc(s.name)+'</button>';}).join('');
+  var n=Math.min(due,MAX_DUE)+Math.min(nw,NEW_PER_SESSION);
+  $('#start').disabled=n===0;
+  $('#start').textContent=n?'Start review ('+plural(n,'question')+')':'Nothing to review';
+  $('#start-hint').textContent=n?(Math.min(due,MAX_DUE)+' due, '+Math.min(nw,NEW_PER_SESSION)+' new'):(pool.length?'All caught up. Come back tomorrow.':'');
+  renderShelf();
+}
+$('#filters').addEventListener('click',function(e){
+  var b=e.target.closest('[data-f]');if(!b)return;var f=b.getAttribute('data-f');
+  if(f==='all'){ST.filter=null;}
+  else{var cur=ST.filter&&ST.filter.length?ST.filter.slice():[];var i=cur.indexOf(f);if(i>=0)cur.splice(i,1);else cur.push(f);ST.filter=cur.length?cur:null;}
+  save();renderHome();
+});
+
+/* ---------- shelf ---------- */
+function renderShelf(){
+  var t=today(),groups=[];
+  D.subjects.forEach(function(s){if(groups.indexOf(s.group)<0)groups.push(s.group);});
+  var h=groups.map(function(g){
+    return '<div class="group"><div class="label">'+esc(g)+'</div><div class="grid">'+
+      D.subjects.filter(function(s){return s.group===g;}).map(subjectCard).join('')+
+      (g==='Java and Spring'&&D.lesson?lessonCard():'')+'</div></div>';
+  }).join('');
+  $('#shelf').innerHTML=h;
+  function subjectCard(s){
+    var cs=D.cards.filter(function(c){return c.s===s.slug;}),ms=cs.filter(mastered).length,dn=cs.filter(function(c){return isDue(c,t);}).length,seen=cs.filter(function(c){return !isNew(c);}).length;
+    return '<article class="subject" style="--sc:'+color(s.slug)+'">'+
+      '<h3><span class="dot"></span><a href="'+esc(s.file)+'" style="color:inherit;text-decoration:none">'+esc(s.name)+'</a></h3>'+
+      '<p class="sub">'+esc(s.sub)+'</p>'+
+      '<div class="tabs">'+s.tabs.map(function(tb){return '<a href="'+esc(s.file)+'#'+esc(tb.hash)+'">'+esc(tb.label)+'</a>';}).join('')+'</div>'+
+      '<div class="counts tnum">'+s.concepts+' concepts · '+s.steps+' lab steps · '+(s.quiz+s.debug)+' review questions</div>'+
+      (s.verified?'<div class="verified">✓ '+esc(s.verified)+'</div>':'')+
+      '<div class="prog"><div class="line tnum"><span>'+ms+' of '+cs.length+' mastered</span><span>'+(dn?dn+' due':(seen?'none due':'not started'))+'</span></div>'+
+      '<div class="meter" role="img" aria-label="'+ms+' of '+cs.length+' mastered"><i style="width:'+Math.round(ms*100/cs.length)+'%;background:var(--sc)"></i></div></div>'+
+      '<div class="row" style="margin-top:4px"><a class="btn" href="'+esc(s.file)+'">Open</a><button class="btn" data-review="'+s.slug+'">Review this</button></div>'+
+      '</article>';
+  }
+  function lessonCard(){
+    var L=D.lesson,min=L.chapters.reduce(function(a,c){return a+(c.minutes||0);},0);
+    return '<article class="subject lesson" style="--sc:var(--accent)">'+
+      '<h3><span class="dot"></span><a href="'+esc(L.href)+'" style="color:inherit;text-decoration:none">Spring lesson (NthView)</a></h3>'+
+      '<p class="sub">'+esc(L.description)+'</p>'+
+      '<ol>'+L.chapters.map(function(c){return '<li><a href="'+esc(c.href)+'">'+esc(c.title)+'</a> <span class="hint">· '+esc(c.view)+(c.minutes?' · '+c.minutes+' min':'')+'</span></li>';}).join('')+'</ol>'+
+      '<div class="counts tnum">'+L.chapters.length+' chapters · about '+Math.round(min/5)*5+' minutes</div>'+
+      '<div class="row" style="margin-top:auto"><a class="btn" href="'+esc(L.href)+'">Open lesson</a></div></article>';
+  }
+}
+$('#shelf').addEventListener('click',function(e){
+  var b=e.target.closest('[data-review]');if(!b)return;
+  ST.filter=[b.getAttribute('data-review')];save();renderHome();
+  $('#desk').scrollIntoView({behavior:'smooth',block:'start'});
+});
+
+/* ---------- session ---------- */
+var S=null;
+function startSession(){
+  var t=today(),pool=D.cards.filter(inFilter);
+  var due=shuffle(pool.filter(function(c){return isDue(c,t);})).sort(function(a,b){return rec(a.id).due-rec(b.id).due;}).slice(0,MAX_DUE);
+  var nw=shuffle(pool.filter(isNew)).slice(0,NEW_PER_SESSION);
+  var queue=shuffle(due.concat(nw));
+  if(!queue.length)return;
+  S={queue:queue,i:0,picked:null,order:null,right:0,wrong:0,retry:{},total:queue.length,up:0};
+  $('#desk-home').hidden=true;$('#session').hidden=false;renderCard();
+}
+function renderCard(){
+  var el=$('#session');
+  if(S.i>=S.queue.length){return renderDone();}
+  var c=S.queue[S.i],s=SUBJ[c.s];
+  if(!S.order)S.order=shuffle(c.o.map(function(_,k){return k;}));
+  var answered=S.picked!==null,ok=answered&&S.picked===c.a;
+  var h='<div class="s-top tnum"><span>Question '+(S.i+1)+' of '+S.queue.length+'</span><span>'+S.right+' right · '+S.wrong+' to revisit</span></div>'+
+    '<div class="meter"><i style="width:'+Math.round(S.i*100/S.queue.length)+'%"></i></div>'+
+    '<div class="q-meta"><span class="tag" style="--sc:'+color(c.s)+'"><span class="dot"></span>'+esc(s.name)+'</span><span class="tag">'+(c.k==='q'?'Quiz':'Debug')+(c.t?' · '+esc(c.t):'')+'</span>'+(rec(c.id)?'<span class="tag tnum">box '+rec(c.id).box+'</span>':'<span class="tag">new</span>')+'</div>'+
+    '<div class="qtext">'+inl(c.q)+'</div>';
+  if(c.e)h+='<figure><figcaption>'+esc(c.el)+'</figcaption><pre>'+esc(c.e)+'</pre></figure>';
+  if(c.c)h+=c.f?'<figure><figcaption>'+esc(c.f)+'</figcaption><pre>'+esc(c.c)+'</pre></figure>':'<pre class="solo" style="margin-top:14px">'+esc(c.c)+'</pre>';
+  h+='<div class="opts">'+S.order.map(function(k,n){
+    var st='';if(answered){if(k===c.a)st='ok';else if(k===S.picked)st='bad';}
+    return '<button class="opt" data-k="'+k+'"'+(answered?' disabled':'')+(st?' data-state="'+st+'"':'')+'><span class="k">'+'ABCDE'[n]+'</span><span>'+inl(c.o[k])+'</span></button>';
+  }).join('')+'</div>';
+  if(answered){
+    var r=rec(c.id);
+    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Right.':'Not quite.')+'</strong> '+inl(c.x)+
+      '<div class="hint" style="margin-top:8px">'+(ok?'Next review in '+INTERVALS[r.box]+' day'+(INTERVALS[r.box]===1?'':'s')+' (box '+r.box+').':'Back to the start: you will see it again at the end of this session and tomorrow.')+
+      ' <a href="'+esc(s.file)+'#'+esc(c.h)+'">Open in '+esc(s.name)+'</a></div></div>'+
+      '<div class="row"><button class="btn primary" id="next">'+(S.i===S.queue.length-1?'Finish':'Next question')+'</button><button class="btn" id="stop">Stop for now</button></div>';
+  }else{
+    h+='<div class="row"><button class="btn" id="stop">Stop for now</button><span class="hint">Keys 1–'+c.o.length+' pick an answer.</span></div>';
+  }
+  el.innerHTML=h;
+  if(answered){var n=$('#next');if(n)n.focus();}
+}
+function answer(k){
+  var c=S.queue[S.i];if(S.picked!==null)return;
+  S.picked=k;var ok=k===c.a,t=today(),r=rec(c.id)||{box:0,due:t,seen:0,lapses:0};
+  if(S.retry[c.id]){ /* second try in the same session: count it, but do not schedule twice */
+    if(ok)S.right++;
+  }else if(ok){r.box=Math.min(5,r.box+1);r.due=t+INTERVALS[r.box];S.right++;S.up++;}
+  else{r.box=0;r.due=t+1;r.lapses++;S.wrong++;S.retry[c.id]=1;S.queue.push(c);}
+  r.seen++;r.last=t;ST.cards[c.id]=r;save();renderCard();
+}
+function renderDone(){
+  var el=$('#session');
+  el.innerHTML='<div class="label">Session complete</div><div class="done-score tnum">'+S.right+' / '+S.queue.length+'</div>'+
+    '<p>'+S.up+' moved up a box. '+(S.wrong?S.wrong+' to revisit tomorrow.':'Nothing missed.')+'</p>'+
+    '<div class="row"><button class="btn primary" id="home">Back to the library</button></div>';
+  $('#home').focus();
+}
+function stop(){S=null;$('#session').hidden=true;$('#desk-home').hidden=false;renderHome();}
+$('#start').addEventListener('click',startSession);
+$('#session').addEventListener('click',function(e){
+  var o=e.target.closest('[data-k]');if(o&&!o.disabled){answer(parseInt(o.getAttribute('data-k'),10));return;}
+  if(e.target.closest('#next')){S.i++;S.picked=null;S.order=null;renderCard();$('#desk').scrollIntoView({block:'start'});return;}
+  if(e.target.closest('#stop')||e.target.closest('#home'))stop();
+});
+document.addEventListener('keydown',function(e){
+  if(!S||$('#session').hidden||e.altKey||e.ctrlKey||e.metaKey)return;
+  var c=S.queue[S.i];if(!c)return;
+  var n=parseInt(e.key,10);
+  if(S.picked===null&&n>=1&&n<=c.o.length){answer(S.order[n-1]);e.preventDefault();}
+  else if(S.picked!==null&&e.key==='Enter'&&document.activeElement&&document.activeElement.id!=='next'){var b=$('#next');if(b)b.click();}
+});
+
+/* ---------- reset ---------- */
+$('#reset-area').addEventListener('click',function(e){
+  if(e.target.id==='reset'){$('#reset-area').innerHTML='<span>Erase all review progress in this browser?</span><button class="btn" id="reset-yes">Erase</button><button class="btn" id="reset-no">Keep it</button>';return;}
+  if(e.target.id==='reset-yes'){ST={cards:{},filter:null};save();}
+  if(e.target.id==='reset-yes'||e.target.id==='reset-no'){$('#reset-area').innerHTML='<button class="btn" id="reset">Reset progress</button>';renderHome();}
+});
+
+$('#intro').textContent='Every study page in one place, and a daily review of all '+D.cards.length+' quiz and debug questions that brings each one back just before you would forget it.';
+renderHome();
+})();
+</script>
+</body>
+</html>

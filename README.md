@@ -17,6 +17,12 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 
 The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
 
+**Start at `index.html`**: the library of every page and the Spring lesson, plus a daily
+spaced-repetition review of all quiz and debug questions (5 boxes: 1, 3, 7, 14 and 30 days;
+progress is kept in the browser's localStorage). `src/hub/build.js` pulls the questions out of
+each page, so rebuild after changing any page's quiz or debug data; `build-all.sh` does this last.
+A question's review progress is keyed by a hash of its text, so editing a question starts it fresh.
+
 ## Rebuild
 
 ```sh
