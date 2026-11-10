@@ -27,6 +27,7 @@ A question's review progress is keyed by a hash of its text, so editing a questi
 
 ## Published artifacts (private to you)
 
+- Design Interview Coach: https://claude.ai/artifact/C9EjvK8G55hWy1uKi5Q5Xm (from `src/coach/design-interview-coach.html`; uses the `sample`, `db`, `user` and `dictation` capabilities, so it only gives feedback inside claude.ai)
 - Library with synced review: https://claude.ai/artifact/T7BsVFcgcoBpcrfvRKpWhh (from `src/hub/out/four-views-library.html`)
 - Page artifacts: listed in `src/hub/artifacts.json`. To update one, rebuild, then publish the page's HTML file to its URL.
 
