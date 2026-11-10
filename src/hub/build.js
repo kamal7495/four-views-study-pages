@@ -56,9 +56,22 @@ try {
     chapters: L.chapters.map(function (c) { return { title: c.title, view: c.view.replace('nthview-', ''), minutes: c.minutes, href: '../spring-and-spring-boot/chapters/' + c.file + '.html' }; }) };
 } catch (e) { console.warn('Spring lesson not found; its card is left out'); }
 
-var DATA = { subjects: subjects, cards: cards, lesson: lesson };
 var template = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8');
-var json = JSON.stringify(DATA).replace(/</g, '\\u003c');
-var out = template.replace('/*__DATA__*/', function () { return json; });
-fs.writeFileSync(path.join(ROOT, 'index.html'), out);
+function render(data) {
+  var json = JSON.stringify(data).replace(/</g, '\\u003c');
+  return template.replace('/*__DATA__*/', function () { return json; });
+}
+// Local library: links to the HTML files next to it, progress in browser storage.
+fs.writeFileSync(path.join(ROOT, 'index.html'), render({ subjects: subjects, cards: cards, lesson: lesson }));
+
+// Artifact library: links to the published artifacts, progress synced through the db capability.
+// The Spring lesson is several files and is not published, so its card is left out.
+var links = JSON.parse(fs.readFileSync(path.join(__dirname, 'artifacts.json'), 'utf8'));
+subjects.forEach(function (s) { if (!links[s.slug]) throw new Error('no artifact URL for ' + s.slug); });
+var page = render({ subjects: subjects, cards: cards, lesson: null, links: links });
+var head = page.indexOf('<title>'), bodyOpen = page.indexOf('<body>'), headClose = page.lastIndexOf('</head>', bodyOpen);
+var art = page.slice(head, headClose).replace('</title>', '</title>\n<meta name="claude:viewport-fit-sides" content="cover">') +
+  page.slice(bodyOpen + '<body>'.length).replace(/<\/body>\s*<\/html>\s*$/, '');
+fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true });
+fs.writeFileSync(path.join(__dirname, 'out', 'four-views-library.html'), art);
 console.log('wrote index.html:', subjects.length, 'subjects,', cards.length, 'review cards', lesson ? '+ Spring lesson' : '');

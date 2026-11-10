@@ -23,6 +23,15 @@ progress is kept in the browser's localStorage). `src/hub/build.js` pulls the qu
 each page, so rebuild after changing any page's quiz or debug data; `build-all.sh` does this last.
 A question's review progress is keyed by a hash of its text, so editing a question starts it fresh.
 
+## Published artifacts (private to you)
+
+- Library with synced review: https://claude.ai/artifact/T7BsVFcgcoBpcrfvRKpWhh (from `src/hub/out/four-views-library.html`)
+- Page artifacts: listed in `src/hub/artifacts.json`. To update one, rebuild, then publish the page's HTML file to its URL.
+
+The artifact library links to the page artifacts and keeps review progress in a private record
+on your claude.ai account (the `db` capability, path `data/users/<you>/review`), so it follows you
+across devices. The local `index.html` keeps progress in the browser only. The two are separate.
+
 ## Rebuild
 
 ```sh

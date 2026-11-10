@@ -142,7 +142,7 @@ footer p{max-width:70ch}
 
   <footer>
     <p><strong>How review works.</strong> Each question sits in a box from 1 to 5. A correct answer moves it up one box and schedules it 1, 3, 7, 14 or 30 days later; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or 5 counts as mastered. Each session takes everything that is due, plus up to 10 new questions.</p>
-    <p>Progress is saved in this browser only. <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
+    <p><span id="sync-note">Progress is saved in this browser only.</span> <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
   </footer>
 </div>
 
@@ -160,8 +160,52 @@ function inl(s){return esc(s).replace(/\[\[([\s\S]+?)\]\]/g,'<code>$1</code>');}
 function color(slug){var s=SUBJ[slug];var t=document.documentElement.getAttribute('data-theme');var d=t==='dark'||(t!=='light'&&dark);return d?s.accentDark:s.accent;}
 function today(){var d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);}
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
 var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null;
+
+/* ---------- account sync (artifact only): a private copy under data/users/<id>/review ---------- */
+var R={ref:null,writing:false,pending:false};
+function note(t){var n=document.getElementById('sync-note');if(n)n.textContent=t;}
+function save(){saveLocal();push();}
+function push(){
+  if(!R.ref)return;
+  if(R.writing){R.pending=true;return;}
+  R.writing=true;R.pending=false;
+  R.ref.set({v:1,cards:ST.cards,filter:ST.filter||null}).then(function(){
+    R.writing=false;if(R.pending)push();
+  },function(e){
+    R.writing=false;
+    if(e&&e.code==='unavailable'&&!R.retried){R.retried=true;setTimeout(push,800+Math.random()*800);return;}
+    note('Could not save to your account just now; progress is kept in this browser.');
+  });
+}
+function better(a,b){ /* keep the record with more reviews, then the more recent one */
+  if(!a)return b;if(!b)return a;
+  if((a.seen||0)!==(b.seen||0))return (a.seen||0)>(b.seen||0)?a:b;
+  return (a.last||0)>=(b.last||0)?a:b;
+}
+function connect(){
+  if(!(window.claude&&window.claude.use))return;
+  Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
+    var db=r[0],user=r[1];if(!db||!user)return;
+    return user.id().then(function(id){
+      if(!id)return;
+      var ref=db.doc('data/users/'+id+'/review');
+      var timer=setTimeout(function(){note('Your account did not answer; progress is kept in this browser for now.');},10000);
+      return ref.get().then(function(snap){
+        clearTimeout(timer);
+        var remote=snap.exists?(snap.data()||{}):{},rc=remote.cards||{},changed=!snap.exists&&Object.keys(ST.cards).length>0;
+        Object.keys(rc).forEach(function(k){var w=better(ST.cards[k],rc[k]);if(w!==ST.cards[k]){ST.cards[k]=w;}});
+        Object.keys(ST.cards).forEach(function(k){if(better(rc[k],ST.cards[k])!==rc[k])changed=true;});
+        if(!ST.filter&&remote.filter)ST.filter=remote.filter;
+        R.ref=ref;saveLocal();
+        if(changed)push();
+        note('Progress syncs to your claude.ai account, so it follows you to any device where you open this page.');
+        if(!S)renderHome();
+      },function(){clearTimeout(timer);note('Could not reach your account; progress is kept in this browser for now.');});
+    });
+  }).catch(function(){});
+}
 function rec(id){return ST.cards[id];}
 function selected(){return ST.filter&&ST.filter.length?ST.filter:D.subjects.map(function(s){return s.slug;});}
 function inFilter(c){return selected().indexOf(c.s)>=0;}
@@ -170,6 +214,8 @@ function isNew(c){return !rec(c.id);}
 function mastered(c){var r=rec(c.id);return r&&r.box>=4;}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=a[i];a[i]=a[j];a[j]=x;}return a;}
 function plural(n,w){return n+' '+w+(n===1?'':'s');}
+var EXT=D.links?' target="_blank" rel="noopener noreferrer"':'';
+function pageHref(slug,hash){var base=D.links&&D.links[slug]?D.links[slug]:SUBJ[slug].file;return base+(hash?'#'+hash:'');}
 
 /* ---------- home ---------- */
 function renderHome(){
@@ -210,14 +256,14 @@ function renderShelf(){
   function subjectCard(s){
     var cs=D.cards.filter(function(c){return c.s===s.slug;}),ms=cs.filter(mastered).length,dn=cs.filter(function(c){return isDue(c,t);}).length,seen=cs.filter(function(c){return !isNew(c);}).length;
     return '<article class="subject" style="--sc:'+color(s.slug)+'">'+
-      '<h3><span class="dot"></span><a href="'+esc(s.file)+'" style="color:inherit;text-decoration:none">'+esc(s.name)+'</a></h3>'+
+      '<h3><span class="dot"></span><a href="'+esc(pageHref(s.slug))+'"'+EXT+' style="color:inherit;text-decoration:none">'+esc(s.name)+'</a></h3>'+
       '<p class="sub">'+esc(s.sub)+'</p>'+
-      '<div class="tabs">'+s.tabs.map(function(tb){return '<a href="'+esc(s.file)+'#'+esc(tb.hash)+'">'+esc(tb.label)+'</a>';}).join('')+'</div>'+
+      '<div class="tabs">'+s.tabs.map(function(tb){return '<a href="'+esc(pageHref(s.slug,tb.hash))+'"'+EXT+'>'+esc(tb.label)+'</a>';}).join('')+'</div>'+
       '<div class="counts tnum">'+s.concepts+' concepts · '+s.steps+' lab steps · '+(s.quiz+s.debug)+' review questions</div>'+
       (s.verified?'<div class="verified">✓ '+esc(s.verified)+'</div>':'')+
       '<div class="prog"><div class="line tnum"><span>'+ms+' of '+cs.length+' mastered</span><span>'+(dn?dn+' due':(seen?'none due':'not started'))+'</span></div>'+
       '<div class="meter" role="img" aria-label="'+ms+' of '+cs.length+' mastered"><i style="width:'+Math.round(ms*100/cs.length)+'%;background:var(--sc)"></i></div></div>'+
-      '<div class="row" style="margin-top:4px"><a class="btn" href="'+esc(s.file)+'">Open</a><button class="btn" data-review="'+s.slug+'">Review this</button></div>'+
+      '<div class="row" style="margin-top:4px"><a class="btn" href="'+esc(pageHref(s.slug))+'"'+EXT+'>Open</a><button class="btn" data-review="'+s.slug+'">Review this</button></div>'+
       '</article>';
   }
   function lessonCard(){
@@ -267,7 +313,7 @@ function renderCard(){
     var r=rec(c.id);
     h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Right.':'Not quite.')+'</strong> '+inl(c.x)+
       '<div class="hint" style="margin-top:8px">'+(ok?'Next review in '+INTERVALS[r.box]+' day'+(INTERVALS[r.box]===1?'':'s')+' (box '+r.box+').':'Back to the start: you will see it again at the end of this session and tomorrow.')+
-      ' <a href="'+esc(s.file)+'#'+esc(c.h)+'">Open in '+esc(s.name)+'</a></div></div>'+
+      ' <a href="'+esc(pageHref(c.s,c.h))+'"'+EXT+'>Open in '+esc(s.name)+'</a></div></div>'+
       '<div class="row"><button class="btn primary" id="next">'+(S.i===S.queue.length-1?'Finish':'Next question')+'</button><button class="btn" id="stop">Stop for now</button></div>';
   }else{
     h+='<div class="row"><button class="btn" id="stop">Stop for now</button><span class="hint">Keys 1–'+c.o.length+' pick an answer.</span></div>';
@@ -315,6 +361,7 @@ $('#reset-area').addEventListener('click',function(e){
 
 $('#intro').textContent='Every study page in one place, and a daily review of all '+D.cards.length+' quiz and debug questions that brings each one back just before you would forget it.';
 renderHome();
+connect();
 })();
 </script>
 </body>
