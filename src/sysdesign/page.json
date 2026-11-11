@@ -1,0 +1,80 @@
+{
+  "name": "System Design",
+  "slug": "system-design",
+  "sub": "System design for senior engineers, built around a margin-call service for a collateral desk and the classic interview problems. Fourteen concepts, a ten-step lab whose numbers come from real runs on Postgres, Redis and Kafka, an explorable of the arithmetic, a walk through one exactly-once margin call, twenty questions and ten production incidents.",
+  "palette": {
+    "light": [
+      "--bg:#F2F4F5; --surface:#FFFFFF; --ink:#14181C; --muted:#566069; --line:#D5DCE0;",
+      "--accent:#B9470E; --on-accent:#FFFFFF; --tint:#FBEADF; --tag:#953A0C;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#121619; --code-head:#1B2125; --code-ink:#E3E8EB; --code-dim:#A2ACB3;",
+      "--t-a:#FFB77E; --t-k:#FDBA74; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0F1214; --surface:#171B1F; --ink:#E8ECEF; --muted:#9AA5AE; --line:#2A3137;",
+      "--accent:#FB923C; --on-accent:#2B1103; --tint:#3A1F10; --tag:#FDBA74;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0A0C0E; --code-head:#14191C;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fourteen concepts, from the method and the numbers to idempotency, sagas, money systems and the classic interview problems. Each has a plain explanation, a software analogy, an example (often a real lab result) and a line for interviews.",
+    "build": "Design the margin-call service, then run eight experiments against real Postgres 17, Redis 7.4 and Redpanda (Kafka API) containers. Every number below is copied from a run; your timings will differ, the shape will not. The project is in src/labs/sysdesign.",
+    "quiz": "Twenty interview-style questions. Pick an answer to see why.",
+    "debug": "Ten production incidents, five of them reproduced in the lab. Read the evidence and find the cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the incidents",
+  "verdicts": [
+    "Ready for the system design round.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Principal engineer",
+    "Staff engineer",
+    "Senior engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "explorable",
+      "key": "explore",
+      "label": "Explore",
+      "after": "build",
+      "json": "explorable.json",
+      "heading": "Explore",
+      "lead": "Six experiments on the arithmetic behind the lab: latency near full utilisation, cache miss ratio, storage growth, quorums, retry amplification and Little's law. Predict first, then change the inputs. Built with the NthView Explorable view."
+    },
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "explore",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One margin call survives a lost response, a retry, a relay crash and a duplicate delivery, and the counterparty is still called and credited once. Every step matches the lab. Built with the NthView Sequence view."
+    }
+  ]
+}

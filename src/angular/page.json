@@ -1,0 +1,71 @@
+{
+  "name": "Angular",
+  "slug": "angular",
+  "sub": "One subject, four ways in. Read the ideas, build a small app, answer interview-style questions, then debug broken components. Written for modern Angular: standalone components, signals and built-in control flow, in TypeScript.",
+  "palette": {
+    "light": [
+      "--bg:#F4F3F9; --surface:#FFFFFF; --ink:#17152A; --muted:#57546F; --line:#D9D6E6;",
+      "--accent:#6A2BD9; --on-accent:#FFFFFF; --tint:#EEE8FB; --tag:#5B21B6;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#14112A; --code-head:#1E1A3A; --code-ink:#E4E1F5; --code-dim:#A9A4C8;",
+      "--t-a:#B9A3FF; --t-k:#7FC8FF; --t-s:#F2C879; --t-c:#8F8BB0; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0E0C18; --surface:#171428; --ink:#ECEAF7; --muted:#A09CBA; --line:#2C2848;",
+      "--accent:#A98BFF; --on-accent:#14082F; --tint:#241A45; --tag:#C4B0FF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0A0814; --code-head:#13102A;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Ten short concepts. Each has a plain explanation, a CS analogy, code, and the line to say when an interviewer asks.",
+    "build": "Build a small book tracker in eight steps. Each step shows the code and what Angular does for you behind it.",
+    "quiz": "Fifteen interview-style questions. Pick an answer to see why.",
+    "debug": "Seven broken Angular apps. Read the symptom and find the root cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "CS analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (shape of the output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug broken apps",
+  "verdicts": [
+    "Ready to answer these in an interview.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Staff engineer",
+    "Senior engineer",
+    "Mid-level engineer",
+    "Junior engineer"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One click, message by message: router matching and guards, component input binding, signals, HttpClient with interceptors, the dev proxy and the Spring API, then a zoneless re-render. Built with the NthView Sequence view."
+    }
+  ]
+}

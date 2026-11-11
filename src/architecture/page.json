@@ -1,0 +1,80 @@
+{
+  "name": "Software Architecture",
+  "slug": "software-architecture",
+  "sub": "Architecture for senior engineers and leads, built on the same margin platform as the System Design page. Twelve concepts from quality attributes to regulated finance, an eight-step lab that builds and breaks a Spring Modulith application for real, a zoomable map of the platform, eight architect decisions, fifteen questions and eight anti-patterns.",
+  "palette": {
+    "light": [
+      "--bg:#F3F3F4; --surface:#FFFFFF; --ink:#17181B; --muted:#5A5C63; --line:#D9DADF;",
+      "--accent:#8A6100; --on-accent:#FFFFFF; --tint:#F7EEDB; --tag:#6E4D00;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#121619; --code-head:#1B2125; --code-ink:#E3E8EB; --code-dim:#A2ACB3;",
+      "--t-a:#FFB77E; --t-k:#F2C14E; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0F1214; --surface:#171B1F; --ink:#E8ECEF; --muted:#9AA5AE; --line:#2A3137;",
+      "--accent:#E3B341; --on-accent:#251A00; --tint:#33290F; --tag:#F2C86A;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0A0C0E; --code-head:#14191C;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts: what architecture is, quality attributes, styles, boundaries, integration, data ownership, decision records, C4, fitness functions, evolving legacy, resilience and regulated finance. Each has a plain explanation, a software analogy, an example and a line for interviews.",
+    "build": "Build the margin platform as a modular monolith with Spring Boot 4.1 and Spring Modulith 2.1, then break its architecture on purpose and watch the build catch it. Every error and output below is copied from a run, including two mistakes of my own. The project is in src/labs/architecture.",
+    "quiz": "Fifteen interview-style questions. Pick an answer to see why.",
+    "debug": "Eight architecture anti-patterns and failures, three of them straight from the lab. Read the evidence and find the cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Diagnose the anti-patterns",
+  "verdicts": [
+    "Ready to discuss architecture with any panel.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Chief architect",
+    "Solution architect",
+    "Tech lead",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "zoom-map",
+      "key": "map",
+      "label": "Map",
+      "after": "build",
+      "json": "zoommap.json",
+      "heading": "Map",
+      "lead": "The margin platform from the big idea down to the lab's files, as a zoomable map and a readable document. Click a region to zoom in; switch to Doc to read top to bottom. Built with the NthView Zoom Map view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "map",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Your first year as lead architect of the margin platform, in eight decisions. Every option explains itself, and the famous wrong answer is marked. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

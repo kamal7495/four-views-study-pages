@@ -297,56 +297,56 @@ Consequences: + independent releases  - a network hop, eventual consistency, a s
 
 /* ---------- QUIZ data ---------- */
 var QUIZ=[
-{short:`Definition`,q:`Which decision is most clearly architectural?`,
+{id:'software-architecture-q-01',short:`Definition`,q:`Which decision is most clearly architectural?`,
  opts:[`Naming a helper method`,`Whether two teams share one database or own their data`,`Which JSON library to use inside one module`,`Log message formats`],ans:1,
  exp:`Architectural decisions are expensive to reverse and affect many parts. A shared database couples teams and schemas for years; the others can be changed locally.`},
-{short:`Quality scenario`,q:`Which is a testable quality attribute requirement?`,
+{id:'software-architecture-q-02',short:`Quality scenario`,q:`Which is a testable quality attribute requirement?`,
  opts:[`The system should be highly available`,`If an availability zone fails during the 09:00 run, margin calls continue within 2 minutes and none are lost`,`The system should use Kubernetes`,`The system should be scalable`],ans:1,
  exp:`A scenario names the stimulus, environment, response and a measure, so it can be tested and traded off. "Highly available" alone cannot.`},
-{short:`Default style`,q:`A single team of six starts a new margin platform with five bounded contexts. Which style fits best?`,
+{id:'software-architecture-q-03',short:`Default style`,q:`A single team of six starts a new margin platform with five bounded contexts. Which style fits best?`,
  opts:[`Microservices, one per context, from day one`,`A modular monolith with enforced boundaries, extracting services later if needed`,`A layered monolith with no module boundaries`,`Serverless functions per endpoint`],ans:1,
  exp:`It keeps deployment and refactoring simple while keeping boundaries that allow extraction later. Microservices would add distributed-systems cost with no team-autonomy benefit yet.`},
-{short:`Hexagonal`,q:`What is the main benefit of hexagonal (ports and adapters) architecture?`,
+{id:'software-architecture-q-04',short:`Hexagonal`,q:`What is the main benefit of hexagonal (ports and adapters) architecture?`,
  opts:[`Fewer classes`,`The domain is independent of frameworks and infrastructure, so it is easy to test and adapters can be swapped`,`It removes the need for a database`,`It is required for microservices`],ans:1,
  exp:`The domain depends only on its ports (interfaces); databases, queues and HTTP are adapters at the edge.`},
-{short:`Bounded context`,q:`"Exposure" means different things to the margin team and the market-risk team. What does DDD suggest?`,
+{id:'software-architecture-q-05',short:`Bounded context`,q:`"Exposure" means different things to the margin team and the market-risk team. What does DDD suggest?`,
  opts:[`Force one company-wide definition`,`Model them as separate bounded contexts, each with its own meaning, and translate at the boundary`,`Rename one of them in every system`,`Store both in one shared table`],ans:1,
  exp:`A bounded context is where a model and its language are consistent. Forcing one model across contexts creates a muddled compromise that fits neither.`},
-{short:`ACL`,q:`Legacy Calypso codes are leaking into every new module. Which pattern stops this?`,
+{id:'software-architecture-q-06',short:`ACL`,q:`Legacy Calypso codes are leaking into every new module. Which pattern stops this?`,
  opts:[`Shared kernel`,`An anti-corruption layer that translates the legacy model at the boundary`,`Event sourcing`,`A bigger cache`],ans:1,
  exp:`The anti-corruption layer is the only place that knows the foreign model; everything inside uses the platform's own language.`},
-{short:`Sync chain`,q:`Margin calls collateral synchronously, which calls settlement synchronously. Each is 99.9% available. Roughly what is the chain's availability?`,
+{id:'software-architecture-q-07',short:`Sync chain`,q:`Margin calls collateral synchronously, which calls settlement synchronously. Each is 99.9% available. Roughly what is the chain's availability?`,
  opts:[`99.9%`,`About 99.7%`,`99.99%`,`100%`],ans:1,
  exp:`Availabilities of serial dependencies multiply: 0.999^3 is about 0.997. Asynchronous events or caching break the multiplication.`},
-{short:`Contracts`,q:`Which change to a published event is safe for existing consumers?`,
+{id:'software-architecture-q-08',short:`Contracts`,q:`Which change to a published event is safe for existing consumers?`,
  opts:[`Renaming "amount" to "callAmount"`,`Adding an optional "currency" field`,`Changing "amount" from string to number`,`Removing "agreementId"`],ans:1,
  exp:`Additive, optional changes keep old consumers working. Renames, type changes and removals need a new version and a migration period.`},
-{short:`Shared DB`,q:`Why is a database shared by several teams a problem?`,
+{id:'software-architecture-q-09',short:`Shared DB`,q:`Why is a database shared by several teams a problem?`,
  opts:[`Databases cannot handle several users`,`Every schema change needs every team's agreement and unknown dependencies break silently`,`It is always slower`,`Regulators forbid it`],ans:1,
  exp:`The schema becomes an unversioned, undocumented contract between teams. Own the data and expose it via APIs or events.`},
-{short:`ADR`,q:`What belongs in an architecture decision record?`,
+{id:'software-architecture-q-10',short:`ADR`,q:`What belongs in an architecture decision record?`,
  opts:[`Only the final decision`,`The context, the options considered, the decision and its consequences, with a status`,`The full source code`,`Meeting minutes`],ans:1,
  exp:`The reasoning and consequences are what future readers need. Accepted ADRs are not edited; a new ADR supersedes them.`},
-{short:`C4`,q:`Which C4 diagram shows deployable units such as the margin application, Postgres and Kafka?`,
+{id:'software-architecture-q-11',short:`C4`,q:`Which C4 diagram shows deployable units such as the margin application, Postgres and Kafka?`,
  opts:[`Context`,`Container`,`Component`,`Code`],ans:1,
  exp:`Containers are separately runnable or deployable things. Context shows the system among users and other systems; components are inside one container.`},
-{short:`Fitness function`,q:`What is a fitness function?`,
+{id:'software-architecture-q-12',short:`Fitness function`,q:`What is a fitness function?`,
  opts:[`A load test run before release`,`An automated check, usually in CI, that the architecture keeps a desired property`,`A health check endpoint`,`A performance review for architects`],ans:1,
  exp:`Examples: no module cycles, no access to internals, no floating-point money, p99 under budget. They turn review findings into failing builds.`},
-{short:`False positives`,q:`A new ArchUnit rule fails on correct code several times a week. What is the best response?`,
+{id:'software-architecture-q-13',short:`False positives`,q:`A new ArchUnit rule fails on correct code several times a week. What is the best response?`,
  opts:[`Add the failing classes to an ignore list as they appear`,`Make the rule precise enough to have no false positives, or remove it`,`Disable the test in CI`,`Tell developers to rename their fields`],ans:1,
  exp:`Noisy rules train people to ignore all rules. The lab's name-based money rule flagged a service reference; banning floating-point types was exact.`},
-{short:`Legacy`,q:`What is the safest way to replace a legacy margin module in a bank?`,
+{id:'software-architecture-q-14',short:`Legacy`,q:`What is the safest way to replace a legacy margin module in a bank?`,
  opts:[`Rewrite it completely and switch over on one weekend`,`Strangler fig with an anti-corruption layer and a parallel run that compares results before switching`,`Modify the vendor system directly`,`Freeze all changes for a year`],ans:1,
  exp:`Incremental replacement with comparison keeps risk small and reversible. Big-bang rewrites chase a moving target and fail late.`},
-{short:`RTO and RPO`,q:`The business accepts 1 hour of downtime and 5 minutes of data loss for margin calls. Which is that?`,
+{id:'software-architecture-q-15',short:`RTO and RPO`,q:`The business accepts 1 hour of downtime and 5 minutes of data loss for margin calls. Which is that?`,
  opts:[`RTO 5 min, RPO 1 h`,`RTO 1 h, RPO 5 min`,`SLA 99.9%`,`MTTR 5 min`],ans:1,
  exp:`RTO is how long recovery may take; RPO is how much recent data may be lost. Together they decide between backups, warm standby and active-active.`}
 ];
 
 /* ---------- DEBUG data ---------- */
 var CASES=[
-{title:`Cycle in the build`,
+{id:'software-architecture-d-01',title:`Cycle in the build`,
  symptom:`org.springframework.modulith.core.Violations:
 - Cycle detected: Slice collateral -> Slice margin -> Slice collateral
 - Module 'margin' depends on non-exposed type
@@ -355,7 +355,7 @@ var CASES=[
 ledger.expect(agreementId, amount);`,
  opts:[`Spring Modulith is misconfigured`,`Margin reaches into collateral's internals, and collateral already depends on margin. Publish an event from margin and let collateral react`,`Move CollateralLedger to a shared utils package`,`Make CollateralLedger public`],ans:1,
  exp:`This is the lab's real output. A shared utils package or making the type public would only hide the coupling; the event keeps dependencies pointing one way.`},
-{title:`The rule everyone ignores`,
+{id:'software-architecture-d-02',title:`The rule everyone ignores`,
  symptom:`ArchitectureFitnessTests failing on main for 3 weeks.
 Field <com.example.margin.margin.MarginService.exposure> does not have raw type java.math.BigDecimal
 Team chat: "just skip that test, it's always red"`,
@@ -363,36 +363,36 @@ Team chat: "just skip that test, it's always red"`,
     .should().haveRawType(BigDecimal.class)`,
  opts:[`Rename the service field`,`The rule matches field names, so it flags a service reference called "exposure". Rewrite it precisely: ban floating-point field types`,`Delete all fitness functions`,`Allow double for exposure`],ans:1,
  exp:`A fitness function with false positives destroys trust in all of them. The precise rule had none and still caught a real double field in the lab.`},
-{title:`The distributed monolith`,
+{id:'software-architecture-d-03',title:`The distributed monolith`,
  symptom:`8 microservices, one release train: every release ships all 8 together.
 A request to issue a margin call makes 11 synchronous HTTP calls across 6 services.
 When reference-data is slow, everything is slow.`,
  opts:[`Add more instances of every service`,`The services are split by technical layer and coupled by synchronous calls and joint releases: all the costs of microservices with none of the benefits. Re-draw boundaries around business capabilities and integrate by events, or merge back into a modular monolith`,`Switch from REST to gRPC`,`Add a service mesh`],ans:1,
  exp:`Independent deployability is the point of microservices. If services must be released together and fail together, the boundaries are wrong; faster protocols do not fix coupling.`},
-{title:`Reporting broke the margin release`,
+{id:'software-architecture-d-04',title:`Reporting broke the margin release`,
  symptom:`Release 4.2 renamed margin_calls.amount to call_amount.
 Next morning: regulatory report empty, 3 dashboards failing.
 None of these teams were in the change review.`,
  opts:[`The margin team should never rename columns`,`Other teams read the margin schema directly: a shared database makes the schema an undocumented contract. Give reporting its own read model fed by versioned events`,`Add database views for every consumer forever`,`Back up the database more often`],ans:1,
  exp:`Data ownership means consumers use the owner's API or events, which are versioned contracts. Views can bridge a migration, but direct schema access remains the root cause.`},
-{title:`Every consumer broke at once`,
+{id:'software-architecture-d-05',title:`Every consumer broke at once`,
  symptom:`v3.1 of the margin service deployed 10:02.
 Collateral, reporting and settlement consumers all failing:
   JsonMappingException: Unrecognized field "callAmount"; missing required "amount"`,
  opts:[`Consumers are too strict; make them ignore everything`,`The event's "amount" was renamed, a breaking change to a published contract. Add new fields alongside old ones, version the event, and remove old fields only after consumers migrate`,`Roll forward faster`,`Use XML instead of JSON`],ans:1,
  exp:`Published events are contracts. Additive changes are safe; renames need a version and a deprecation period, ideally checked by consumer-driven contract tests.`},
-{title:`The rewrite that never shipped`,
+{id:'software-architecture-d-06',title:`The rewrite that never shipped`,
  symptom:`Project "Margin 2.0": started 2024, planned 9 months.
 Month 26: legacy system received 140 changes since the rewrite began; new system 70% feature complete.
 Cut-over date: unknown.`,
  opts:[`Add more developers`,`A big-bang rewrite chasing a moving legacy target. Switch to a strangler fig: route one capability at a time, parallel-run against legacy, and retire legacy piece by piece`,`Freeze legacy changes until the rewrite finishes`,`Ship the 70% and fix the rest later`],ans:1,
  exp:`Incremental migration delivers value early and limits risk. Freezing legacy is rarely possible in a bank, and adding people late rarely speeds up a late project.`},
-{title:`Nobody knows why`,
+{id:'software-architecture-d-07',title:`Nobody knows why`,
  symptom:`Architecture review, 2026: "Why does exposure call the agreements service synchronously 2 M times per run?"
 Original team left in 2024. Proposal to change it rejected twice "in case it was for a reason".`,
  opts:[`Never change old designs`,`Decisions were never recorded. Start ADRs now: record the current state and assumptions, then decide the change with a new ADR; add a fitness or performance test that captures the real constraint`,`Ask the original team on LinkedIn`,`Rewrite exposure`],ans:1,
  exp:`Without recorded reasoning, teams either repeat old mistakes or are afraid to fix them. ADRs make the "why" survive staff turnover.`},
-{title:`The test that could not find a bean`,
+{id:'software-architecture-d-08',title:`The test that could not find a bean`,
  symptom:`MarginToCollateralScenarioTests (in package collateral, mode ALL_DEPENDENCIES):
 UnsatisfiedDependency ... No qualifying bean of type
 'com.example.margin.margin.MarginService' available`,

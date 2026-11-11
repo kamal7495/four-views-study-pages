@@ -1,0 +1,71 @@
+{
+  "name": "Playwright",
+  "slug": "playwright",
+  "sub": "One subject, four ways in. Read the ideas, write end-to-end tests, answer interview-style questions, then debug failing tests. Written for Playwright Test in TypeScript; the Java API follows the same model.",
+  "palette": {
+    "light": [
+      "--bg:#F3F4F6; --surface:#FFFFFF; --ink:#181A20; --muted:#565B66; --line:#D8DBE1;",
+      "--accent:#B4530A; --on-accent:#FFFFFF; --tint:#FBEBDD; --tag:#8F3F06;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#12151B; --code-head:#1B1F27; --code-ink:#E6E9EF; --code-dim:#A3AAB8;",
+      "--t-a:#FFB77E; --t-k:#7FC8FF; --t-s:#9BE0A8; --t-c:#8892A4; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0F1114; --surface:#181B21; --ink:#ECEEF2; --muted:#9AA1AE; --line:#2A2F38;",
+      "--accent:#FFA45C; --on-accent:#2A1202; --tint:#3A2412; --tag:#FFB77E;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0A0C10; --code-head:#12151B;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Ten short concepts. Each has a plain explanation, a CS analogy, code, and the line to say when an interviewer asks.",
+    "build": "Write end-to-end tests for a small web app in eight steps. Each step shows the test and what Playwright does behind it.",
+    "quiz": "Fifteen interview-style questions. Pick an answer to see why.",
+    "debug": "Seven failing tests. Read the symptom and find the root cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "CS analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (shape of the output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug broken apps",
+  "verdicts": [
+    "Ready to answer these in an interview.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Staff engineer",
+    "Senior engineer",
+    "Mid-level engineer",
+    "Junior engineer"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One test, message by message: a fresh browser context, a mocked API answered from Node, auto-waiting actions and retrying assertions. Built with the NthView Sequence view."
+    }
+  ]
+}

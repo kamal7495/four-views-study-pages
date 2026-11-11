@@ -1,0 +1,71 @@
+{
+  "name": "AWS AI Practitioner",
+  "slug": "aws-ai-practitioner",
+  "sub": "Study guide for AWS Certified AI Practitioner (AIF-C01). Aligned to exam guide version 1.2 (October 2026), including agentic AI. Fourteen concepts tagged with their exam domains and tasks, a ten-step hands-on lab with Amazon Bedrock and SageMaker, twenty-five exam-style questions, and twelve broken AI projects to diagnose.",
+  "palette": {
+    "light": [
+      "--bg:#F5F3F9; --surface:#FFFFFF; --ink:#1C1630; --muted:#5D5673; --line:#DDD7EA;",
+      "--accent:#6A3FC0; --on-accent:#FFFFFF; --tint:#EEE7FA; --tag:#5530A3;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#15102A; --code-head:#1F1840; --code-ink:#E6E1F5; --code-dim:#AAA2C6;",
+      "--t-a:#FFB77E; --t-k:#B9A3FF; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#100C1E; --surface:#19142C; --ink:#ECE8F6; --muted:#A49DBC; --line:#30284C;",
+      "--accent:#B79BFF; --on-accent:#1A0F38; --tint:#251B46; --tag:#C9B5FF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0B0816; --code-head:#17112E;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fourteen concepts covering every task statement in the official exam guide. Each is tagged with its domain and tasks and has a plain explanation, an analogy, a worked example, and an exam tip.",
+    "build": "Hands-on with Amazon Bedrock and SageMaker in ten steps: prompts, prompt engineering, embeddings, RAG, guardrails, tool use, evaluation, classic ML, and governance. The exam does not test code, but doing it makes the concepts stick. Running it costs a little money; delete resources afterwards.",
+    "quiz": "Twenty-five exam-style questions. Pick an answer to see why.",
+    "debug": "Twelve AI projects gone wrong. Read the symptom and find the root cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Analogy",
+    "say": "Exam tip",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (shape of the output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Diagnose broken AI projects",
+  "verdicts": [
+    "Exam ready on these topics.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Exam ready",
+    "Nearly there",
+    "Keep studying",
+    "Start with Learn"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "explorable",
+      "key": "explore",
+      "label": "Explore",
+      "after": "build",
+      "json": "explorable.json",
+      "heading": "Explore",
+      "lead": "Six experiments on the numbers the exam asks about: temperature, top-p, token cost, Provisioned Throughput, and precision against recall. Predict first, then play with the live model. Built with the NthView Explorable view; values are illustrative."
+    }
+  ]
+}

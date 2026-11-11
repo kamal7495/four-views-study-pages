@@ -1,0 +1,80 @@
+{
+  "name": "Cyber Security",
+  "slug": "cyber-security",
+  "sub": "Zero to hero for a senior Java and FinTech engineer who is new to security. Sixteen concepts across web, Java desktop and AI systems, an eight-step local lab, an interactive OAuth and TLS sign-in flow, fourteen interview questions, a nine-case vulnerability hunt, and a fourteen-week roadmap.",
+  "palette": {
+    "light": [
+      "--bg:#F2F3F5; --surface:#FFFFFF; --ink:#16171D; --muted:#575A66; --line:#D9DBE2;",
+      "--accent:#A3233A; --on-accent:#FFFFFF; --tint:#F6E5E8; --tag:#8A1C30;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#16141A; --code-head:#231E27; --code-ink:#ECE6EA; --code-dim:#B0A7AE;",
+      "--t-a:#FFB77E; --t-k:#FF9EB1; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#111217; --surface:#1A1B22; --ink:#ECECF1; --muted:#A3A5B2; --line:#2E303A;",
+      "--accent:#FF8DA2; --on-accent:#33070F; --tint:#371820; --tag:#FFB1BF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0B0B0F; --code-head:#19171E;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Game"
+  },
+  "debugKey": "game",
+  "leads": {
+    "learn": "Sixteen concepts from beginner to advanced: core security, then Java desktop and mobile, then AI systems. Each has a plain explanation, a software analogy, vulnerable and fixed code where it fits, what it means for financial systems, and a line for interviews.",
+    "build": "Eight steps in a sandbox on your own machine: a vulnerable web shop, a vulnerable Swing client and a vulnerable chatbot, each broken and then fixed. Use only local, deliberately vulnerable apps you run yourself; never test systems you do not own or are not authorised to test. Outputs show the typical shape.",
+    "quiz": "Fourteen interview-style questions. Pick an answer to see why.",
+    "debug": "Nine cases from code reviews, pen tests and incidents. Find the vulnerability: +10 for a correct answer, +15 when you are on a streak."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Game",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (shape of the output)",
+  "debugPrompt": "where is the vulnerability?",
+  "evidenceCaption": "Evidence",
+  "quizLink": "Play the vulnerability hunt",
+  "verdicts": [
+    "Ready to discuss these in an interview.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Security architect",
+    "AppSec engineer",
+    "Security champion",
+    "Curious developer"
+  ],
+  "debugWords": {
+    "right": "Found it",
+    "done": "Found"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One sign-in, step by step: a Java desktop client logs in with OAuth 2.0 and PKCE through the system browser, with the TLS 1.3 handshake nested inside. Predict who sends each message, open the full sequence diagram, and use the arrow keys to move. Built with the NthView Sequence view."
+    }
+  ],
+  "customs": [
+    {
+      "key": "roadmap",
+      "label": "Roadmap",
+      "after": "game",
+      "js": "roadmap.js",
+      "css": "roadmap.css"
+    }
+  ]
+}

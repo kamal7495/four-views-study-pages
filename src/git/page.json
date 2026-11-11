@@ -1,0 +1,71 @@
+{
+  "name": "Git and Gerrit",
+  "slug": "git-and-gerrit",
+  "sub": "One subject, four ways in. Read the ideas, work through a hands-on lab, answer interview-style questions, then rescue broken repos. Covers everyday Git, merge and rebase, conflict resolution, and the Gerrit review flow.",
+  "palette": {
+    "light": [
+      "--bg:#F1F5F6; --surface:#FFFFFF; --ink:#12212A; --muted:#52646E; --line:#D3DEE3;",
+      "--accent:#0B6E8A; --on-accent:#FFFFFF; --tint:#E0F1F6; --tag:#0A5A72;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0D1A20; --code-head:#152830; --code-ink:#DDE9EE; --code-dim:#9DB4BD;",
+      "--t-a:#FFB77E; --t-k:#7FD0E8; --t-s:#A6E3A1; --t-c:#7F98A3; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0B1418; --surface:#121E24; --ink:#E4EEF2; --muted:#96A9B2; --line:#25363E;",
+      "--accent:#5CC8E6; --on-accent:#04202A; --tint:#0F2E38; --tag:#7DD6EE;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#071014; --code-head:#0F1D23;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Ten short concepts. Each has a plain explanation, a CS analogy, code, and the line to say when an interviewer asks.",
+    "build": "Work through a hands-on lab in eight steps. Paste the commands into a scratch folder and compare each result with the output shown.",
+    "quiz": "Fifteen interview-style questions. Pick an answer to see why.",
+    "debug": "Seven repos in trouble. Read the symptom and find the root cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "CS analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (shape of the output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Rescue broken repos",
+  "verdicts": [
+    "Ready to answer these in an interview.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Staff engineer",
+    "Senior engineer",
+    "Mid-level engineer",
+    "Junior engineer"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One change through Gerrit, message by message: Change-Id, patchsets, CI and reviewer votes, a rebase and submit. Predict who acts next, or open the full sequence diagram. Built with the NthView Sequence view."
+    }
+  ]
+}

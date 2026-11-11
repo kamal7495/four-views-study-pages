@@ -1,0 +1,71 @@
+{
+  "name": "Cucumber BDD",
+  "slug": "cucumber-bdd",
+  "sub": "Behaviour-driven development with Cucumber JVM 8, Spring Boot 4 and JUnit 6. Ten concepts from the Three Amigos to anti-patterns, an eight-step lab whose outputs come from a real run, an interactive walk through one scenario, fifteen interview questions and seven broken suites to fix.",
+  "palette": {
+    "light": [
+      "--bg:#F2F5F2; --surface:#FFFFFF; --ink:#14201A; --muted:#55635A; --line:#D6DFD8;",
+      "--accent:#2C7A3A; --on-accent:#FFFFFF; --tint:#E3F1E5; --tag:#22632F;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#101A14; --code-head:#18261D; --code-ink:#E2EEE5; --code-dim:#A3B8AA;",
+      "--t-a:#FFB77E; --t-k:#8FE3A2; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1410; --surface:#141D18; --ink:#E6F0E9; --muted:#9DB0A3; --line:#26352C;",
+      "--accent:#7FD69A; --on-accent:#06210F; --tint:#173022; --tag:#9FE3B3;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080E0B; --code-head:#111A15;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Ten concepts, from the BDD conversation to anti-patterns. Each has a plain explanation, a software analogy, real code or Gherkin, and the line to say in an interview.",
+    "build": "Add BDD to the Library API from the Spring page: a borrowing feature with a loan limit and due dates, run with Cucumber 8.0.4, Spring Boot 4.1 and JUnit 6. Every error and output below comes from running it, including the two bugs the first run hit.",
+    "quiz": "Fifteen interview-style questions. Pick an answer to see why.",
+    "debug": "Seven broken Cucumber suites, most of them taken from the lab run. Read the evidence and find the cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (output from the lab run, trimmed)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Fix broken suites",
+  "verdicts": [
+    "Ready to discuss BDD in an interview.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "BDD coach",
+    "Senior SDET",
+    "Test automation engineer",
+    "Gherkin apprentice"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One scenario from the lab, message by message: JUnit discovery, Gherkin compiled to pickles, the Spring context, step matching, a custom parameter type, the real HTTP call and the assertions. Built with the NthView Sequence view."
+    }
+  ]
+}

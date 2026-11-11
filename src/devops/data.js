@@ -621,11 +621,11 @@ http_server_requests_seconds_count{error="none",exception="none",method="GET",ou
 
 /* ---------- QUIZ data ---------- */
 var QUIZ=[
-{short:`Containers and the kernel`,
+{id:'devops-q-01',short:`Containers and the kernel`,
  q:`What does a container share with its host that a virtual machine does not?`,
  opts:[`The host's operating system kernel`,`Nothing: it is a lightweight VM`,`The host's filesystem, read-write`,`The host's process list`],ans:0,
  exp:`A container is a process isolated with namespaces and limited with cgroups, running on the host's kernel. A VM runs its own kernel on virtual hardware. That is why containers start in milliseconds, and why a Linux container needs a Linux kernel underneath.`},
-{short:`Layer caching`,
+{id:'devops-q-02',short:`Layer caching`,
  q:`Every small code change makes this build download all dependencies again. Why?`,
  file:`Dockerfile`,lang:`docker`,code:`FROM eclipse-temurin:21-jdk
 WORKDIR /src
@@ -633,75 +633,75 @@ COPY . .
 RUN ./mvnw -B package`,
  opts:[`Docker never caches Maven downloads`,`[[COPY . .]] includes the source, so any code change invalidates that layer and every layer after it`,`The base image is too large`,`[[WORKDIR]] disables caching`],ans:1,
  exp:`A layer is reused only if the instruction and its inputs are unchanged. Copy [[pom.xml]] first, download dependencies, and copy the source afterwards, so code changes only rebuild the last layers.`},
-{short:`Why not deploy latest`,
+{id:'devops-q-03',short:`Why not deploy latest`,
  q:`Why is deploying an image tagged [[:latest]] to production a bad idea?`,
  opts:[`It is always slower to pull`,`The tag can point at different images over time, so you cannot tell what is running or roll back reliably`,`Kubernetes refuses the latest tag`,`It disables layer caching`],ans:1,
  exp:`Tags are movable. Two pods started a day apart can run different code under the same tag. Tag with the commit hash or a version, or pin to the image digest, so every deployment names exactly one image.`},
-{short:`Readiness or liveness`,
+{id:'devops-q-04',short:`Readiness or liveness`,
  q:`The database goes down for two minutes. Which probe should fail on your app pods?`,
  opts:[`Liveness, so the pods restart`,`Readiness, so the pods stop receiving traffic until they can serve again`,`Both`,`Neither, probes ignore dependencies`],ans:1,
  exp:`Restarting the app does not fix the database, and restarting every pod at once makes recovery slower. Readiness takes pods out of rotation and puts them back when they are healthy. Liveness should only check whether the process itself is stuck.`},
-{short:`Memory and CPU limits`,
+{id:'devops-q-05',short:`Memory and CPU limits`,
  q:`A container goes over its memory limit, and another goes over its CPU limit. What happens?`,
  opts:[`Both are killed`,`The first is killed (OOMKilled); the second is throttled and keeps running`,`Both are throttled`,`Kubernetes moves both to bigger nodes`],ans:1,
  exp:`Memory cannot be taken back from a process, so the kernel kills it (exit code 137, reason OOMKilled). CPU is a shareable resource, so a container over its limit just gets less CPU time.`},
-{short:`Pods during a rollout`,
+{id:'devops-q-06',short:`Pods during a rollout`,
  q:`A Deployment has 4 replicas with [[maxUnavailable: 0]] and [[maxSurge: 1]]. What is the most pods that run at once during a rolling update?`,
  opts:[`4`,`5`,`8`,`3`],ans:1,
  exp:`[[maxSurge: 1]] allows one pod above the desired count, and [[maxUnavailable: 0]] means none may be missing. Kubernetes starts one new pod, waits for it to be ready, removes one old pod, and repeats, so there are never more than 5.`},
-{short:`Service selectors`,
+{id:'devops-q-07',short:`Service selectors`,
  q:`A Service selects [[app: library]], but the pods are labelled [[app: library-api]]. What happens to requests sent to the Service?`,
  opts:[`They reach the pods anyway`,`They fail, because the Service has no endpoints`,`Kubernetes rewrites the labels`,`They go to a random pod in the namespace`],ans:1,
  exp:`A Service routes only to pods whose labels match its selector. With no match, its endpoint list is empty and connections fail. [[kubectl get endpoints <service>]] shows this immediately.`},
-{short:`Terraform replacement`,
+{id:'devops-q-08',short:`Terraform replacement`,
  q:`[[terraform plan]] shows your production database as [[-/+ must be replaced]]. What should you do?`,
  opts:[`Apply it: Terraform will copy the data`,`Stop. Find the attribute marked as forcing replacement, and change the code or plan a migration, because apply would destroy the database`,`Run apply twice`,`Delete the state file`],ans:1,
  exp:`Some attribute changes cannot be made in place, so Terraform deletes and recreates the resource, and the data goes with it. Plan marks the attribute that forces this. [[lifecycle { prevent_destroy = true }]] on critical resources turns such a plan into an error.`},
-{short:`Where Terraform state lives`,
+{id:'devops-q-09',short:`Where Terraform state lives`,
  q:`Why should Terraform state not be committed to Git?`,
  opts:[`Git cannot store JSON`,`It can contain secrets in plain text, and Git gives no locking, so two people applying at once can corrupt it`,`Terraform deletes the file after each apply`,`State files are too large for Git`],ans:1,
  exp:`State often holds passwords and keys from the resources it tracks, and it changes on every apply. A remote backend stores it centrally, encrypts it, keeps versions and locks it while an apply runs.`},
-{short:`Idempotent tasks`,
+{id:'devops-q-10',short:`Idempotent tasks`,
  q:`Which Ansible task is NOT idempotent?`,
  opts:[`[[apt: name=nginx state=present]]`,`[[shell: echo "max_conn=100" >> /etc/app.conf]]`,`[[template: src=app.conf.j2 dest=/etc/app.conf]]`,`[[service: name=nginx state=started]]`],ans:1,
  exp:`Appending with [[>>]] adds another line on every run. The others describe an end state, so a second run finds it already true and changes nothing. Use [[lineinfile]] or a template for file content.`},
-{short:`Canary releases`,
+{id:'devops-q-11',short:`Canary releases`,
  q:`Which strategy sends a small share of real traffic to the new version first, then widens it while watching metrics?`,
  opts:[`Blue/green`,`Canary`,`Recreate`,`Rolling update with maxSurge 0`],ans:1,
  exp:`A canary limits the blast radius to a few percent of users while you compare error rates and latency. Blue/green switches all traffic at once, and recreate stops the old version before starting the new one.`},
-{short:`Renaming a column safely`,
+{id:'devops-q-12',short:`Renaming a column safely`,
  q:`You need to rename [[title]] to [[name]] in a table, and the app is deployed with rolling updates. What is the safe approach?`,
  opts:[`Rename the column in the same release as the code change`,`Expand and contract: add [[name]], write to both and backfill, switch reads to [[name]], and drop [[title]] in a later release`,`Stop all pods, rename, start again`,`Rename it and let the old pods fail`],ans:1,
  exp:`During a rolling update, old and new versions run at the same time against the same database. Every schema step must work with both versions, so a rename becomes a sequence of small, backward-compatible releases.`},
-{short:`Rolling back with GitOps`,
+{id:'devops-q-13',short:`Rolling back with GitOps`,
  q:`Production is managed by Argo CD from a configuration repository. A release is bad. What is the GitOps way to roll back?`,
  opts:[`[[kubectl rollout undo]] in the cluster`,`Revert the commit that changed the image tag in the configuration repository`,`Delete the Argo CD application`,`Push the old image under the new tag`],ans:1,
  exp:`Git is the source of truth, so the fix goes through Git. A manual undo in the cluster is drift: with self-heal on, Argo CD would put the bad version straight back.`},
-{short:`DORA metrics`,
+{id:'devops-q-14',short:`DORA metrics`,
  q:`Which DORA metric measures the time from a commit to that change running in production?`,
  opts:[`Deployment frequency`,`Lead time for changes`,`Change failure rate`,`Time to restore service`],ans:1,
  exp:`Lead time for changes covers review, build, test and deploy. Small batches and automation shorten it, which also makes each change easier to understand and to undo.`},
-{short:`Error budget`,
+{id:'devops-q-15',short:`Error budget`,
  q:`Your SLO is 99.9% availability over 30 days. About how much full downtime does the error budget allow?`,
  opts:[`About 4 minutes`,`About 43 minutes`,`About 7 hours`,`About 3 days`],ans:1,
  exp:`0.1% of 43,200 minutes is 43.2 minutes. At 99.99% it would be about 4.3 minutes, which is why each extra nine is so expensive.`},
-{short:`What to alert on`,
+{id:'devops-q-16',short:`What to alert on`,
  q:`Which alert is most likely to be actionable and to reflect real user pain?`,
  opts:[`CPU above 80% on one node`,`More than 2% of requests failing for 10 minutes`,`A pod restarted once`,`Disk usage above 50%`],ans:1,
  exp:`Alert on symptoms users feel (errors, latency) and keep causes (CPU, restarts) on dashboards. A high CPU reading with healthy responses is not an emergency, and paging on it trains people to ignore alerts.`},
-{short:`Cloud credentials in CI`,
+{id:'devops-q-17',short:`Cloud credentials in CI`,
  q:`A GitHub Actions workflow deploys to AWS. What is the most secure way to give it credentials?`,
  opts:[`Store an access key and secret as repository secrets`,`Use OIDC federation: the job gets short-lived credentials by assuming a role that trusts this repository`,`Put the keys in the workflow file`,`Run the deploy from a developer's laptop`],ans:1,
  exp:`OIDC removes long-lived keys entirely. The cloud trusts tokens issued for a specific repository and branch, and the credentials expire after the job. Stored keys can leak and must be rotated by hand.`},
-{short:`Build once`,
+{id:'devops-q-18',short:`Build once`,
  q:`Why do teams build the artifact once and promote it through staging to production, instead of rebuilding for each environment?`,
  opts:[`To save disk space`,`So the exact artifact that was tested is the one that runs in production; only configuration differs`,`Because registries allow only one image per repository`,`Rebuilding is not possible in CI`],ans:1,
  exp:`A rebuild can pick up a different dependency, base image or compiler and produce untested code. Promoting one immutable artifact, with environment-specific configuration injected at run time, removes that risk.`},
-{short:`Container logging`,
+{id:'devops-q-19',short:`Container logging`,
  q:`Where should an application running in a container write its logs?`,
  opts:[`To a file inside the container`,`To stdout and stderr, as structured lines, and let the platform collect them`,`Directly to the database`,`Nowhere: use only metrics`],ans:1,
  exp:`Files inside a container disappear with it and fill its filesystem. The container runtime captures stdout and stderr, [[kubectl logs]] reads them, and a log agent ships them to a central store.`},
-{short:`Compose depends_on`,
+{id:'devops-q-20',short:`Compose depends_on`,
  q:`In Compose, the app [[depends_on: [db]]] with no condition. The app still fails at startup to connect to Postgres. Why?`,
  opts:[`depends_on does not work with Postgres`,`A plain depends_on waits only for the container to start, not for the database to be ready to accept connections`,`The containers are on different networks`,`The app must start first`],ans:1,
  exp:`Postgres needs a few seconds to initialise after its container starts. Add a health check to the database and use [[condition: service_healthy]], and make the app retry its connection anyway.`}
@@ -709,7 +709,7 @@ RUN ./mvnw -B package`,
 
 /* ---------- DEBUG data ---------- */
 var CASES=[
-{title:`CrashLoopBackOff`,
+{id:'devops-d-01',title:`CrashLoopBackOff`,
  symptom:`$ kubectl get pods
 NAME                       READY   STATUS             RESTARTS      AGE
 library-7f6d8c9b4-x2kqp    0/1     CrashLoopBackOff   5 (40s ago)   4m
@@ -721,7 +721,7 @@ Failed to configure a DataSource: 'url' attribute is not specified`,
   SPRING_DATASOURCE_ULR: jdbc:postgresql://db:5432/library     # look here`,
  opts:[`The app exits at startup because the datasource URL never reaches it: the ConfigMap key is misspelled. Fix it to [[SPRING_DATASOURCE_URL]]`,`The node is out of memory`,`The liveness probe is too aggressive`,`The image cannot be pulled`],ans:0,
  exp:`CrashLoopBackOff means the container starts and then exits, again and again, with growing delays. [[kubectl logs --previous]] shows the last crash, and here Spring says exactly what is missing. Kubernetes injects the misspelled key as a variable that nothing reads.`},
-{title:`ImagePullBackOff`,
+{id:'devops-d-02',title:`ImagePullBackOff`,
  symptom:`$ kubectl describe pod library-5c7b9d6f8-q9w2m
 Events:
   Failed  kubelet  Failed to pull image "ghcr.io/acme/library:9c0d1e2":
@@ -734,7 +734,7 @@ Events:
   # no imagePullSecrets                              # look here`,
  opts:[`The tag does not exist`,`The registry is private and the pod has no credentials. Create a docker-registry Secret and reference it in [[imagePullSecrets]] (or on the service account)`,`The node has no internet access`,`The image is too large`],ans:1,
  exp:`[[401 Unauthorized]] means the registry was reached but refused the anonymous pull. A missing tag would give "not found" instead. The kubelet needs a pull secret for private registries.`},
-{title:`OOMKilled`,
+{id:'devops-d-03',title:`OOMKilled`,
  symptom:`$ kubectl describe pod library-6b8f7d5c9-m4n8p
     Last State:     Terminated
       Reason:       OOMKilled
@@ -749,7 +749,7 @@ env:
     value: "-Xmx512m"                      # look here`,
  opts:[`The CPU limit is too low`,`The heap alone may use the whole 512Mi limit, and the JVM also needs metaspace, threads and buffers. Raise the limit, or size the heap below it, for example with [[-XX:MaxRAMPercentage=75]]`,`The liveness probe is failing`,`The image has a memory leak in the base layer`],ans:1,
  exp:`The container limit covers the whole process, not just the heap. Exit code 137 with reason OOMKilled means the kernel killed it for going over. Leave headroom for non-heap memory, then watch real usage before tuning further.`},
-{title:`Running but never ready`,
+{id:'devops-d-04',title:`Running but never ready`,
  symptom:`$ kubectl get pods
 NAME                       READY   STATUS    RESTARTS   AGE
 library-58d9c7b6f-k2l9z    0/1     Running   0          3m
@@ -763,7 +763,7 @@ Events:
 # but no spring-boot-starter-actuator                  # look here`,
  opts:[`Increase [[initialDelaySeconds]]`,`The readiness endpoint does not exist: Actuator is not on the classpath. Add [[spring-boot-starter-actuator]] (the probe groups then come with it)`,`Change the probe to TCP on port 80`,`Delete the pod`],ans:1,
  exp:`A 404 means the app is up and answering, just not on that path. Waiting longer would not help. With Actuator present, Boot exposes [[/actuator/health/readiness]] and [[/actuator/health/liveness]].`},
-{title:`Service with no endpoints`,
+{id:'devops-d-05',title:`Service with no endpoints`,
  symptom:`$ curl http://library/api/books
 curl: (7) Failed to connect to library port 80: Connection refused
 
@@ -781,7 +781,7 @@ spec:
       labels: { app: library-api }`,
  opts:[`The Service's selector matches no pods: [[app: library]] versus [[app: library-api]]. Make the labels agree`,`CoreDNS is down`,`The pods need a NodePort`,`The Service needs [[type: LoadBalancer]]`],ans:0,
  exp:`An empty endpoint list always points at selectors or readiness. Here the labels simply differ. Compare [[kubectl get pods --show-labels]] with the Service's selector.`},
-{title:`Pod stuck in Pending`,
+{id:'devops-d-06',title:`Pod stuck in Pending`,
  symptom:`$ kubectl describe pod library-74c8d9f6b-r7t5w
 Status:  Pending
 Events:
@@ -792,7 +792,7 @@ Events:
     memory: 512Mi`,
  opts:[`The image is still downloading`,`No node has 4 free CPUs to reserve. Lower the request to what the app really needs, or add bigger nodes`,`The namespace has no permissions`,`The liveness probe fails`],ans:1,
  exp:`The scheduler places pods by their requests, not their actual usage. A request larger than any node's free capacity means the pod waits forever. Base requests on observed usage.`},
-{title:`Slow image builds`,
+{id:'devops-d-07',title:`Slow image builds`,
  symptom:`Every CI build takes 9 minutes, and most of it is spent downloading Maven dependencies,
 even when only one Java file changed.`,
  file:`Dockerfile`,lang:`docker`,code:`FROM eclipse-temurin:21-jdk AS build
@@ -801,7 +801,7 @@ COPY . .                                   # look here
 RUN ./mvnw -B package -DskipTests`,
  opts:[`Use a bigger CI runner`,`The source is copied before dependencies are resolved, so every code change busts the cache. Copy [[pom.xml]] and run [[dependency:go-offline]] first, then copy [[src]]`,`Switch to Alpine`,`Remove [[-DskipTests]]`],ans:1,
  exp:`Layer caching follows instruction order. Separate the rarely changing dependency layer from the often changing source layer. In CI, also enable a build cache (for example the GitHub Actions cache backend for Buildx).`},
-{title:`Terraform state lock`,
+{id:'devops-d-08',title:`Terraform state lock`,
  symptom:`$ terraform apply
 Error: Error acquiring the state lock
 Lock Info:
@@ -812,7 +812,7 @@ Lock Info:
  file:`Terminal`,lang:`sh`,code:`terraform apply                           # look here`,
  opts:[`Delete the state file and apply again`,`Another apply holds the lock, here a CI run. Wait for it, or confirm that run is dead, and only then use [[terraform force-unlock <ID>]]`,`Run [[terraform init -upgrade]]`,`Add [[-lock=false]] to every command`],ans:1,
  exp:`The lock stops two applies from writing state at the same time. Forcing it while the other run is still going can corrupt state or the real infrastructure. Check who holds it first.`},
-{title:`Restarts under load`,
+{id:'devops-d-09',title:`Restarts under load`,
  symptom:`During a database slowdown, every pod restarted within a minute,
 and the service was down far longer than the database was.`,
  file:`k8s/app.yaml`,lang:`yaml`,code:`livenessProbe:
@@ -821,7 +821,7 @@ and the service was down far longer than the database was.`,
   failureThreshold: 2`,
  opts:[`The liveness probe uses the full health endpoint, which includes the database check, so a slow database made Kubernetes restart healthy pods. Point liveness at [[/actuator/health/liveness]] and keep dependency checks in readiness`,`The pods need more replicas`,`The CPU limit is too low`,`The database needs a liveness probe`],ans:0,
  exp:`Liveness must fail only when restarting would help. Restarting every pod during a dependency outage adds cold starts on top of the outage. Readiness can safely reflect dependencies.`},
-{title:`Green locally, red in CI`,
+{id:'devops-d-10',title:`Green locally, red in CI`,
  symptom:`Integration tests pass on every developer laptop but fail in CI:
 
 org.postgresql.util.PSQLException: Connection to localhost:5432 refused.`,

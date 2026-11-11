@@ -1,0 +1,71 @@
+{
+  "name": "Spring and Spring Boot",
+  "slug": "spring",
+  "sub": "One subject, four ways in. Read the ideas, build an API, answer interview-style questions, then debug broken apps. Written for Spring Boot 3 and later: Java 17+ and jakarta.* imports.",
+  "palette": {
+    "light": [
+      "--bg:#F1F5F3; --surface:#FFFFFF; --ink:#13211C; --muted:#4F625B; --line:#D2DDD8;",
+      "--accent:#1B7F55; --on-accent:#FFFFFF; --tint:#E3F1EA; --tag:#13654A;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0E1B17; --code-head:#16282A; --code-ink:#DCE9E4; --code-dim:#9DB5AC;",
+      "--t-a:#7FD4A6; --t-k:#8FB4FF; --t-s:#F2C879; --t-c:#7C988F; --t-n:#E8A0B8;"
+    ],
+    "dark": [
+      "--bg:#0B1512; --surface:#121F1B; --ink:#E3EFEA; --muted:#97ABA3; --line:#25372F;",
+      "--accent:#4CC38A; --on-accent:#06130E; --tint:#133027; --tag:#6FDCA8;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#08100D; --code-head:#101E1D;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Ten short concepts. Each has a plain explanation, a CS analogy, code, and the line to say when an interviewer asks.",
+    "build": "Build a small Library API in eight steps. Each step shows the code and what Spring does for you behind it.",
+    "quiz": "Fifteen interview-style questions. Pick an answer to see why.",
+    "debug": "Seven broken apps. Read the symptom and find the root cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "CS analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (shape of the output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug broken apps",
+  "verdicts": [
+    "Ready to answer these in an interview.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Staff engineer",
+    "Senior engineer",
+    "Mid-level engineer",
+    "Junior engineer"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One POST /orders through a Spring Boot app, message by message: embedded Tomcat, the DispatcherServlet, argument binding and validation, the controller, the transactional service proxy and Postgres, then the response. It follows the bakery order service from the Spring lesson; the Library API from the Lab works the same way. Built with the NthView Sequence view."
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "name": "Better English",
+  "slug": "better-english",
+  "sub": "One subject, four ways in. Read the rules, rewrite a rough email step by step, answer quick-fire questions, then fix real sentences. Covers grammar, sentence structure, richer phrasing and clearer speaking.",
+  "palette": {
+    "light": [
+      "--bg:#F5F4F7; --surface:#FFFFFF; --ink:#1E1A24; --muted:#5E5868; --line:#DDD8E3;",
+      "--accent:#B0306A; --on-accent:#FFFFFF; --tint:#FBE8F0; --tag:#8E2455;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#FFFFFF; --code-head:#F0ECF4; --code-ink:#1E1A24; --code-dim:#5E5868;",
+      "--t-a:#B0306A; --t-k:#6A3FA0; --t-s:#17724C; --t-c:#7B7488; --t-n:#B3261E;"
+    ],
+    "dark": [
+      "--bg:#141018; --surface:#1D1824; --ink:#F1ECF5; --muted:#ABA3B8; --line:#342C40;",
+      "--accent:#F58FB8; --on-accent:#2B0716; --tint:#3A1426; --tag:#F7A9C9;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#1D1824; --code-head:#271F30; --code-ink:#F1ECF5; --code-dim:#ABA3B8;"
+    ]
+  },
+  "tabs": {
+    "build": "Rewrite",
+    "debug": "Fix it"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Ten short topics. Each has a plain explanation, before-and-after examples, a CS analogy, and a rule of thumb to remember.",
+    "build": "Improve one rough status email in eight passes. Each pass fixes one kind of problem, and the last one makes it ready to say aloud.",
+    "quiz": "Fifteen quick-fire questions. Pick an answer to see why.",
+    "debug": "Seven real sentences that need work. Choose the best fix. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Rewrite",
+  "debugHeading": "Fix it",
+  "tags": {
+    "analogy": "CS analogy",
+    "say": "Rule of thumb",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Start rewriting",
+  "terminalCaption": "Terminal (shape of the output)",
+  "debugPrompt": "choose the best fix",
+  "evidenceCaption": null,
+  "quizLink": "Fix more sentences",
+  "verdicts": [
+    "Ready to use these in meetings and interviews.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Polished communicator",
+    "Fluent",
+    "Confident",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "mark",
+  "embeds": [
+    {
+      "view": "courier",
+      "key": "town",
+      "label": "Town",
+      "after": "debug",
+      "json": "courier.json",
+      "heading": "Town",
+      "lead": "A cosy 3D game: you are the courier of Clearwater, where each resident is one habit of clear workplace English. Deliver letters, solve parcels, sort the post and write a status email. Walk with the arrow keys or WASD, or drag on a phone. It needs internet once to load its 3D engine. Built with the NthView Courier view."
+    }
+  ]
+}
