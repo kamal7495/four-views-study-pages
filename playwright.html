@@ -3317,22 +3317,22 @@ var QUIZ=[
 {id:'playwright-q-01',short:`Auto-waiting before a click`,
  q:`The Save button is disabled for the first second and then becomes enabled. What does this line do?`,
  file:`save.spec.ts`,code:`await page.getByRole('button', { name: 'Save' }).click();`,
- opts:[`Fails immediately because the button is disabled`,`Waits until the button is enabled and actionable, then clicks, within the timeout`,`Clicks the disabled button anyway`,`Skips the click and continues`],ans:1,
+ opts:["It fails immediately, because a disabled button is not actionable","It waits until the button is enabled, then clicks, within the timeout","It clicks the disabled button anyway and the app ignores the event","It skips the click, logs a warning about the disabled button and continues with the next step"],ans:1,
  exp:`Actions auto-wait for the element to be attached, visible, stable, enabled and able to receive events. If that does not happen before the timeout, the action fails with a log of what it was waiting for.`},
 {id:'playwright-q-02',short:`Reading then asserting`,
  q:`Why is this assertion flaky on a slow machine?`,
  file:`saved.spec.ts`,code:`await page.getByRole('button', { name: 'Save' }).click();
 expect(await page.getByText('Saved').isVisible()).toBe(true);`,
- opts:[`[[isVisible()]] answers once, immediately, and the plain [[expect]] never retries`,`[[getByText]] is case sensitive`,`[[toBe]] cannot compare booleans`,`The click is not awaited`],ans:0,
+ opts:["[[isVisible()]] answers once, immediately, and a plain [[expect]] never retries","[[getByText]] is case sensitive, so the text never matches once the page has re-rendered","[[toBe]] cannot compare booleans and always reports a failure","The click is not awaited, so the assertion runs before the request"],ans:0,
  exp:`[[isVisible()]] returns the current state without waiting, and a plain [[expect]] on that value cannot retry. Use [[await expect(page.getByText('Saved')).toBeVisible()]], which keeps checking until the timeout.`},
 {id:'playwright-q-03',short:`Strict mode`,
  q:`The page has three Delete buttons. What does this do?`,
  file:`delete.spec.ts`,code:`await page.getByRole('button', { name: 'Delete' }).click();`,
- opts:[`Clicks the first Delete button`,`Throws a strict mode violation because the locator matches three elements`,`Clicks all three buttons`,`Clicks the last Delete button`],ans:1,
+ opts:["It clicks the first Delete button, in document order, and logs that others matched","It throws a strict mode violation because the locator matches three elements","It clicks all three buttons, one after another, in document order","It clicks the last Delete button, the most recently rendered one"],ans:1,
  exp:`Locators are strict for actions. If one resolves to several elements, Playwright throws and lists them instead of guessing. Narrow the locator, or use [[.first()]] or [[.nth()]] when you really mean one of many.`},
 {id:'playwright-q-04',short:`Isolation between tests`,
  q:`Test A logs in. Test B is in the same file and runs next. Is B logged in?`,
- opts:[`Yes, tests in one file share a browser context`,`No: each test gets a fresh browser context. Share the login through [[storageState]]`,`Yes, if [[workers]] is 1`,`Only in Chromium`],ans:1,
+ opts:["Yes: tests in one file share a browser context by default, so the session carries over","No: each test gets a fresh context; share the login with [[storageState]]","Yes, as long as [[workers]] is set to 1 so the tests run in order","Only in Chromium, which keeps cookies across contexts in one process"],ans:1,
  exp:`A new context is created for every test, with its own cookies and storage. This is what makes tests independent and parallel-safe. Log in once in a setup project and reuse the saved state.`},
 {id:'playwright-q-05',short:`Route precedence`,
  q:`A test registers [[page.route('**/api/books', ...)]] in [[beforeEach]] and again inside the test body for the same URL. Which handler answers?`,
@@ -3340,14 +3340,14 @@ expect(await page.getByText('Saved').isVisible()).toBe(true);`,
  exp:`Routes are matched in reverse order of registration, so the most recent matching route takes precedence. That is why a test can override a default mock from [[beforeEach]].`},
 {id:'playwright-q-06',short:`trace: on-first-retry`,
  q:`The config has [[retries: 2]] and [[trace: 'on-first-retry']]. When is a trace recorded?`,
- opts:[`For every test run`,`Only when a failed test is retried, for that retry`,`Only when the whole suite fails`,`Never in CI`],ans:1,
+ opts:["For every test run, so a trace is always available in the report","Only when a failed test is retried, for that retry","Only when the whole suite fails, as a single trace for the run","Never in CI, because traces are only recorded in UI mode"],ans:1,
  exp:`Tracing everything slows runs and fills disks. [[on-first-retry]] records a trace only on the first retry of a failed test, which is exactly when you want to see what happened.`},
 {id:'playwright-q-07',short:`Locators do not go stale`,
  q:`A locator is stored in a variable. The framework then re-renders and replaces the button. What happens on [[await addButton.click()]]?`,
  file:`add.spec.ts`,code:`const addButton = page.getByRole('button', { name: 'Add' });
 // ...the app re-renders and replaces the button element...
 await addButton.click();`,
- opts:[`A stale element error, as with a held DOM reference`,`It finds and clicks the new button, because the locator re-queries on every action`,`It clicks the old, detached element`,`It always times out`],ans:1,
+ opts:["A stale element error, as with a held DOM reference in Selenium, because the node was replaced","It clicks the new button, because the locator re-queries on every action","It clicks the old, detached element, which has no effect on the page","It always times out, because the first element it found has gone"],ans:1,
  exp:`A locator is a recipe for finding an element, not a reference to one. Each action runs the query again, so replaced elements are not a problem.`},
 {id:'playwright-q-08',short:`Default timeouts`,
  q:`What are the default timeouts for a test and for a single [[expect]] assertion?`,
@@ -3355,23 +3355,23 @@ await addButton.click();`,
  exp:`The default test timeout is 30 seconds and the default [[expect]] timeout is 5 seconds. Both are configurable globally or per test. Raising them hides slow or broken behavior, so look at the trace before changing them.`},
 {id:'playwright-q-09',short:`Parallelism defaults`,
  q:`Two spec files with ten tests each run with several workers and default settings. How are they scheduled?`,
- opts:[`All 20 tests run in parallel`,`The files run in parallel, and the tests inside each file run in order in one worker`,`Everything runs one test at a time`,`Tests run in random order within a single worker`],ans:1,
+ opts:["All 20 tests run in parallel, one worker per test","The files run in parallel; tests inside a file run in order in one worker","Everything runs one test at a time, in a single worker","Tests run in random order within a single worker, file by file, unless a seed is set"],ans:1,
  exp:`By default Playwright parallelizes across files. Set [[fullyParallel: true]] to also parallelize tests within a file, which is safe because each test has its own context and should own its data.`},
 {id:'playwright-q-10',short:`Waiting for a toast`,
  q:`After clicking Save, which is the recommended way to wait for the "Saved" toast?`,
- opts:[`[[await page.waitForTimeout(2000)]]`,`[[await page.waitForLoadState('networkidle')]]`,`[[await expect(page.getByText('Saved')).toBeVisible()]]`,`A [[while]] loop that polls [[isVisible()]]`],ans:2,
+ opts:["[[await page.waitForTimeout(2000)]] after clicking Save","[[await page.waitForLoadState('networkidle')]] after clicking Save","[[await expect(page.getByText('Saved')).toBeVisible()]]","A [[while]] loop that polls [[isVisible()]] until it returns true"],ans:2,
  exp:`A web-first assertion waits for exactly the condition you care about. Fixed sleeps are either wasteful or flaky, and [[networkidle]] is discouraged because it depends on unrelated background traffic.`},
 {id:'playwright-q-11',short:`Named steps`,
  q:`What does wrapping actions in [[await test.step('Log in', async () => { ... })]] give you?`,
- opts:[`Faster execution`,`A named group in the report and trace, so a failure shows which step broke`,`Retries for that block only`,`A new browser context for the block`],ans:1,
+ opts:["Faster execution, because the steps inside the block share one set of resolved locators","A named group in the report and trace, so a failure shows which step broke","Retries for that block only, independent of the test's retry setting","A new browser context for the block, isolating it from earlier steps"],ans:1,
  exp:`Steps are labels for reporting. The HTML report and the trace viewer show the step tree, which makes a long test's failure easy to place. They do not change timing, retries or isolation.`},
 {id:'playwright-q-12',short:`Screenshot baselines`,
  q:`A [[toHaveScreenshot]] test passes on a Mac laptop but fails on Linux CI, with small differences everywhere. What is the most likely cause?`,
- opts:[`A bug in the app`,`Fonts and rendering differ between operating systems, so the baseline came from a different platform`,`The test timeout is too short`,`A missing [[await]]`],ans:1,
+ opts:["A bug in the app that only shows up on the CI runner, where the layout differs from the laptop","Fonts and rendering differ between operating systems, so the baseline is from another platform","The test timeout is too short for the screenshot to be captured","A missing [[await]] before the screenshot assertion in the test"],ans:1,
  exp:`Baselines are platform-specific. Create and compare them in the same environment, usually the CI Docker image, rather than on a developer machine.`},
 {id:'playwright-q-13',short:`Soft assertions`,
  q:`What does [[expect.soft(locator).toHaveText('Saved')]] do when it fails?`,
- opts:[`Stops the test immediately`,`Records the failure, lets the test carry on, and marks the test failed at the end`,`Retries the whole test`,`Ignores the failure`],ans:1,
+ opts:["It stops the test immediately, like a normal assertion, and reports the first failure","It records the failure, lets the test carry on, and fails it at the end","It retries the whole test once before reporting the failure","It ignores the failure and reports the test as passed with a warning"],ans:1,
  exp:`Soft assertions collect several failures in one run, which helps when checking many fields on a page. The test still fails. Use plain [[expect]] when later steps make no sense after a failure.`},
 {id:'playwright-q-14',short:`Running tagged tests`,
  q:`Some tests are declared with [[{ tag: '@smoke' }]]. How do you run only those?`,
@@ -3384,7 +3384,7 @@ await addButton.click();`,
 await page.getByRole('button', { name: 'Add book' }).click();
 const response = await responsePromise;
 expect(response.status()).toBe(201);`,
- opts:[`Yes: start waiting before the click, then await after it`,`No: [[waitForResponse]] must be awaited before the click`,`No: use [[page.waitForTimeout]] instead`,`No: tests cannot read responses`],ans:0,
+ opts:["Yes: start waiting before the click, then await after it","No: [[waitForResponse]] must be awaited before the click","No: use [[page.waitForTimeout]] instead and check afterwards","No: tests cannot read responses, only intercept requests"],ans:0,
  exp:`Awaiting [[waitForResponse]] before the click would wait forever, because the click never happens. Creating the promise first, acting, then awaiting means a fast response cannot slip past.`}
 ];
 
@@ -3400,7 +3400,7 @@ getByRole('button', { name: 'Delete' }) resolved to 3 elements:
   await page.goto('/');
   await page.getByRole('button', { name: 'Delete' }).click();   // look here
 });`,
- opts:[`The locator matches every row. Narrow it to one row: [[page.getByRole('row', { name: 'Dune' }).getByRole('button', { name: 'Delete' })]]`,`Add [[{ force: true }]] to the click`,`Wrap the click in [[try/catch]]`,`Increase the test timeout`],ans:0,
+ opts:["The locator matches every row, so strict mode refuses to pick one","Add [[{ force: true }]] to the click so Playwright skips the actionability checks","Wrap the click in [[try/catch]] and retry it until one row accepts it","Increase the test timeout so the locator has time to settle on one element"],ans:0,
  exp:`Strictness is protecting you from clicking the wrong row. Scope the locator to the row you mean. Use [[.first()]] only when any match will do.`},
 {id:'playwright-d-02',title:`Timeout on a click`,
  symptom:`Error: locator.click: Test timeout of 30000ms exceeded.
@@ -3412,7 +3412,7 @@ test('submits the form', async ({ page }) => {
   await page.goto('/contact');
   await page.getByRole('button', { name: 'Submit' }).click();   // look here
 });`,
- opts:[`No element has the accessible name "Submit" because the button says "Save". Fix the name, using codegen or the trace to see what the page exposes`,`Raise the test timeout to 120000`,`Use [[page.waitForTimeout(5000)]] first`,`Add [[{ force: true }]]`],ans:0,
+ opts:["No element has the accessible name \"Submit\"; the button says \"Save\"","Raise the test timeout to 120000 so slow rendering can finish","Use [[page.waitForTimeout(5000)]] first so the button has time to appear","Add [[{ force: true }]] so the click goes ahead without waiting for the button"],ans:0,
  exp:`The call log says what Playwright waited for: a button named Submit that never appeared. The fix is the locator, not the timeout. UI mode and the trace viewer show the page's real accessible names.`},
 {id:'playwright-d-03',title:`Flaky on CI`,
  symptom:`Passes on a laptop. On CI it fails about one run in five:
@@ -3424,7 +3424,7 @@ Received: false`,
   await page.getByRole('button', { name: 'Save' }).click();
   expect(await page.getByText('Saved').isVisible()).toBe(true);   // look here
 });`,
- opts:[`[[isVisible()]] answers once, immediately. Use [[await expect(page.getByText('Saved')).toBeVisible()]], which retries`,`Add [[waitForTimeout(5000)]] before the check`,`Set [[retries: 10]] in CI`,`Add [[page.reload()]] after the click`],ans:0,
+ opts:["[[isVisible()]] answers once, immediately, so it never sees the later update","Add [[waitForTimeout(5000)]] before the check so the save has time to finish","Set [[retries: 10]] in CI so one of the attempts catches the message","Add [[page.reload()]] after the click so the saved state is rendered"],ans:0,
  exp:`CI is slower, so the toast sometimes appears after the single check. A web-first assertion removes the timing guess. Retries and sleeps would only hide the race.`},
 {id:'playwright-d-04',title:`Tests depend on each other`,
  symptom:`The suite passes in file order. Running one test alone fails:
@@ -3441,7 +3441,7 @@ test('deletes the todo', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Delete Buy milk' }).click();   // relies on the test above
 });`,
- opts:[`The second test relies on state from the first. Make each test create its own data, through a fixture or the API`,`Set [[workers: 1]] so the order is guaranteed`,`Rename the tests so they sort correctly`,`Share one page between the two tests`],ans:0,
+ opts:["The second test relies on state that the first test created","Set [[workers: 1]] so the order is guaranteed and the state is there","Rename the tests so they sort correctly and run in the intended order","Share one page between the two tests so the state carries over"],ans:0,
  exp:`Every test gets a fresh context, and the runner may run tests alone, in parallel, or in another order. Independent tests that build their own data are reliable under all of those.`},
 {id:'playwright-d-05',title:`Logged out in every test`,
  symptom:`The second test lands on the login page even though the first test logged in.`,
@@ -3453,7 +3453,7 @@ test('deletes the todo', async ({ page }) => {
 test('opens the dashboard', async ({ page }) => {
   await page.goto('/dashboard');   // redirected to /login
 });`,
- opts:[`Each test has its own browser context, so the login does not carry over. Log in once in a setup project and reuse [[storageState]]`,`Add [[test.describe.serial]]`,`Set [[workers: 1]]`,`Call [[page.context().clearCookies()]]`],ans:0,
+ opts:["Each test has its own browser context, so the login does not carry over","Add [[test.describe.serial]] so the tests share the first test's session","Set [[workers: 1]] so all tests run in the same logged-in browser","Call [[page.context().clearCookies()]] before the login to reset the session"],ans:0,
  exp:`Cookies and storage live in the context, and each test gets a new one. The supported pattern is a setup project that saves a storage state file, which other projects load.`},
 {id:'playwright-d-06',title:`Missing await`,
  symptom:`The test passes in under 100 ms, even when the Save button is broken.
@@ -3463,7 +3463,7 @@ Sometimes it fails with: Target page, context or browser has been closed.`,
   page.getByRole('button', { name: 'Save' }).click();    // look here
   expect(page.getByText('Saved')).toBeVisible();          // and here
 });`,
- opts:[`The click and the assertion are not awaited, so the test finishes before they run. Await both, and lint for floating promises`,`[[toBeVisible]] must be replaced with [[isVisible]]`,`The test needs [[test.slow()]]`,`Use [[page.waitForTimeout]] after the click`],ans:0,
+ opts:["The click and the assertion are not awaited, so the test ends before they run","[[toBeVisible]] must be replaced with [[isVisible]] for synchronous checks","The test needs [[test.slow()]] to triple the timeout for the assertion","Use [[page.waitForTimeout]] after the click so the assertion runs once the page has settled"],ans:0,
  exp:`Every Playwright action and web-first assertion returns a promise. Without [[await]] the test function ends first and the browser closes underneath them. A lint rule for missing awaits catches this before it runs.`},
 {id:'playwright-d-07',title:`Browser not installed`,
  symptom:`Error: browserType.launch: Executable doesn't exist at
@@ -3476,7 +3476,7 @@ Please run the following command to download new browsers:
   - uses: actions/checkout@v4
   - run: npm ci
   - run: npx playwright test        # look here`,
- opts:[`The browsers were never downloaded on this machine. Add [[npx playwright install --with-deps]] before running the tests`,`Upgrade Node.js`,`Add [[retries: 2]]`,`Switch the project to [[firefox]]`],ans:0,
+ opts:["The browsers were never downloaded on this machine","Upgrade Node.js; this Playwright version needs a newer runtime","Add [[retries: 2]] so the browser has a second chance to launch","Switch the project to [[firefox]], which ships with the package"],ans:0,
  exp:`The npm package does not include the browser binaries. A new CI machine needs [[npx playwright install]], and [[--with-deps]] also installs the system libraries the browsers depend on.`}
 ];
 

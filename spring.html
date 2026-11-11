@@ -2917,6 +2917,7 @@ var repository = new BookRepository(dataSource);
 var service    = new BookService(repository);
 var controller = new BookController(service);
 // ...and you still own threads, config files and shutdown`}],
+ fin:`Trading and collateral services are object graphs with dozens of integrations (pricing, custodians, Calypso adapters). Letting the container own construction is what makes them testable: a reviewer should see constructors that declare collaborators, not code that builds them.`,
  say:'IoC means the framework creates and wires my objects. Dependency injection is how it hands them to me.'},
 
 {id:'beans',short:'Beans',title:'Beans and the container',
@@ -2932,6 +2933,7 @@ class AppConfig {
         return Clock.systemUTC();   // library type, so no annotation on the class itself
     }
 }`}],
+ fin:`In a bank the classes you do not own are the ones that matter most: JDBC drivers, HTTP clients to the custodian, Kafka producers. Each becomes a [[@Bean]] with its timeouts and credentials set in one place, which is also where auditors will look.`,
  say:'@Component for my own classes, @Bean for classes I do not own.'},
 
 {id:'di',short:'Injection',title:'Dependency injection',
@@ -2952,6 +2954,7 @@ public class InvoiceService {
 
 // In a unit test, no Spring at all:
 var service = new InvoiceService(new FakeTaxClient());`}],
+ fin:`Constructor injection is what lets you unit-test a margin calculation with a fake repository and a fixed clock, no container needed. Field injection hides dependencies and is the usual reason a service cannot be tested without Spring.`,
  say:'I use constructor injection because dependencies are explicit, final and testable without a container.'},
 
 {id:'scope',short:'Scope',title:'Scope and lifecycle',
@@ -2971,6 +2974,7 @@ public class PriceCache {
     @PreDestroy
     void flush() { /* runs on shutdown */ }
 }`}],
+ fin:`A mutable field on a singleton is a classic production incident in trading systems: a cached rate or a running total shared across requests. Review every field on a [[@Service]]; it should be final and stateless.`,
  say:'Singleton beans are shared across requests, so a mutable field is a concurrency bug.'},
 
 {id:'proxy',short:'Proxies',title:'Proxies and AOP',
@@ -2992,6 +2996,7 @@ public class PriceCache {
         }
     }
 }`}],
+ fin:`[[@Transactional]] decides whether a trade and its ledger entry commit together. Self-invocation silently removes that guarantee, which is exactly the kind of bug a reconciliation finds months later. Chapter 4 of the Spring lesson is a worked case.`,
  say:'Transactions are applied by a proxy, so a self-invocation bypasses them.'},
 
 {id:'web',short:'Web',title:'A web request, end to end',
@@ -3012,6 +3017,7 @@ class BookController {
         return service.get(id);         // the returned object is serialized to JSON
     }
 }`}],
+ fin:`Every input that reaches a controller from a desk tool or a counterparty API is untrusted: validate with [[@Valid]], return [[ProblemDetail]] for errors, and never let a stack trace or an entity leak into a response.`,
  say:'@RestController is @Controller plus @ResponseBody, so return values are written to the response body.'},
 
 {id:'boot',short:'Boot',title:'What Spring Boot adds',
@@ -3040,6 +3046,7 @@ class DataSourceSketch {
         // build from spring.datasource.* properties
     }
 }`}],
+ fin:`Auto-configuration is why a Boot service starts with sensible defaults, and why a surprising bean sometimes appears. Run with [[--debug]] to read the condition evaluation report before overriding anything in a regulated system.`,
  say:'@SpringBootApplication scans from its own package downward and enables auto-configuration that backs off when I define my own bean.'},
 
 {id:'startup',short:'Startup',title:'What happens when main() runs',
@@ -3054,6 +3061,7 @@ class DataSourceSketch {
  codes:[{file:'Console (shape of the output)',lang:'log',code:`Starting LibraryApplication using Java 21
 Tomcat initialized with port 8080 (http)
 Started LibraryApplication in 2.1 seconds`}],
+ fin:`Startup failures in a deployment pipeline almost always trace to scanning, auto-configuration or a missing bean. Knowing the four phases turns a wall of stack trace into a five-minute fix during a release window.`,
  say:'Scan, auto-configure, create beans, start the server. A failure at startup almost always points to one of those four.'},
 
 {id:'config',short:'Config',title:'Configuration and profiles',
@@ -3077,6 +3085,7 @@ class LoanPolicy {
         this.maxLoanDays = maxLoanDays;
     }
 }`}],
+ fin:`Secrets and environment-specific values (database URLs, custodian endpoints, API keys) must come from the environment or a vault, never from a packaged file. Profiles keep dev, UAT and production configuration separate and reviewable.`,
  say:'Environment variables beat packaged properties, which is how the same jar runs unchanged in every environment.'},
 
 {id:'data',short:'Data',title:`Data access and transactions`,
@@ -3108,6 +3117,7 @@ public class AuthorService {
         author.setName(name);          // no save(): the change is flushed at commit
     }
 }`}],
+ fin:`Money and positions live in the database, so transaction boundaries, dirty checking and N+1 queries decide both correctness and the 09:00 batch's runtime. Put [[@Transactional]] on the service method that represents one business action.`,
  say:`I put @Transactional on service methods, rely on dirty checking inside the transaction, and fetch associations explicitly to avoid N+1 queries.`}
 ];
 
@@ -3314,7 +3324,7 @@ BUILD SUCCESS`}}
 var QUIZ=[
 {id:'spring-q-01',short:'What @SpringBootApplication contains',
  q:'Which of these is NOT part of [[@SpringBootApplication]]?',
- opts:['[[@ComponentScan]]','[[@EnableAutoConfiguration]]','[[@SpringBootConfiguration]]','[[@EnableTransactionManagement]]'],ans:3,
+ opts:["[[@ComponentScan]] with a base package set","[[@EnableAutoConfiguration]] on the main class","[[@SpringBootConfiguration]] on the main class","[[@EnableTransactionManagement]]"],ans:3,
  exp:'[[@SpringBootApplication]] combines [[@SpringBootConfiguration]] (a [[@Configuration]]), [[@EnableAutoConfiguration]] and [[@ComponentScan]]. Transaction management is switched on by an auto-configuration, not by the annotation itself.'},
 {id:'spring-q-02',short:'Circular constructor dependency',
  q:'What happens at startup with Spring Boot 2.6 or newer and default settings?',
@@ -3323,11 +3333,11 @@ class A { A(B b) { } }
 
 @Service
 class B { B(A a) { } }`,
- opts:['It starts, and Spring injects half-built beans','It fails to start with a circular reference error','It starts and fails on the first request','It starts, and B quietly becomes a prototype'],ans:1,
+ opts:["It starts, and Spring injects half-built beans into both","It fails to start with a circular reference error","It starts, then fails on the first request that uses A","It starts, and B is quietly switched to prototype scope"],ans:1,
  exp:'Boot 2.6 turned circular references off by default ([[spring.main.allow-circular-references=false]]). A constructor cycle can never resolve anyway, because neither object can be built first. Fix the design by extracting the shared logic into a third bean.'},
 {id:'spring-q-03',short:'Two beans, one type',
  q:'Two beans implement [[PaymentGateway]]: [[StripeGateway]] and [[PaypalGateway]]. A service takes a [[PaymentGateway gateway]] constructor parameter. Neither bean is [[@Primary]] and there is no [[@Qualifier]]. What happens?',
- opts:['Spring picks the one that comes first alphabetically','Spring picks the one declared first in the source file','Startup fails with [[NoUniqueBeanDefinitionException]]','Both are injected as a list automatically'],ans:2,
+ opts:["Spring picks the one that comes first alphabetically","Spring picks the one declared first in the source file","Startup fails with [[NoUniqueBeanDefinitionException]]","Both are injected as a [[List]] without any extra configuration"],ans:2,
  exp:'Spring cannot choose between two candidates and fails. Fix it with [[@Primary]] on one bean, [[@Qualifier]] at the injection point, or by injecting [[List<PaymentGateway>]] when you want all of them. (Spring can fall back to matching the parameter name against a bean name, but [[gateway]] matches neither.)'},
 {id:'spring-q-04',short:'Shared state in a singleton',
  q:'Several users call [[next()]] at the same time across many requests. Which statement is true?',
@@ -3339,7 +3349,7 @@ public class Counter {
         return ++count;
     }
 }`,
- opts:['Each request gets its own [[Counter]], so every user sees 1','There is one shared [[Counter]], and [[++count]] is not atomic, so updates can be lost','Spring synchronizes singleton methods automatically','The first call creates the bean and later calls fail'],ans:1,
+ opts:["Each request gets its own [[Counter]], so every user sees 1 and totals are never shared","One shared [[Counter]], and [[++count]] is not atomic, so updates can be lost","Spring synchronizes every singleton method, so the count is exact but requests queue","The first call creates the bean; later calls fail because the scope is already fixed"],ans:1,
  exp:'Beans are singletons by default, so every request thread shares the same instance. The increment is a read-modify-write, which is a race condition. Use [[AtomicInteger]] or keep state out of singleton beans.'},
 {id:'spring-q-05',short:'Self-invocation and @Transactional',
  q:'A controller calls [[orderService.placeOrder(o)]]. [[audit.log]] throws a [[RuntimeException]]. What happens to the saved order?',
@@ -3356,7 +3366,7 @@ public class OrderService {
         audit.log(o);                  // throws RuntimeException
     }
 }`,
- opts:['It is rolled back, because [[save]] is [[@Transactional]]','It stays persisted: the self-call skips the proxy, so only the repository\'s own transaction applied','It is rolled back, because [[placeOrder]] is public','Spring throws [[IllegalStateException]] about nested transactions'],ans:1,
+ opts:["It is rolled back, because [[save]] is [[@Transactional]] and the exception propagates through it","It stays persisted: the self-call skips the proxy, so only the repository's transaction applied","It is rolled back, because [[placeOrder]] is public and public methods are proxied by default","Spring throws [[IllegalStateException]] because a transaction was nested inside another one"],ans:1,
  exp:'[[@Transactional]] works through a proxy. [[placeOrder]] calls [[save]] on [[this]], so the proxy never sees the call. [[repo.save]] commits in its own transaction. Put the transactional method on another bean, or annotate [[placeOrder]].'},
 {id:'spring-q-06',short:'Rollback rules',
  q:'What happens to the row saved by [[repo.save]]?',
@@ -3365,11 +3375,11 @@ public void load(File f) throws IOException {
     repo.save(new Row(f.getName()));
     throw new IOException("disk full");
 }`,
- opts:['It is rolled back, because any exception rolls back','It is committed: by default only unchecked exceptions and Errors trigger a rollback','It is rolled back only if the method is private','It depends on the isolation level'],ans:1,
+ opts:["It is rolled back, because any exception thrown from a transactional method rolls back","It is committed: by default only unchecked exceptions and Errors trigger a rollback","It is rolled back only if the method is private, because private methods bypass the proxy","It depends on the isolation level configured on the [[@Transactional]] annotation"],ans:1,
  exp:'The default rule rolls back on [[RuntimeException]] and [[Error]]. For a checked exception, add [[rollbackFor = IOException.class]].'},
 {id:'spring-q-07',short:'Property precedence',
  q:'[[application.properties]] sets [[server.port=8080]]. The app starts with the environment variable [[SERVER_PORT=9090]]. Which port does it use?',
- opts:['8080, because the file is loaded first','9090, because environment variables override packaged properties','Startup fails with a duplicate property error','A random port'],ans:1,
+ opts:["8080, because the packaged file is loaded first and wins","9090, because environment variables override packaged properties","Startup fails with a duplicate property error for [[server.port]]","A random port, because the two sources conflict and Boot falls back"],ans:1,
  exp:'Environment variables outrank [[application.properties]], and relaxed binding maps [[SERVER_PORT]] to [[server.port]]. A command-line [[--server.port=7070]] would beat both.'},
 {id:'spring-q-08',short:'Field injection and new',
  q:'What does [[new ReportService().count()]] do?',
@@ -3386,21 +3396,21 @@ public class ReportService {
 
 // elsewhere:
 int n = new ReportService().count();`,
- opts:['Works, because Spring intercepts [[new]] for annotated classes','Throws [[NullPointerException]]: only container-created beans get injection','Compile error','Returns 0'],ans:1,
+ opts:["It works, because Spring intercepts [[new]] for annotated classes","It throws [[NullPointerException]]: only container-created beans get injection","It fails to compile, because [[@Service]] classes cannot be instantiated directly","It returns 0, because the uninjected repository behaves as an empty store"],ans:1,
  exp:'Spring injects only into objects it creates. An instance made with [[new]] is a plain object, so [[repo]] stays null. Constructor injection would have made this a compile error, which is a good reason to prefer it.'},
 {id:'spring-q-09',short:'Auto-configuration backs off',
  q:'You declare your own [[DataSource]] bean. What does Boot\'s auto-configured [[DataSource]] do?',
- opts:['Creates a second one, so injection becomes ambiguous','Backs off, because its definition is conditional on a missing bean','Overwrites yours using [[spring.datasource.*]] values','Fails startup with a conflict'],ans:1,
+ opts:["It creates a second one, so injection of [[DataSource]] becomes ambiguous","It backs off, because its definition is conditional on a missing bean","It overwrites yours with one built from the [[spring.datasource.*]] values","It fails startup with a bean definition override conflict"],ans:1,
  exp:'Auto-configuration classes use conditions such as [[@ConditionalOnMissingBean]]. Define your own bean of the type and the default steps aside. This is how you customize Boot without fighting it.'},
 {id:'spring-q-10',short:'Component scan boundary',
  q:'What does [[GET /products]] return?',
  file:'Project layout',lang:'log',code:`com.acme.app.ShopApplication      @SpringBootApplication
 com.acme.web.ProductController    @RestController, GET /products`,
- opts:['200 with JSON','404: scanning starts in [[com.acme.app]], so the controller is never registered','500: duplicate mapping','Startup fails because no controller was found'],ans:1,
+ opts:["200 with JSON, because every [[@RestController]] on the classpath is registered","404: scanning starts in [[com.acme.app]], so the controller is never registered","500: duplicate mapping, because the controller is registered twice","Startup fails because Boot found no controller in the scanned packages"],ans:1,
  exp:'Component scanning covers the main class\'s package and its sub-packages only. [[com.acme.web]] is a sibling, so the controller is invisible. Move it under [[com.acme.app]] or set [[scanBasePackages]].'},
 {id:'spring-q-11',short:`Dirty checking`,
  q:`Inside a [[@Transactional]] method you load an entity and call [[setName("New")]], but never call [[save]]. What happens at commit?`,
- opts:[`The change is lost`,`Hibernate detects the change and writes an UPDATE at commit`,`An exception is thrown because [[save]] was not called`,`Only the in-memory object changes`],ans:1,
+ opts:["The change is lost, because nothing was saved before the method returned","Hibernate detects the change and writes an UPDATE at commit","An exception is thrown because [[save]] was not called before the commit","Only the in-memory object changes; the row is updated on the next read"],ans:1,
  exp:`An entity loaded inside a transaction is managed. At flush time Hibernate compares it with the state it loaded and issues the UPDATE itself. Outside a transaction, or for a detached entity, you would need [[save]].`},
 {id:'spring-q-12',short:`The N+1 problem`,
  q:`[[books]] is a lazy collection. How many SQL queries does this run?`,
@@ -3412,11 +3422,11 @@ for (Author a : authors) {
  exp:`One query loads the authors, then one more runs for each author the first time its lazy collection is touched: 1 + 50. A [[join fetch]] query, an [[@EntityGraph]] or a batch size loads the books together.`},
 {id:'spring-q-13',short:`REQUIRES_NEW`,
  q:`[[placeOrder()]] is [[@Transactional]] and calls [[auditService.log()]], a method on another bean annotated [[@Transactional(propagation = Propagation.REQUIRES_NEW)]]. Later, [[placeOrder]] throws a [[RuntimeException]]. What happens to the audit row?`,
- opts:[`It is rolled back with the order`,`It stays committed, because it ran in its own transaction`,`It is never written`,`Spring refuses to start a nested transaction`],ans:1,
+ opts:["It is rolled back together with the order, as part of one transaction","It stays committed, because it ran in its own transaction","It is never written, because the caller's rollback cancels the pending insert","Spring refuses to start a nested transaction and throws at the call"],ans:1,
  exp:`[[REQUIRES_NEW]] suspends the caller's transaction and runs a separate one that commits on its own. The order rolls back and the audit row survives. This only works because [[log]] is on another bean, so the call goes through that bean's proxy.`},
 {id:'spring-q-14',short:`Grouped configuration`,
  q:`You have six related settings under [[library.*]]. What does Spring Boot recommend for reading them?`,
- opts:[`Six [[@Value]] fields`,`One [[@ConfigurationProperties("library")]] record or class, bound and validated as a single object`,`Reading [[System.getenv]] directly`,`A constants class`],ans:1,
+ opts:["Six [[@Value]] fields, one per setting, each with its own default value in the annotation","One [[@ConfigurationProperties(\"library\")]] class, bound and validated as a unit","Reading [[System.getenv]] directly, so the values are never cached","A constants class with the six values and their defaults"],ans:1,
  exp:`[[@ConfigurationProperties]] binds a group of keys into one typed object, supports relaxed binding and validation, and keeps the names in one place. [[@Value]] is fine for one or two single values.`},
 {id:'spring-q-15',short:`Repository test slice`,
  q:`You want to test a repository's custom query against a real schema without starting the web layer. Which annotation fits?`,
@@ -3441,7 +3451,7 @@ public class StripeGateway implements PaymentGateway {   // look here
 public class CheckoutService {
     public CheckoutService(PaymentGateway gateway) { /* ... */ }
 }`,
- opts:['[[StripeGateway]] is not registered as a bean. It needs [[@Component]] or a [[@Bean]] method','[[CheckoutService]] needs [[@Autowired]] on its constructor','[[PaymentGateway]] must be an abstract class','The app needs [[@EnableAutoConfiguration]]'],ans:0,
+ opts:["[[StripeGateway]] is not registered as a bean","[[CheckoutService]] needs [[@Autowired]] on its constructor, because it has one parameter","[[PaymentGateway]] must be an abstract class, not an interface, to be injected","The app needs [[@EnableAutoConfiguration]] to detect the implementation"],ans:0,
  exp:'Spring only injects beans it knows about, and [[StripeGateway]] has no stereotype annotation. A single constructor needs no [[@Autowired]], and auto-configuration is already on.'},
 {id:'spring-d-02',title:'Ambiguous beans',
  symptom:`APPLICATION FAILED TO START
@@ -3458,7 +3468,7 @@ public class PaypalGateway implements PaymentGateway { }
 public class CheckoutService {
     public CheckoutService(PaymentGateway gateway) { }
 }`,
- opts:['Make both beans prototype scope','Mark one [[@Primary]] or inject with [[@Qualifier("stripeGateway")]]','Rename the interface','Remove [[@Component]] from both and call [[new]]'],ans:1,
+ opts:["Make both beans prototype scope so each injection gets a fresh instance","Mark one [[@Primary]] or inject with [[@Qualifier(\"stripeGateway\")]]","Rename the interface so the two implementations no longer share a type","Remove [[@Component]] from both and construct the one you want with [[new]]"],ans:1,
  exp:'Two candidates match one type. [[@Primary]] sets a default; [[@Qualifier]] picks by name at the injection point. Scope has nothing to do with it.'},
 {id:'spring-d-03',title:'Unmanaged object',
  symptom:`java.lang.NullPointerException: Cannot invoke "ReportRepository.findAll()"
@@ -3482,7 +3492,7 @@ class ReportService {
 
     String build() { return repo.findAll().toString(); }
 }`,
- opts:['Objects made with [[new]] are not managed, so nothing is injected. Inject [[ReportService]] into the controller instead','Add [[@Lazy]] to the field','Make [[repo]] static','Add [[@Scope("prototype")]] to the controller'],ans:0,
+ opts:["Objects made with [[new]] are not managed, so nothing is injected into them","Add [[@Lazy]] to the field so the repository is resolved on first use","Make [[repo]] static so the container can set it once for every instance","Add [[@Scope(\"prototype\")]] to the controller so each request builds the service"],ans:0,
  exp:'The container injects fields only into beans it creates. Ask for [[ReportService]] in the controller\'s constructor and Spring hands over a fully wired instance.'},
 {id:'spring-d-04',title:'Transaction that never starts',
  symptom:`No exception from Spring. The log shows no transaction activity,
@@ -3499,7 +3509,7 @@ class ImportService {
         rows.forEach(repo::save);      // throws on row 3
     }
 }`,
- opts:['[[@Transactional]] only works on interfaces','The method is private and called from inside the class, so the proxy cannot intercept it. Put the annotation on a public method of a bean that is called from outside','Add [[@EnableTransactionManagement]]','Switch the method to [[@Async]]'],ans:1,
+ opts:["[[@Transactional]] only works on methods declared in an interface","The method is private and self-invoked, so the proxy never intercepts it","Add [[@EnableTransactionManagement]]; Boot does not enable it by default","Switch the method to [[@Async]] so it runs on a thread with its own transaction"],ans:1,
  exp:'Proxies intercept calls that come in from other beans. A private method called on [[this]] never passes through the proxy. Boot already enables transaction management.'},
 {id:'spring-d-05',title:'Controller not found',
  symptom:`GET /api/users  ->  404 Not Found
@@ -3507,7 +3517,7 @@ class ImportService {
 Startup log shows request mappings for /error only.`,
  file:'Project layout',lang:'log',code:`com.shop.core.ShopApplication     @SpringBootApplication
 com.shop.api.UserController       @RestController, @RequestMapping("/api/users")`,
- opts:['Add [[@EnableWebMvc]] to the application class','The controller is outside the scanned packages. Move it under [[com.shop.core]] or set [[scanBasePackages]]','Make the controller implement an interface','Another process is using the port'],ans:1,
+ opts:["Add [[@EnableWebMvc]] to the application class so that controllers are registered on startup","The controller sits outside the scanned packages, so it is never registered","Make the controller implement an interface so the proxy can expose it","Another process is using the port, so the mapping never became active"],ans:1,
  exp:'Scanning starts at the package of the [[@SpringBootApplication]] class and goes down. [[com.shop.api]] is a sibling, so nothing registers the controller and the URL has no mapping.'},
 {id:'spring-d-06',title:'No database configured',
  symptom:`APPLICATION FAILED TO START
@@ -3519,14 +3529,14 @@ and no embedded database driver could be found.`,
     <artifactId>spring-boot-starter-data-jpa</artifactId>
 </dependency>
 <!-- no database driver, and no spring.datasource.url in application.properties -->`,
- opts:['Add [[@EnableJpaRepositories]]','Data JPA needs a [[DataSource]] but has no driver or URL. Add H2 for in-memory use, or set [[spring.datasource.*]] for a real database','Upgrade the Java version','Rename [[application.properties]]'],ans:1,
+ opts:["Add [[@EnableJpaRepositories]] with the repository's base package","Data JPA needs a [[DataSource]], but there is no driver or URL to build one","Upgrade the Java version; the JPA starter needs a newer runtime","Rename [[application.properties]] to [[application.yml]] so it is picked up"],ans:1,
  exp:'The JPA starter triggers DataSource auto-configuration. With no embedded driver on the classpath and no URL, there is nothing to configure, so Boot stops with this message.'},
 {id:'spring-d-07',title:'Port already in use',
  symptom:`Web server failed to start. Port 8080 was already in use.
 
 Action: Identify and stop the process that's listening on port 8080
 or configure this application to listen on another port.`,
- opts:['Tomcat\'s jar is corrupt','Another process holds port 8080. Stop it, or set [[server.port=8081]] (or [[server.port=0]] for a random free port)','A bean has the wrong scope','Add [[@PostConstruct]] to the main class'],ans:1,
+ opts:["Tomcat's jar is corrupt, so the embedded server cannot bind any port","Another process already holds port 8080","A bean has the wrong scope, so the web server is created twice","Add [[@PostConstruct]] to the main class so the port is claimed earlier"],ans:1,
  exp:'Boot\'s failure analyzer prints the fix. A second copy of your own app is the most common culprit. Use a different port, or port 0 in tests.'}
 ];
 

@@ -361,49 +361,49 @@ Tests run: 6, Failures: 0, Errors: 1, Skipped: 5`}}
 /* ---------- QUIZ data ---------- */
 var QUIZ=[
 {id:'cucumber-bdd-q-01',short:`BDD vs Cucumber`,q:`What is the most important part of BDD?`,
- opts:[`Writing every test in Gherkin`,`Conversations about concrete examples before building, which then become automated specifications`,`Using Cucumber instead of JUnit`,`Testing through the UI`],ans:1,
+ opts:["Writing every acceptance test in Gherkin so the business can read the suite","Agreeing concrete examples in conversation, then automating them","Replacing JUnit with Cucumber so tests and documentation are the same files","Testing through the UI so scenarios match what the user actually sees"],ans:1,
  exp:`BDD is about shared understanding reached through examples. Cucumber automates the result; without the conversation, Gherkin is just a verbose test format.`},
 {id:'cucumber-bdd-q-02',short:`Three Amigos`,q:`Who are the "Three Amigos"?`,
- opts:[`Three developers pair programming`,`Business (product owner), development and testing perspectives discussing a story together`,`Feature, Scenario and Step`,`Given, When and Then`],ans:1,
+ opts:["Three developers pair programming on the step definitions together","Business, development and testing perspectives discussing one story","The Feature, Scenario and Step levels that make up one Gherkin file","Given, When and Then: the three keywords every scenario must contain"],ans:1,
  exp:`The three perspectives find different gaps: the business knows the rules, developers see technical constraints, testers ask "what if…?".`},
 {id:'cucumber-bdd-q-03',short:`Given When Then`,q:`Which part of a scenario should contain the action under test?`,
  opts:[`Given`,`When`,`Then`,`Background`],ans:1,
  exp:`Given sets up context, When performs the one action being specified, Then checks the observable outcome. It maps to Arrange, Act, Assert.`},
 {id:'cucumber-bdd-q-04',short:`Declarative style`,q:`Why prefer "When alice borrows Dune" over steps that click buttons and type into fields?`,
- opts:[`It runs faster in every case`,`It describes behaviour in business language, so it stays readable and does not break when the UI changes`,`Cucumber cannot click buttons`,`It needs no step definitions`],ans:1,
+ opts:["It runs faster, because declarative steps skip the browser entirely","It states behaviour in business terms, so it survives UI changes","Cucumber cannot drive buttons and fields, so there is no other choice","It needs no step definitions, because Cucumber infers them from the text"],ans:1,
  exp:`Declarative steps capture intent. How the action happens belongs in the step definition, where it can change without touching the specification.`},
 {id:'cucumber-bdd-q-05',short:`Scenario Outline`,q:`When should you use a Scenario Outline?`,
- opts:[`For every scenario, to save typing`,`When the same behaviour must be shown with different data, such as the boundary values of a rule`,`To run scenarios in parallel`,`To share setup between scenarios`],ans:1,
+ opts:["For every scenario, to save typing and keep feature files short","When one behaviour must be shown with several data sets, such as boundary values of a rule","To run the scenarios of a feature in parallel across several workers","To share setup between scenarios instead of repeating the same Given steps in each of them"],ans:1,
  exp:`An Outline runs once per Examples row. Use it for meaningful variations (0, 2 and 3 books held); shared setup belongs in a Background.`},
 {id:'cucumber-bdd-q-06',short:`Background`,q:`What does a Background do?`,
- opts:[`Runs once before the whole feature`,`Runs its steps before every scenario in the feature file`,`Runs after every scenario`,`Defines the glue package`],ans:1,
+ opts:["Runs once before the whole feature, like a static setup method","Runs its steps before every scenario in the feature file","Runs after every scenario, to clean up what the scenario created","Defines the glue package that holds the feature's step definitions"],ans:1,
  exp:`A Background is repeated before each scenario (and each Outline example). Keep it short and limited to context every scenario needs.`},
 {id:'cucumber-bdd-q-07',short:`Keyword matching`,q:`A step definition is annotated @Given("today is {localDate}"). Can the step "And today is 2026-11-10" use it?`,
- opts:[`No, it must start with Given`,`Yes: the keyword is ignored when matching, only the text after it counts`,`Only inside a Background`,`Only if it is the first step`],ans:1,
+ opts:["No: the step must start with Given to match a [[@Given]] definition","Yes: the keyword is ignored when matching, only the text counts","Only inside a Background, where And steps inherit the Given keyword","Only if it is the first step; later steps need their own keyword"],ans:1,
  exp:`Cucumber matches on the step text; Given, When, Then, And and But are for readers. Pick the keyword that fits the scenario's meaning.`},
 {id:'cucumber-bdd-q-08',short:`{string}`,q:`What does {string} match in a Cucumber Expression?`,
- opts:[`Any single word`,`Text inside double or single quotes, passed without the quotes`,`Any number`,`The rest of the line`],ans:1,
+ opts:["Any single word, with no spaces, up to the next space or the end of the line","Text inside double or single quotes, passed without the quotes","Any number, integer or decimal, converted to a Java type","The rest of the line, from the match to the line end"],ans:1,
  exp:`{string} matches "quoted text" (or 'single quoted') and passes the content. {word} matches one word without spaces.`},
 {id:'cucumber-bdd-q-09',short:`Undefined step`,q:`Cucumber reports a step as undefined. What does that mean?`,
- opts:[`The application threw an exception`,`No step definition's expression matches the step text in the configured glue`,`The assertion failed`,`The scenario was skipped by a tag`],ans:1,
+ opts:["The application threw an exception while the step was running, so it has no result","No step definition matches the step text in the configured glue","The assertion in the step failed, so the step has no result","The scenario was skipped because a tag filter excluded it"],ans:1,
  exp:`Undefined means Cucumber found no matching method. Either write one (from the snippet) or check that the glue package includes your step classes.`},
 {id:'cucumber-bdd-q-10',short:`Ambiguous`,q:`Two step definitions match the same step text. What happens?`,
- opts:[`Cucumber picks the first one`,`The step fails with an AmbiguousStepDefinitionsException listing both matches`,`Both run`,`The more specific one wins automatically`],ans:1,
+ opts:["Cucumber picks the first one it finds and logs a warning","The step fails with an exception that lists both matching definitions","Both definitions run, in the order their classes were loaded","The more specific expression wins automatically, as a route with more literal text would"],ans:1,
  exp:`Cucumber refuses to guess. Make one expression more specific, or remove the duplicate.`},
 {id:'cucumber-bdd-q-11',short:`Runner`,q:`On Cucumber 8, what is the recommended way to run features with Maven?`,
- opts:[`The JUnit 4 @RunWith(Cucumber.class) runner`,`The JUnit Platform engine with a @Suite class using @IncludeEngines("cucumber")`,`A main method calling the CLI`,`TestNG only`],ans:1,
+ opts:["The JUnit 4 [[@RunWith(Cucumber.class)]] runner with a [[@CucumberOptions]] class","The JUnit Platform engine with a [[@Suite]] class that includes it","A main method calling the Cucumber CLI from the Surefire plugin","TestNG only, since the JUnit modules were removed in Cucumber 8"],ans:1,
  exp:`cucumber-junit (JUnit 4) and cucumber-testng are deprecated for removal in 8.0. The JUnit Platform engine is the supported path.`},
 {id:'cucumber-bdd-q-12',short:`Spring context`,q:`With cucumber-spring, every scenario fails with "Please annotate a glue class with some context configuration". What is missing?`,
- opts:[`A @Component on each step class`,`One glue class annotated with @CucumberContextConfiguration and a Spring test annotation such as @SpringBootTest`,`The spring-boot-starter-web dependency`,`A junit-platform.properties file`],ans:1,
+ opts:["A [[@Component]] on each step class so Spring can create them","One glue class with [[@CucumberContextConfiguration]] and a Spring test annotation","The [[spring-boot-starter-web]] dependency, which brings the test context","A [[junit-platform.properties]] file naming the Spring configuration class and the glue package"],ans:1,
  exp:`cucumber-spring needs exactly one class that tells it how to build the Spring test context.`},
 {id:'cucumber-bdd-q-13',short:`Isolation`,q:`Scenarios pass one at a time but fail when the whole suite runs. What is the most likely cause?`,
- opts:[`Cucumber is flaky`,`Scenarios share state, for example data left in the database by an earlier scenario`,`The feature file is too long`,`Tags are wrong`],ans:1,
+ opts:["Cucumber is flaky under load and needs a retry plugin","Scenarios share state, such as data left in the database by an earlier one","The feature file is too long, so later scenarios time out","The tags are wrong, so the scenarios run in an order that the step definitions do not expect"],ans:1,
  exp:`Each scenario must set up what it needs and not depend on others. Reset data in a @Before hook or create unique data per scenario.`},
 {id:'cucumber-bdd-q-14',short:`Time`,q:`A scenario checks that a book is due "14 days from today". How do you make it deterministic?`,
- opts:[`Run it only at noon`,`Inject a Clock into the code and let the scenario set the date through a test clock`,`Calculate the expected date in the step with LocalDate.now()`,`Remove the check`],ans:1,
+ opts:["Run the suite only at noon, when the date cannot roll over while the scenarios run","Inject a Clock and let the scenario set the date through a test clock","Calculate the expected date in the step with [[LocalDate.now()]]","Remove the check, since dates cannot be asserted reliably"],ans:1,
  exp:`Code that calls LocalDate.now() directly cannot be controlled. With an injected Clock, "Given today is 2026-11-10" makes the outcome exact.`},
 {id:'cucumber-bdd-q-15',short:`Level`,q:`A rule about loan limits needs testing. At which level should the scenario usually run?`,
- opts:[`Always through the browser, so it is realistic`,`The lowest level that proves the behaviour, such as the API or the domain service`,`Only as a manual test`,`In production`],ans:1,
+ opts:["Always through the browser, so the scenario proves what users see","At the lowest level that proves the behaviour, usually the API","Only as a manual test, because loan limits involve judgement","In production, against real data, with a feature flag for safety"],ans:1,
  exp:`UI tests are slow and brittle. The same Gherkin can be automated against the API; keep only a few end-to-end UI journeys.`}
 ];
 
@@ -417,7 +417,7 @@ You can implement these steps using the snippet(s) below:
 LibrarySteps.java exists and has a matching @Given("the library has these books:").`,
  file:`RunCucumberTest.java`,lang:`java`,code:`@ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "com.example.library.steps")   // look here
 // LibrarySteps is in package com.example.library.bdd`,
- opts:[`The feature file has a typo`,`The glue property points at the wrong package, so Cucumber never loads the step classes`,`Spring is not running`,`Steps must be static methods`],ans:1,
+ opts:["The feature file has a typo in every step, so none of the step texts match the definitions","The glue property names the wrong package, so the step classes are never loaded","Spring is not running, so the step classes cannot be instantiated","Step definition methods must be static to be discovered"],ans:1,
  exp:`Cucumber only looks for step definitions and hooks in the glue packages. Point the glue at com.example.library.bdd (or a parent package).`},
 {id:'cucumber-bdd-d-02',title:`Null state between steps`,
  symptom:`NullPointer Cannot invoke "java.util.Map.put(Object, Object)" because "this.state.bookIds" is null
@@ -426,13 +426,13 @@ LibrarySteps.java exists and has a matching @Given("the library has these books:
 public class ScenarioState {
     final Map<String, Long> bookIds = new HashMap<>();   // read as state.bookIds from LibrarySteps
 }`,
- opts:[`HashMap cannot be used in tests`,`The scenario-scoped bean is injected as a proxy; reading its field directly reads the proxy's empty field. Use methods instead`,`@ScenarioScope does not work with Spring Boot 4`,`The field must be static`],ans:1,
+ opts:["[[HashMap]] cannot be used inside scenario-scoped beans","The bean is injected as a proxy, so a direct field read sees the proxy, not the state","[[@ScenarioScope]] does not work with Spring Boot 4 and must be replaced by request scope","The field must be static so it survives the proxy's re-creation"],ans:1,
  exp:`Scoped beans are proxies, generated subclasses that forward method calls to the instance for the current scenario. Fields are not forwarded. This exact failure happened in the lab.`},
 {id:'cucumber-bdd-d-03',title:`Ambiguous step`,
  symptom:`""alice" borrows "Dune"" matches more than one step definition:
   "{string} borrows {string}" in com.example.library.bdd.LibrarySteps.borrows(String,String)
   "{string} borrows {word}"   in com.example.library.bdd.DuplicateSteps.borrowsAnything(String,String)`,
- opts:[`Cucumber picks one at random`,`Two expressions match the same text; remove the duplicate or make one more specific`,`The feature must use single quotes`,`Restart the IDE`],ans:1,
+ opts:["Cucumber picks one definition at random, so results vary between runs","Two expressions match the same text, and Cucumber refuses to guess","The feature must use single quotes for [[{word}]] arguments","Restart the IDE so its index of step definitions is rebuilt"],ans:1,
  exp:`Each step text must match exactly one definition. Shared vocabulary across a team needs a single owner for each phrase.`},
 {id:'cucumber-bdd-d-04',title:`No Spring context`,
  symptom:`io.cucumber.core.backend.CucumberBackendException: Please annotate a glue class with some context configuration.
@@ -440,13 +440,13 @@ public class ScenarioState {
  file:`CucumberSpringConfiguration.java`,lang:`java`,code:`// @CucumberContextConfiguration        <- commented out during a refactor
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class CucumberSpringConfiguration { }`,
- opts:[`@SpringBootTest is enough on its own`,`cucumber-spring needs one glue class with @CucumberContextConfiguration next to the Spring test annotation`,`The application class is missing`,`cucumber-spring must be removed`],ans:1,
+ opts:["[[@SpringBootTest]] is enough on its own; the exception is a warning that can be ignored","cucumber-spring needs a glue class carrying [[@CucumberContextConfiguration]]","The application class is missing from the test classpath","cucumber-spring must be removed when Spring Boot's own test support is present"],ans:1,
  exp:`@CucumberContextConfiguration tells cucumber-spring which class describes the test context. Exactly one glue class should carry it.`},
 {id:'cucumber-bdd-d-05',title:`Passes alone, fails in the suite`,
  symptom:`Run alone:   ✔ Then the loan is refused because "Book 1 is already on loan"
 Full suite:  ✘ expected body to contain "Book 1 is already on loan"
              but was {"detail":"Book 5 is already on loan", …}`,
- opts:[`The database is broken`,`The expected text depends on a database id, which keeps increasing across scenarios. Assert on stable business data, such as the title`,`Scenarios must run in alphabetical order`,`The suite needs a longer timeout`],ans:1,
+ opts:["The database is corrupted when several scenarios write to the same table in one run","The expected text depends on a database id that changes with run order","Scenarios must run in alphabetical order for ids to be stable","The suite needs a longer timeout so the first insert completes"],ans:1,
  exp:`Generated ids depend on what ran before. The lab changed the message to "Dune is already on loan" so the scenario is independent of order.`},
 {id:'cucumber-bdd-d-06',title:`Fails just after midnight`,
  symptom:`Nightly CI at 00:00:03 UTC:
@@ -454,12 +454,12 @@ Full suite:  ✘ expected body to contain "Book 1 is already on loan"
     expected "dueDate":"2026-11-24" but was "dueDate":"2026-11-25"
 Passes every time during the day.`,
  file:`LoanService.java`,lang:`java`,code:`return loans.save(new Loan(bookId, member, LocalDate.now().plusDays(maxLoanDays)));   // look here`,
- opts:[`H2 has a date bug`,`The service reads the real system clock, so "today" depends on when and where the test runs. Inject a Clock and set it from the scenario`,`Cucumber caches dates`,`The Examples table is wrong`],ans:1,
+ opts:["H2 has a date bug that shifts dates stored around midnight","The service reads the real system clock, so \"today\" depends on when the test runs","Cucumber caches dates between scenarios in the same JVM","The Examples table is wrong and lists a due date that is one day later than the rule gives"],ans:1,
  exp:`Anything that reads the current time must take a Clock. Tests then replace it, and "Given today is 2026-11-10" holds on every machine at every hour.`},
 {id:'cucumber-bdd-d-07',title:`Nobody reads the features`,
  symptom:`Review comment from the product owner:
 "I can't tell what these test. 'Scenario: Test 7' clicks 14 buttons and checks a database column."
 The suite takes 38 minutes and breaks on every UI change.`,
- opts:[`Add more scenarios`,`The scenarios are imperative UI scripts with incidental details. Rewrite them declaratively in business language, one rule each, and run most of them below the UI`,`Switch to TestNG`,`Hide the feature files from the business`],ans:1,
+ opts:["Add more scenarios so the product owner can find the one they need","The scenarios are imperative UI scripts full of incidental detail","Switch to TestNG, which has better reporting for business readers","Hide the feature files from the business and share only the reports"],ans:1,
  exp:`Gherkin that only developers can read loses BDD's main benefit. Declarative scenarios are shorter, survive UI changes, and can run against the API for speed.`}
 ];

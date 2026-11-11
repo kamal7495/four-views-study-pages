@@ -3374,7 +3374,7 @@ var QUIZ=[
 export class CounterComponent {
   count = signal(0);
 }`,
- opts:[`Count: 0`,`The signal function itself, not 0. The template must call it: [[{{ count() }}]]`,`A compile error, always`,`Count: undefined`],ans:1,
+ opts:["Count: 0, because the signal's initial value is rendered by the interpolation","The signal function itself: the template must call it with [[count()]]","A compile error, because signals cannot be used in templates directly","Count: undefined, because the signal has not been read yet"],ans:1,
  exp:`A signal is a function, and reading its value means calling it. Without the parentheses the template prints the function instead of the value, which is a common beginner bug.`},
 {id:'angular-q-03',short:`Cold Observables`,
  q:`How many HTTP requests does [[loadBooks()]] send?`,
@@ -3382,7 +3382,7 @@ export class CounterComponent {
   const books$ = this.http.get<Book[]>('/api/books');
   console.log('requested');
 }`,
- opts:[`One, when [[get]] is called`,`Zero: the Observable is cold and nothing subscribed`,`Two, one for each statement`,`One, but only in development`],ans:1,
+ opts:["One, sent when [[get]] is called, before any subscription","Zero: the Observable is cold and nothing subscribed to it","Two, one for each statement that touches the Observable","One, but only in development mode where requests are eager"],ans:1,
  exp:`[[HttpClient]] methods return cold Observables. The request starts only when something subscribes, through [[subscribe]], the [[async]] pipe or [[toSignal]].`},
 {id:'angular-q-04',short:`switchMap cancels`,
  q:`A search box uses [[valueChanges.pipe(switchMap(q => this.http.get(...)))]]. The user types again while a request is in flight. What happens to that request?`,
@@ -3390,7 +3390,7 @@ export class CounterComponent {
  exp:`[[switchMap]] unsubscribes from the previous inner Observable, and unsubscribing from an [[HttpClient]] call cancels it. [[mergeMap]] would run all requests in parallel, [[concatMap]] would queue them, and [[exhaustMap]] would drop the new value.`},
 {id:'angular-q-05',short:`Service scope`,
  q:`[[CartService]] is [[providedIn: 'root']]. [[ComponentA]] also lists it in its own [[providers]] array. [[ComponentB]], elsewhere in the app, injects it. Do they share an instance?`,
- opts:[`Yes, a service is always a singleton`,`No: [[ComponentA]] gets its own instance, and [[ComponentB]] gets the root one`,`Yes, but only if both use [[inject()]]`,`The app fails with a duplicate provider error`],ans:1,
+ opts:["Yes, because a service with [[providedIn: 'root']] is always a singleton, whatever else is declared","No: [[ComponentA]] gets its own instance; [[ComponentB]] gets the root one","Yes, but only if both components obtain it through [[inject()]]","The app fails to start with a duplicate provider error for the service"],ans:1,
  exp:`Injectors form a tree and the nearest provider wins. A component-level provider creates a new instance for that component and its children. The root instance serves everything else.`},
 {id:'angular-q-06',short:`Mutating a signal's array`,
  q:`A template renders [[items()]]. After [[add('a')]], does the view update?`,
@@ -3399,14 +3399,14 @@ export class CounterComponent {
 add(x: string) {
   this.items().push(x);
 }`,
- opts:[`Yes, signals track array changes`,`No: [[push]] mutates the array without changing the signal's value, so nobody is notified. Use [[items.update(l => [...l, x])]]`,`Yes, but only with OnPush`,`No, because [[add]] must be async`],ans:1,
+ opts:["Yes, because signals track changes made to the arrays and objects they hold, including pushes","No: [[push]] mutates the array in place, so the signal's value never changes","Yes, but only with [[OnPush]], which checks arrays by content","No, because [[add]] must be async for the signal to pick up the change"],ans:1,
  exp:`A signal notifies when it is set to a different value. Mutating the same array keeps the same reference. Create a new array with [[update]] or [[set]].`},
 {id:'angular-q-07',short:`OnPush and in-place mutation`,
  q:`The child component is [[OnPush]] and renders [[user.name]] from an input. The parent calls [[rename()]]. Does the child update?`,
  file:`parent.component.ts`,code:`rename() {
   this.user.name = 'Grace';      // same object, mutated in place
 }`,
- opts:[`Yes, any event checks every component`,`No: the input reference did not change, so the OnPush child is skipped. Pass a new object or use signals`,`Yes, but one tick later`,`Only if the child implements [[ngOnChanges]]`],ans:1,
+ opts:["Yes, because any event anywhere triggers a check of every component in the tree","No: the input reference did not change, so the OnPush child is skipped","Yes, but one tick later, when the next change detection cycle runs","Only if the child implements [[ngOnChanges]] to watch the input"],ans:1,
  exp:`OnPush checks a component when an input reference changes, an event fires inside it, or a signal it reads changes. Mutating an object in place does none of those. Prefer immutable updates.`},
 {id:'angular-q-08',short:`Lifecycle order`,
  q:`In which order do these run for a component with a bound input?`,
@@ -3418,11 +3418,11 @@ add(x: string) {
   path: 'admin',
   loadComponent: () => import('./admin.component').then(m => m.AdminComponent),
 }`,
- opts:[`At startup, in the main bundle`,`When the route is first activated, as a separate chunk`,`Never: [[import()]] is compile-time only`,`Only in production builds`],ans:1,
+ opts:["At startup, in the main bundle, like every other component","When the route is first activated, as a separate chunk","Never: [[import()]] is resolved at compile time and inlined","Only in production builds, where the CLI splits chunks by route"],ans:1,
  exp:`The dynamic [[import()]] makes the build tool emit a separate chunk. The browser fetches it the first time the router needs the route, which keeps the initial bundle small.`},
 {id:'angular-q-10',short:`Standalone imports`,
  q:`In a standalone component, how do you use [[<app-book-item>]] in its template?`,
- opts:[`Add [[BookItemComponent]] to the component's [[imports]] array`,`Declare it in an [[NgModule]]`,`Nothing: Angular discovers it automatically`,`Add it to [[providers]]`],ans:0,
+ opts:["Add [[BookItemComponent]] to the component's [[imports]] array","Declare it in an [[NgModule]] that the parent component belongs to","Nothing: Angular discovers components by their selector automatically","Add it to [[providers]] so it can be injected into the parent's template"],ans:0,
  exp:`Standalone components list the components, directives and pipes their template uses in [[imports]]. [[providers]] is for services, and NgModule declarations belong to the older module-based style.`},
 {id:'angular-q-11',short:`computed is lazy and cached`,
  q:`Nothing reads [[total]] when the component is created. Then the template reads [[total()]] three times in one render. How many times is "computing" logged?`,
@@ -3436,19 +3436,19 @@ total = computed(() => {
  exp:`A computed runs only when something reads it, then caches the value until a signal it depends on changes. The three reads in one render share a single calculation.`},
 {id:'angular-q-12',short:`What effect() is for`,
  q:`What is [[effect()]] meant for?`,
- opts:[`Deriving one value from other signals`,`Side effects, such as logging or saving to storage, when the signals it reads change`,`Replacing [[ngOnInit]]`,`Making HTTP requests synchronous`],ans:1,
+ opts:["Deriving one value from other signals and re-running automatically whenever they change","Side effects, such as logging or saving to storage, when the signals it reads change","Replacing [[ngOnInit]] with code that runs once the component is created","Making HTTP requests synchronous by blocking until the signal settles"],ans:1,
  exp:`Use [[computed]] for derived values. [[effect]] reruns when the signals it reads change and is for work that leaves Angular, such as syncing to [[localStorage]]. Setting other signals from an effect is usually a sign that a [[computed]] would be better.`},
 {id:'angular-q-13',short:`@defer triggers`,
  q:`What does [[@defer (on viewport)]] do?`,
- opts:[`Renders the block at once but hides it`,`Downloads and renders the block's components when its placeholder scrolls into view`,`Runs the block in a Web Worker`,`Pauses change detection for the block`],ans:1,
+ opts:["Renders the block at once but hides it until its placeholder is visible","Downloads and renders the block's components when its placeholder scrolls into view","Runs the block in a Web Worker so that rendering it never blocks the main thread of the page","Pauses change detection for the block until its data has arrived"],ans:1,
  exp:`The deferred components live in their own chunk. With [[on viewport]], Angular watches the placeholder and fetches the chunk when it becomes visible, then swaps in the real content.`},
 {id:'angular-q-14',short:`HTTP interceptors`,
  q:`In a standalone app, how do you add an auth header to every [[HttpClient]] request?`,
- opts:[`Add the header in every service call`,`Write an [[HttpInterceptorFn]] and register it with [[provideHttpClient(withInterceptors([authInterceptor]))]]`,`Patch the global [[fetch]] function`,`Use a route guard`],ans:1,
+ opts:["Add the header in every service call, next to the URL, with a shared helper","Write an [[HttpInterceptorFn]] and register it with [[withInterceptors]]","Patch the global [[fetch]] function so every request carries the header","Use a route guard that attaches the token before the component loads"],ans:1,
  exp:`A functional interceptor receives each request and the next handler. It clones the request with the header, [[req.clone({ setHeaders: { Authorization: token } })]], and passes it on. You register it once.`},
 {id:'angular-q-15',short:`Tracking by index`,
  q:`When is [[@for (item of items(); track $index)]] a poor choice?`,
- opts:[`Never: the index is always unique`,`When items can be inserted, removed or reordered, because DOM nodes get reused for the wrong items`,`Only with OnPush`,`Only for lists longer than 100 items`],ans:1,
+ opts:["Never: the index is always unique within one rendered list","When items can be inserted, removed or reordered, because nodes get reused wrongly","Only with [[OnPush]], where the index is compared by reference","Only for lists longer than 100 items, where re-rendering every row becomes too costly"],ans:1,
  exp:`Tracking by position means one insertion shifts every index. Angular then re-renders rows, and component state such as focus or typed input can end up attached to the wrong item. Track by a stable id instead.`}
 ];
 
@@ -3465,7 +3465,7 @@ var CASES=[
 export class BookService {
   private readonly http = inject(HttpClient);
 }`,
- opts:[`The app never registered [[HttpClient]]. Add [[provideHttpClient()]] to the providers in [[app.config.ts]]`,`Mark [[BookService]] with [[@Component]]`,`Add [[HttpClient]] to a component's [[imports]]`,`Run [[ng update]]`],ans:0,
+ opts:["The app never registered [[HttpClient]] with [[provideHttpClient()]]","[[BookService]] must be marked [[@Component]] to take part in injection","[[HttpClient]] must be added to a component's [[imports]] before a service can use it","Run [[ng update]]; the [[HttpClient]] provider moved packages in this version"],ans:0,
  exp:`[[HttpClient]] is not available until you register it. In standalone apps that means [[provideHttpClient()]] in the application config.`},
 {id:'angular-d-02',title:`ngModel not recognized`,
  symptom:`NG8002: Can't bind to 'ngModel' since it isn't a known property of 'input'.`,
@@ -3477,7 +3477,7 @@ export class BookService {
 export class SearchComponent {
   query = '';
 }`,
- opts:[`Add [[FormsModule]] to the component's [[imports]]`,`Rename the property to [[model]]`,`Add [[ngModel]] to [[providers]]`,`Use [[(click)]] instead`],ans:0,
+ opts:["Add [[FormsModule]] to the component's [[imports]]","Rename the property to [[model]], which [[ngModel]] binds to by convention","Add [[ngModel]] to the component's [[providers]] so the directive is available","Use [[(click)]] on the input instead of two-way binding"],ans:0,
  exp:`A standalone template only knows what its [[imports]] list brings in. [[ngModel]] comes from [[FormsModule]].`},
 {id:'angular-d-03',title:`Changed after checked`,
  symptom:`NG0100: ExpressionChangedAfterItHasBeenCheckedError:
@@ -3499,7 +3499,7 @@ export class ChildComponent implements AfterViewInit {
     this.parent.loaded = true;                   // look here
   }
 }`,
- opts:[`A child changes state the parent already rendered in the same check. Keep the state in the parent as a signal and have the child emit an output`,`Call [[enableProdMode()]] so the error goes away`,`Wrap the assignment in [[try/catch]]`,`Switch the parent to [[ChangeDetectionStrategy.Default]]`],ans:0,
+ opts:["A child changes state the parent already rendered in the same check","Call [[enableProdMode()]]: the check that raises the error runs only in development","Wrap the assignment in [[try/catch]] so the second check can complete","Switch the parent to [[ChangeDetectionStrategy.Default]] so it re-renders"],ans:0,
  exp:`In development Angular checks twice and complains if a value changed in between. Production mode only hides the symptom. Let data flow down and events flow up: the child emits, and the parent updates its own state.`},
 {id:'angular-d-04',title:`Subscription leak`,
  symptom:`The console keeps printing "tick" after navigating to another page,
@@ -3509,7 +3509,7 @@ and memory use climbs the longer the app stays open.`,
     interval(1000).subscribe(n => console.log('tick', n));   // look here
   }
 }`,
- opts:[`The subscription is never cleaned up. Pipe through [[takeUntilDestroyed()]] or convert with [[toSignal]]`,`Move the code into the constructor`,`Replace [[interval]] with [[setInterval]]`,`Add [[OnPush]]`],ans:0,
+ opts:["The subscription is never cleaned up when the component is destroyed","Move the code into the constructor, where subscriptions are tied to the instance","Replace [[interval]] with [[setInterval]], which Angular clears automatically","Add [[OnPush]] so the component stops receiving the interval's values"],ans:0,
  exp:`A long-lived Observable keeps running after its component is destroyed. [[takeUntilDestroyed()]] ends it on destroy, and [[toSignal]] and the [[async]] pipe unsubscribe automatically. One-shot [[HttpClient]] calls complete by themselves.`},
 {id:'angular-d-05',title:`Data arrives, view stays empty`,
  symptom:`The Network tab shows a 200 response with a full list of books,
@@ -3527,7 +3527,7 @@ export class BookListComponent {
       .subscribe(data => this.books = data);     // look here
   }
 }`,
- opts:[`An OnPush view is re-checked only when an input, event or signal marks it dirty, and a plain assignment does none of those. Store [[books]] in a signal or use [[toSignal]]`,`The call must be inside [[ngOnInit]]`,`[[@for]] cannot read arrays`,`Remove the [[track]] expression`],ans:0,
+ opts:["An OnPush view is not re-checked by a plain assignment to a field","The call must be inside [[ngOnInit]], where OnPush views still accept changes","[[@for]] cannot read plain arrays and needs a signal or an Observable","Remove the [[track]] expression, which stops the list from updating"],ans:0,
  exp:`The data did arrive. The template was simply never told to re-render. A signal (or the [[async]] pipe) is the fix. The same rule applies to zoneless apps.`},
 {id:'angular-d-06',title:`Cannot match any routes`,
  symptom:`NG04002: Cannot match any routes. URL Segment: 'books/3'`,
@@ -3537,7 +3537,7 @@ export class BookListComponent {
 ];
 
 <a [routerLink]="['/books', book.id]">Details</a>`,
- opts:[`The route path is [[book/:id]] but the link goes to [[/books/3]]. Make the two agree`,`Add [[withComponentInputBinding()]]`,`Add the component to [[providers]]`,`Switch to [[loadComponent]]`],ans:0,
+ opts:["The route path is [[book/:id]] but the link goes to [[/books/3]]","Add [[withComponentInputBinding()]] so the router can match the parameter","Add the component to [[providers]] so the router can create it","Switch to [[loadComponent]], since eagerly loaded routes cannot take parameters"],ans:0,
  exp:`The router matches URL segments literally. A one-letter difference between the route definition and the link produces this error. Defining paths once, as constants, avoids it.`},
 {id:'angular-d-07',title:`Blocked by CORS`,
  symptom:`Access to XMLHttpRequest at 'http://localhost:8081/api/books' from origin
@@ -3546,7 +3546,7 @@ header is present on the requested resource.`,
  file:`book.service.ts`,code:`getBooks() {
   return this.http.get<Book[]>('http://localhost:8081/api/books');   // look here
 }`,
- opts:[`The browser blocks cross-origin responses that lack CORS headers. Call a relative [[/api/books]] through the dev proxy, or enable CORS on the backend`,`Add an [[Access-Control-Allow-Origin: *]] header to the Angular request`,`Set [[withCredentials: true]] on the request`,`Replace [[HttpClient]] with [[fetch]]`],ans:0,
+ opts:["The browser blocks the cross-origin response because it lacks CORS headers","Add an [[Access-Control-Allow-Origin: *]] header to the request from Angular","Set [[withCredentials: true]] on the request so the browser allows the origin","Replace [[HttpClient]] with [[fetch]], which is not subject to CORS"],ans:0,
  exp:`CORS is enforced by the browser and granted by the server's response headers. Request headers from Angular cannot grant it, and [[fetch]] has the same rule. A dev proxy makes the call same-origin, and in production you serve both from one origin or enable CORS on the server.`}
 ];
 

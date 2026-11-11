@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Four Views Library</title>
+<title>Study Views Library</title>
 <meta name="description" content="Nine study pages and a spaced-repetition review of every quiz and debug question.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -115,7 +115,7 @@ footer p{max-width:70ch}
 <div class="wrap">
   <header class="top">
     <div class="label">Study library</div>
-    <h1>Four Views Library</h1>
+    <h1>Study Views Library</h1>
     <p id="intro">Every study page in one place, and a daily review that brings back the quiz and debug questions you are about to forget.</p>
   </header>
 
@@ -129,6 +129,7 @@ footer p{max-width:70ch}
       <div class="filters" id="filters" role="group" aria-label="Subjects to review"></div>
       <div class="row">
         <button class="btn primary" id="start">Start review</button>
+        <button class="chip" id="recall" aria-pressed="false" title="Hide the options until you have answered in your head">Recall first</button>
         <span class="hint" id="start-hint"></span>
       </div>
     </div>
@@ -142,7 +143,7 @@ footer p{max-width:70ch}
   </section>
 
   <footer>
-    <p><strong>How review works.</strong> Each question sits in a box from 1 to 5. A correct answer moves it up one box and schedules it 1, 3, 7, 14 or 30 days later; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or 5 counts as mastered. Each session takes everything that is due, plus up to 10 new questions.</p>
+    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question sits in a box from 1 to 5. A correct answer moves it up one box and schedules it 1, 3, 7, 14 or 30 days later; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or 5 counts as mastered. Each session takes everything that is due, plus up to 10 new questions.</p>
     <p><span id="sync-note">Progress is saved in this browser only.</span> <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
   </footer>
 </div>
@@ -162,7 +163,7 @@ function color(slug){var s=SUBJ[slug];var t=document.documentElement.getAttribut
 function today(){var d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);}
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
-var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null;
+var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=!!ST.recall;
 
 /* ---------- account sync (artifact only): a private copy under data/users/<id>/review ---------- */
 var R={ref:null,writing:false,pending:false};
@@ -232,11 +233,13 @@ function renderHome(){
     D.subjects.map(function(s){var on=!all&&sel.indexOf(s.slug)>=0;
       return '<button class="chip" data-f="'+s.slug+'" aria-pressed="'+on+'" style="--sc:'+color(s.slug)+'"><span class="dot"></span>'+esc(s.name)+'</button>';}).join('');
   var n=Math.min(due,MAX_DUE)+Math.min(nw,NEW_PER_SESSION);
+  $('#recall').setAttribute('aria-pressed',ST.recall?'true':'false');
   $('#start').disabled=n===0;
   $('#start').textContent=n?'Start review ('+plural(n,'question')+')':'Nothing to review';
   $('#start-hint').textContent=n?(Math.min(due,MAX_DUE)+' due, '+Math.min(nw,NEW_PER_SESSION)+' new'):(pool.length?'All caught up. Come back tomorrow.':'');
   renderShelf();
 }
+$('#recall').addEventListener('click',function(){ST.recall=!ST.recall;save();renderHome();});
 $('#filters').addEventListener('click',function(e){
   var b=e.target.closest('[data-f]');if(!b)return;var f=b.getAttribute('data-f');
   if(f==='all'){ST.filter=null;}
@@ -291,7 +294,7 @@ function startSession(){
   var nw=shuffle(pool.filter(isNew)).slice(0,NEW_PER_SESSION);
   var queue=shuffle(due.concat(nw));
   if(!queue.length)return;
-  S={queue:queue,i:0,picked:null,order:null,right:0,wrong:0,retry:{},total:queue.length,up:0};
+  S={queue:queue,i:0,picked:null,order:null,revealed:false,right:0,wrong:0,retry:{},total:queue.length,up:0};
   $('#desk-home').hidden=true;$('#session').hidden=false;renderCard();
 }
 function renderCard(){
@@ -306,6 +309,13 @@ function renderCard(){
     '<div class="qtext">'+inl(c.q)+'</div>';
   if(c.e)h+='<figure><figcaption>'+esc(c.el)+'</figcaption><pre>'+esc(c.e)+'</pre></figure>';
   if(c.c)h+=c.f?'<figure><figcaption>'+esc(c.f)+'</figcaption><pre>'+esc(c.c)+'</pre></figure>':'<pre class="solo" style="margin-top:14px">'+esc(c.c)+'</pre>';
+  var hidden=ST.recall&&!answered&&!S.revealed;
+  if(hidden){
+    h+='<div class="fb" style="margin-top:16px"><div class="label">Recall first</div><p style="margin:6px 0 0">Say the answer in your head, or jot it below, then show the options.</p>'+
+       '<textarea id="recall-note" rows="2" placeholder="Optional: your answer in a few words" style="width:100%;margin-top:8px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical"></textarea>'+
+       '<div class="row" style="margin-top:10px"><button class="btn primary" id="reveal">Show options</button><button class="btn" id="stop">Stop for now</button></div></div>';
+    el.innerHTML=h;var ta=$('#recall-note');if(ta)ta.focus();return;
+  }
   h+='<div class="opts">'+S.order.map(function(k,n){
     var st='';if(answered){if(k===c.a)st='ok';else if(k===S.picked)st='bad';}
     return '<button class="opt" data-k="'+k+'"'+(answered?' disabled':'')+(st?' data-state="'+st+'"':'')+'><span class="k">'+'ABCDE'[n]+'</span><span>'+inl(c.o[k])+'</span></button>';
@@ -342,11 +352,13 @@ function stop(){S=null;$('#session').hidden=true;$('#desk-home').hidden=false;re
 $('#start').addEventListener('click',startSession);
 $('#session').addEventListener('click',function(e){
   var o=e.target.closest('[data-k]');if(o&&!o.disabled){answer(parseInt(o.getAttribute('data-k'),10));return;}
-  if(e.target.closest('#next')){S.i++;S.picked=null;S.order=null;renderCard();$('#desk').scrollIntoView({block:'start'});return;}
+  if(e.target.closest('#reveal')){S.revealed=true;renderCard();return;}
+  if(e.target.closest('#next')){S.i++;S.picked=null;S.order=null;S.revealed=false;renderCard();$('#desk').scrollIntoView({block:'start'});return;}
   if(e.target.closest('#stop')||e.target.closest('#home'))stop();
 });
 document.addEventListener('keydown',function(e){
   if(!S||$('#session').hidden||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.target&&e.target.id==='recall-note'){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();var b=$('#reveal');if(b)b.click();}return;}
   var c=S.queue[S.i];if(!c)return;
   var n=parseInt(e.key,10);
   if(S.picked===null&&n>=1&&n<=c.o.length){answer(S.order[n-1]);e.preventDefault();}

@@ -5,25 +5,25 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 
 | Page | Extra tabs | Source |
 | :- | :- | :- |
-| `spring-in-four-views.html` | none | edited directly (no build step) |
-| `angular-in-four-views.html` | Flow (Sequence) | `src/angular/` |
-| `playwright-in-four-views.html` | Flow (Sequence) | `src/playwright/` |
-| `git-and-gerrit-in-four-views.html` | Flow (Sequence) | `src/git/` |
-| `better-english-in-four-views.html` | Town (Courier) | `src/english/` |
-| `devops-in-four-views.html` | Flow (Sequence) | `src/devops/` |
-| `aws-ai-practitioner-in-four-views.html` | Explore (Explorable) | `src/aif/` |
-| `cyber-security-in-five-views.html` | Flow (Sequence), Roadmap | `src/cyber/` |
-| `cucumber-bdd-in-four-views.html` | Flow (Sequence) | `src/cucumber/` |
-| `system-design-in-four-views.html` | Explore (Explorable), Flow (Sequence) | `src/sysdesign/` |
-| `software-architecture-in-four-views.html` | Map (Zoom Map), Decide (Scenario Quiz) | `src/architecture/` |
+| `spring.html` | Flow (Sequence) | `src/spring/` |
+| `cucumber-bdd.html` | Flow (Sequence) | `src/cucumber/` |
+| `angular.html` | Flow (Sequence) | `src/angular/` |
+| `playwright.html` | Flow (Sequence) | `src/playwright/` |
+| `git-and-gerrit.html` | Flow (Sequence) | `src/git/` |
+| `devops.html` | Flow (Sequence) | `src/devops/` |
+| `system-design.html` | Explore (Explorable), Flow (Sequence) | `src/sysdesign/` |
+| `software-architecture.html` | Map (Zoom Map), Decide (Scenario Quiz) | `src/architecture/` |
+| `aws-ai-practitioner.html` | Explore (Explorable) | `src/aif/` |
+| `cyber-security.html` | Flow (Sequence), Roadmap | `src/cyber/` |
+| `better-english.html` | Town (Courier) | `src/english/` |
 
 The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
 
-**Start at `index.html`**: the library of every page and the Spring lesson, plus a daily
+**Start at `index.html`** (Study Views Library): the library of every page and the Spring lesson, plus a daily
 spaced-repetition review of all quiz and debug questions (5 boxes: 1, 3, 7, 14 and 30 days;
 progress is kept in the browser's localStorage). `src/hub/build.js` pulls the questions out of
 each page, so rebuild after changing any page's quiz or debug data; `build-all.sh` does this last.
-A question's review progress is keyed by a hash of its text, so editing a question starts it fresh.
+Review progress is keyed by each question's stable `id`, so rewording a question keeps its progress; a *Recall first* toggle hides the options until you have answered in your head.
 
 ## Published artifacts (private to you)
 
@@ -42,11 +42,12 @@ across devices. The local `index.html` keeps progress in the browser only. The t
 ```
 
 Then open the HTML files in a browser. Never edit a generated page by hand; change its
-source and rebuild. Each page's source is either:
-
-- `data.js` (concepts, lab steps, quiz, debug cases) plus `build.js`, which drops the data
-  into a shared engine template; or
-- `<name>-base.html`, the page before any extra tab, for pages that are edited directly.
+source and rebuild. Every page is `src/<dir>/page.json` (name, palette, tab labels, leads,
+embedded views) plus `data.js` (concepts, lab steps, quiz and debug items, each with a stable
+`id`), rendered by the shared engine in `src/engine/template.html` via `src/engine/build-page.js`.
+A page's title counts its tabs ("Angular in Five Views"). Quiz and debug options are written so
+the correct answer is not the longest option; `src/engine/rewrite-options.js` rewrites options
+by id and refuses a rewrite that reintroduces that tell.
 
 Extra tabs are NthView views: a JSON file (`sequence.json`, `explorable.json`,
 `courier.json`) validated and embedded by `src/embed/embed.js`, which inlines the view's
