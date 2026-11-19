@@ -1,0 +1,68 @@
+## growth
+1,000 lookups of random keys, median of 5 (ms)
+           n    ArrayList binarySearch      HashSet
+       1,000        0.189        0.045        0.044
+      10,000        2.776        0.034        0.040
+     100,000       27.248        0.041        0.032
+   1,000,000      254.868        0.211        0.073
+sum of 5,000,000 ints, both O(n): int[] 1.3 ms, LinkedList<Integer> 10.5 ms (8x)
+## book
+book:
+  ASK 10060  500
+  ASK 10050  500
+  BID 10000  400
+  BID 9990  250
+buy #6 450@10055 fills: [Fill[takerId=6, makerId=1, price=10050, qty=300], Fill[takerId=6, makerId=2, price=10050, qty=150]]
+cancel #2 -> true, cancel #2 again -> false
+best bid=10000 best ask=10060 resting=3
+1,000,000 orders + ~333,000 cancels: 812776 fills, 133840 resting, 133 ms
+## vwap
+trade 100 x 10  window vwap=100.000  max=100
+trade 102 x 20  window vwap=101.333  max=102
+trade 101 x 30  window vwap=101.167  max=102
+trade 105 x 10  window vwap=101.714  max=105
+trade 99 x 40  window vwap=100.800  max=105
+trade 98 x 20  window vwap=100.000  max=105
+trade 97 x 10  window vwap=99.250  max=105
+trade 96 x 30  window vwap=97.700  max=99
+## topk
+top 5 of 100,000 symbols: [Count[symbol=SYM52720, trades=2770], Count[symbol=SYM82138, trades=2734], Count[symbol=SYM4790, trades=2575], Count[symbol=SYM77253, trades=2570], Count[symbol=SYM77021, trades=2536]]
+bounded heap 12.3 ms vs full sort 31.8 ms (one run each, includes warm-up)
+## trie
+complete(AM) = [AMAT, AMD, AMZN]
+complete(M) = [META, MS, MSFT]
+complete(TS) = [TSLA, TSM]
+complete(X) = []
+symbols: 11
+## route
+USD -> SGD: [USD, GBP, EUR, SGD, cost=5.5bps]
+heap pops=7 stale (skipped)=1 edge relaxations=7
+## deps
+order: [load-trades, load-prices, value, margin, report, archive]
+with archive -> value: dependency cycle among [value, margin, report, archive]
+## dsu
+link A-B: merged=true  components=7
+link B-C: merged=true  components=6
+link D-E: merged=true  components=5
+link F-G: merged=true  components=4
+link G-H: merged=true  components=3
+link C-A: merged=false components=3
+link E-F: merged=true  components=2
+clusters: [[A, B, C], [D, E, F, G, H]]
+## dp
+3 blocks
+  greedy: LIT=3 DARK=0 MIDPT=0 | cost=12.0 bps
+  dp:     LIT=0 DARK=0 MIDPT=3 | cost=9.5 bps
+8 blocks
+  greedy: LIT=6 DARK=0 MIDPT=2 | cost=26.2 bps
+  dp:     LIT=0 DARK=8 MIDPT=0 | cost=15.0 bps
+14 blocks
+  greedy: LIT=6 DARK=3 MIDPT=5 | cost=42.2 bps
+  dp:     LIT=1 DARK=8 MIDPT=5 | cost=31.5 bps
+## bench
+queue of 5,000,000 ints (add all, poll all), median of 7 rounds
+  ArrayDeque     40.7 ms
+  LinkedList    169.6 ms   (4.2x slower)
+HashMap put of 5,000,000 entries
+  default capacity     82.6 ms
+  presized            93.2 ms   (0.9x faster)

@@ -16,7 +16,8 @@ var PAGES = [
   { dir: 'aif', group: 'Certification and security', verified: 'Matches exam guide v1.2' },
   { dir: 'cyber', group: 'Certification and security', verified: null },
   { dir: 'english', group: 'Communication', verified: null },
-  { dir: 'langgraph', group: 'AI and agents', verified: 'Lab run on langgraph 1.2.23 and mcp 2.3' }
+  { dir: 'langgraph', group: 'AI and agents', verified: 'Lab run on langgraph 1.2.23 and mcp 2.3' },
+  { dir: 'dsa', group: 'Algorithms and data', verified: 'Lab run on JDK 25, compiled with --release 17' }
 ].map(function (p) {
   var cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', p.dir, 'page.json'), 'utf8'));
   return { slug: cfg.slug, dir: p.dir, file: cfg.slug + '.html', name: cfg.name, group: p.group, verified: p.verified, cfg: cfg };

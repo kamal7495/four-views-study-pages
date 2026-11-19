@@ -1,0 +1,550 @@
+{
+  "schemaVersion": 1,
+  "title": "Pick the algorithm before you write it",
+  "subtitle": "Growth rates, a time budget and how many simple operations your hardware does per millisecond, as a live model.",
+  "theme": "lab",
+  "seed": 11,
+  "intro": {
+    "kicker": "DSA explorable",
+    "question": "How big can n get before an algorithm misses a 10 ms or 100 ms budget?",
+    "body": [
+      "Three short experiments. In each one you **predict** first, then watch the model, then change the inputs yourself.",
+      "The model counts simple operations and divides by how many your machine does per millisecond. Real code adds constants and cache effects (the lab measured a 7x gap between an array and a linked list for the same O(n) work), but the growth rates decide which algorithms are even candidates."
+    ]
+  },
+  "model": {
+    "variables": [
+      {
+        "id": "logN",
+        "label": "Input size n = 10^x",
+        "min": 1,
+        "max": 7,
+        "default": 5,
+        "step": 0.1,
+        "format": "dp1"
+      },
+      {
+        "id": "opsPerMs",
+        "label": "Simple operations per ms",
+        "min": 100000,
+        "max": 2000000,
+        "default": 500000,
+        "step": 50000,
+        "format": "compact"
+      },
+      {
+        "id": "budgetMs",
+        "label": "Time budget (ms)",
+        "min": 1,
+        "max": 1000,
+        "default": 100,
+        "step": 1,
+        "format": "int"
+      },
+      {
+        "id": "chase",
+        "label": "Pointer-chasing slowdown vs array",
+        "min": 1,
+        "max": 15,
+        "default": 7,
+        "step": 0.5,
+        "format": "dp1"
+      },
+      {
+        "id": "items",
+        "label": "Items to choose from (2^n search)",
+        "min": 10,
+        "max": 60,
+        "default": 30,
+        "step": 1,
+        "format": "int"
+      }
+    ],
+    "formulas": [
+      {
+        "id": "size",
+        "expr": "pow(10, logN)",
+        "label": "n",
+        "format": "compact"
+      },
+      {
+        "id": "lg",
+        "expr": "log(size) / log(2)"
+      },
+      {
+        "id": "tLog",
+        "expr": "lg / opsPerMs",
+        "label": "O(log n)",
+        "format": "dp2",
+        "unit": "ms"
+      },
+      {
+        "id": "tN",
+        "expr": "size / opsPerMs",
+        "label": "O(n)",
+        "format": "dp2",
+        "unit": "ms"
+      },
+      {
+        "id": "tNLog",
+        "expr": "size * lg / opsPerMs",
+        "label": "O(n log n)",
+        "format": "dp2",
+        "unit": "ms"
+      },
+      {
+        "id": "tN2",
+        "expr": "size * size / opsPerMs",
+        "label": "O(n^2)",
+        "format": "compact",
+        "unit": "ms"
+      },
+      {
+        "id": "budgetOps",
+        "expr": "opsPerMs * budgetMs",
+        "label": "Operations in the budget",
+        "format": "compact"
+      },
+      {
+        "id": "maxN",
+        "expr": "budgetOps",
+        "label": "Largest n for O(n)",
+        "format": "compact"
+      },
+      {
+        "id": "x1",
+        "expr": "budgetOps / (log(budgetOps) / log(2))"
+      },
+      {
+        "id": "x2",
+        "expr": "budgetOps / (log(x1) / log(2))"
+      },
+      {
+        "id": "maxNLog",
+        "expr": "budgetOps / (log(x2) / log(2))",
+        "label": "Largest n for O(n log n)",
+        "format": "compact"
+      },
+      {
+        "id": "maxN2",
+        "expr": "sqrt(budgetOps)",
+        "label": "Largest n for O(n^2)",
+        "format": "compact"
+      },
+      {
+        "id": "tArr",
+        "expr": "size * 0.00024",
+        "label": "Array scan",
+        "format": "dp2",
+        "unit": "ms"
+      },
+      {
+        "id": "tLink",
+        "expr": "tArr * chase",
+        "label": "Linked list scan",
+        "format": "dp2",
+        "unit": "ms"
+      },
+      {
+        "id": "tExp",
+        "expr": "pow(2, items) / opsPerMs",
+        "label": "2^n search time",
+        "format": "compact",
+        "unit": "ms"
+      },
+      {
+        "id": "tExpSec",
+        "expr": "tExp / 1000",
+        "label": "2^n search time",
+        "format": "compact",
+        "unit": "s"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "growth",
+      "title": "The curves separate fast",
+      "kicker": "Growth rates",
+      "body": [
+        "At n = {size}, O(n) needs {tN} ms, O(n log n) needs {tNLog} ms and O(n^2) needs {tN2} ms, at [[opsPerMs]] simple operations per millisecond. Drag [[logN]] to change n; each step to the right is ten times more data.",
+        "The vertical axis is a ((log scale)): each gridline is ten times higher. O(n^2) climbs two decades for every one decade of n."
+      ],
+      "start": {
+        "logN": 5
+      },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Time by input size (log scale)",
+          "x": {
+            "id": "e",
+            "from": "1",
+            "to": "7",
+            "label": "n = 10^x",
+            "format": "int"
+          },
+          "series": [
+            {
+              "label": "O(log n)",
+              "y": "(e * log(10) / log(2)) / opsPerMs",
+              "color": "teal"
+            },
+            {
+              "label": "O(n)",
+              "y": "pow(10, e) / opsPerMs",
+              "color": "blue"
+            },
+            {
+              "label": "O(n log n)",
+              "y": "pow(10, e) * (e * log(10) / log(2)) / opsPerMs",
+              "color": "violet"
+            },
+            {
+              "label": "O(n^2)",
+              "y": "pow(10, 2 * e) / opsPerMs",
+              "color": "red"
+            }
+          ],
+          "marker": "logN",
+          "markerLabel": "now",
+          "logY": true,
+          "yLabel": "ms"
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "O(n)",
+              "value": "tN",
+              "format": "dp2",
+              "unit": "ms"
+            },
+            {
+              "label": "O(n log n)",
+              "value": "tNLog",
+              "format": "dp2",
+              "unit": "ms"
+            },
+            {
+              "label": "O(n^2)",
+              "value": "tN2",
+              "format": "compact",
+              "unit": "ms"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "logN"
+        },
+        {
+          "kind": "slider",
+          "var": "opsPerMs"
+        }
+      ],
+      "predict": {
+        "prompt": "n grows from 100,000 to 1,000,000 (ten times). How much longer does an O(n^2) algorithm take?",
+        "options": [
+          {
+            "text": "About 10 times longer",
+            "why": "That is the linear answer. Squaring n multiplies the work by 10 x 10."
+          },
+          {
+            "text": "About 100 times longer",
+            "correct": true,
+            "why": "(10n)^2 = 100 n^2. Ten times the data costs a hundred times the time, which is why a quadratic loop that was fine in testing fails in production."
+          },
+          {
+            "text": "About 20 times longer",
+            "why": "That would be n log n growth, which is close to linear. Quadratic grows much faster."
+          }
+        ],
+        "set": {
+          "logN": "6"
+        },
+        "expect": "tN2 > 1000000",
+        "notice": "At n = {size} the quadratic version needs {tN2} ms, while O(n log n) needs {tNLog} ms. Same machine, same data, a different growth rate."
+      },
+      "takeaway": "Growth rate sets the ceiling. A constant-factor tune never rescues an O(n^2) algorithm from a million items."
+    },
+    {
+      "id": "budget",
+      "title": "How big can n be?",
+      "kicker": "Time budget",
+      "body": [
+        "A request has [[budgetMs]] ms. The machine does [[opsPerMs]] simple operations per millisecond, so the budget is {budgetOps} operations. That is the most an algorithm may spend.",
+        "O(n) can handle n up to {maxN}, O(n log n) up to {maxNLog}, and O(n^2) only up to {maxN2}. Read the input size from the requirements first; it eliminates candidates before you design anything."
+      ],
+      "start": {
+        "budgetMs": 100,
+        "opsPerMs": 500000
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Largest n that fits the budget",
+          "format": "compact",
+          "horizontal": true,
+          "bars": [
+            {
+              "label": "O(n^2)",
+              "value": "maxN2",
+              "color": "red"
+            },
+            {
+              "label": "O(n log n)",
+              "value": "maxNLog",
+              "color": "violet"
+            },
+            {
+              "label": "O(n)",
+              "value": "maxN",
+              "color": "blue"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Budget in operations",
+              "value": "budgetOps",
+              "format": "compact"
+            },
+            {
+              "label": "O(n^2) limit",
+              "value": "maxN2",
+              "format": "compact"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "budgetMs"
+        },
+        {
+          "kind": "slider",
+          "var": "opsPerMs"
+        }
+      ],
+      "predict": {
+        "prompt": "An endpoint must sort 1,000,000 records in about 100 ms. Which algorithm classes are candidates?",
+        "options": [
+          {
+            "text": "O(n log n) and O(n); O(n^2) is far too slow",
+            "correct": true,
+            "why": "The budget is about 50 million operations. n log n is roughly 20 million; n^2 is a trillion."
+          },
+          {
+            "text": "Any of them, since 100 ms is a long time",
+            "why": "A million squared is 10^12 operations. At 500,000 operations per ms that is over 2,000,000 ms."
+          },
+          {
+            "text": "Only O(log n), because a million is large",
+            "why": "Sorting needs at least n log n comparisons, so O(log n) is impossible for the task, and n log n fits."
+          }
+        ],
+        "set": {
+          "budgetMs": "100",
+          "opsPerMs": "500000"
+        },
+        "expect": "maxN2 < 10000",
+        "notice": "With {budgetOps} operations, an O(n^2) method stops at about {maxN2} items. Cut the budget to 10 ms and see how far each limit moves: O(n) and O(n log n) drop ten-fold, O(n^2) only by a factor of three."
+      },
+      "takeaway": "Turn the time budget into an operation budget, then discard every algorithm class whose growth exceeds it at the real n."
+    },
+    {
+      "id": "layout",
+      "title": "Same O(n), different memory",
+      "kicker": "Cache locality",
+      "body": [
+        "Summing n ints is O(n) whether they sit in an array or in a linked list. At n = {size}, the array scan takes {tArr} ms and the linked list takes {tLink} ms, a gap of [[chase]] times.",
+        "The lab measured 1.2 ms for an int[] and 9.1 ms for a LinkedList<Integer> over 5,000,000 values: about 7 times. Arrays are read in order, so each cache line serves many elements and the prefetcher runs ahead; list nodes are scattered, so each hop can wait for memory."
+      ],
+      "start": {
+        "chase": 7,
+        "logN": 6
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Time for the same O(n) scan",
+          "format": "dp2",
+          "bars": [
+            {
+              "label": "int[]",
+              "value": "tArr",
+              "color": "blue"
+            },
+            {
+              "label": "LinkedList<Integer>",
+              "value": "tLink",
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Array",
+              "value": "tArr",
+              "format": "dp2",
+              "unit": "ms"
+            },
+            {
+              "label": "Linked list",
+              "value": "tLink",
+              "format": "dp2",
+              "unit": "ms"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "logN"
+        },
+        {
+          "kind": "slider",
+          "var": "chase"
+        }
+      ],
+      "predict": {
+        "prompt": "Two structures both scan n elements in O(n). What decides which one is faster in practice?",
+        "options": [
+          {
+            "text": "Nothing: equal Big-O means equal speed",
+            "why": "Big-O hides the constant, and memory layout changes the constant by 5 to 10 times."
+          },
+          {
+            "text": "Memory layout: contiguous data is read far faster than scattered nodes",
+            "correct": true,
+            "why": "Sequential access uses whole cache lines and hardware prefetching. Pointer chasing stalls on each dependent load."
+          },
+          {
+            "text": "The number of lines of code in the loop",
+            "why": "The loop body is the same; the difference is where the data sits in memory."
+          }
+        ],
+        "set": {
+          "chase": "7",
+          "logN": "6"
+        },
+        "expect": "tLink > tArr * 5",
+        "notice": "At n = {size}, {tArr} ms against {tLink} ms for identical asymptotic work. Prefer ArrayDeque to LinkedList and arrays to boxed lists unless you need something only the list gives."
+      },
+      "takeaway": "Big-O picks the family; memory layout picks the winner inside it. Contiguous beats linked for almost every queue and list."
+    },
+    {
+      "id": "cliff",
+      "title": "The 2^n cliff",
+      "kicker": "Exponential growth",
+      "body": [
+        "Trying every subset of [[items]] items costs 2^n steps. At [[opsPerMs]] operations per millisecond that is {tExpSec} seconds. Each extra item doubles the time.",
+        "This is the unpruned backtracking bug from the debug cases: 24 items meant 33,554,431 recursive calls, and pruning cut it to 1. Exponential search is only practical with pruning, memoisation or a smaller n."
+      ],
+      "start": {
+        "items": 30
+      },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Search time by number of items (log scale)",
+          "x": {
+            "id": "m",
+            "from": "10",
+            "to": "60",
+            "label": "Items",
+            "format": "int"
+          },
+          "series": [
+            {
+              "label": "2^n",
+              "y": "pow(2, m) / opsPerMs / 1000",
+              "color": "red"
+            },
+            {
+              "label": "n^2",
+              "y": "m * m / opsPerMs / 1000",
+              "color": "blue"
+            }
+          ],
+          "marker": "items",
+          "markerLabel": "now",
+          "logY": true,
+          "yLabel": "seconds"
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "2^n time",
+              "value": "tExpSec",
+              "format": "compact",
+              "unit": "s"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "items"
+        },
+        {
+          "kind": "slider",
+          "var": "opsPerMs"
+        }
+      ],
+      "predict": {
+        "prompt": "At 30 items a full subset search takes about 2 seconds here. How long for 40 items?",
+        "options": [
+          {
+            "text": "About 3 seconds, a third more items",
+            "why": "That is linear thinking. Every additional item doubles the work."
+          },
+          {
+            "text": "About 30 minutes",
+            "correct": true,
+            "why": "Ten more items multiply the time by 2^10 = 1,024. Two seconds becomes about 2,000 seconds, roughly half an hour."
+          },
+          {
+            "text": "About 20 seconds",
+            "why": "That would be ten times longer. The factor is 1,024."
+          }
+        ],
+        "set": {
+          "items": "40"
+        },
+        "expect": "tExpSec > 1000",
+        "notice": "At {items} items the search takes {tExpSec} seconds. At 60 items it would outlast any deployment. Exponential problems need pruning or dynamic programming to become practical."
+      },
+      "takeaway": "Exponential algorithms are fine at n = 20 and impossible at n = 50. Memoise overlapping subproblems or prune early."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "log scale",
+      "definition": "An axis on which each gridline is ten times the previous one, so a power law such as n^2 draws as a straight line."
+    }
+  ],
+  "wrapUp": {
+    "heading": "What the numbers say",
+    "body": [
+      "Growth rate sets which algorithms are candidates at your input size, the time budget turns into an operation budget, and exponential search needs pruning or memoisation.",
+      "Do this arithmetic before you pick a data structure. It takes a minute and removes entire families of designs."
+    ],
+    "next": [
+      "In step 1, find the input size where O(n log n) first exceeds 10 ms.",
+      "In step 2, set the budget to 10 ms and read the new limits.",
+      "In step 3, find the number of items for which 2^n takes more than a day."
+    ]
+  }
+}

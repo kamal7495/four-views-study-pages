@@ -4,8 +4,9 @@ set -e
 cd "$(dirname "$0")"
 NODE="${NODE:-.tools/node/bin/node}"
 [ -x "$NODE" ] || NODE=node
-src/langgraph/build-data.sh          # data.js for the LangGraph page comes from the lab files
-for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph; do
+src/langgraph/build-data.sh          # data.js for these pages comes from their lab files
+src/dsa/build-data.sh
+for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa; do
   "$NODE" src/engine/build-page.js "$d"
 done
 "$NODE" src/hub/build.js            # index.html + src/hub/out/four-views-library.html (run last: it reads the pages)

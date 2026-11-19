@@ -1,0 +1,376 @@
+{
+  "schemaVersion": 1,
+  "title": "Dijkstra, one pop at a time",
+  "subtitle": "The cheapest settlement route from USD to SGD, with the PriorityQueue contents after every step, including the stale entry that is skipped. The numbers match the lab output: 7 pops, 1 stale, 7 relaxations.",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "algo",
+      "name": "The algorithm"
+    },
+    {
+      "id": "data",
+      "name": "Data structures"
+    }
+  ],
+  "participants": [
+    {
+      "id": "caller",
+      "name": "Caller",
+      "role": "asks for the cheapest route",
+      "kind": "app",
+      "zone": "algo"
+    },
+    {
+      "id": "loop",
+      "name": "Dijkstra loop",
+      "role": "pop, check, relax",
+      "kind": "service",
+      "zone": "algo"
+    },
+    {
+      "id": "pq",
+      "name": "PriorityQueue",
+      "role": "min-heap of (node, distance)",
+      "kind": "service",
+      "zone": "data"
+    },
+    {
+      "id": "dist",
+      "name": "dist and prev maps",
+      "role": "best known cost, and how we got there",
+      "kind": "database",
+      "zone": "data",
+      "holds": [
+        "USD = 0.0"
+      ]
+    },
+    {
+      "id": "graph",
+      "name": "Graph",
+      "role": "adjacency lists of Edge(to, cost)",
+      "kind": "database",
+      "zone": "data"
+    }
+  ],
+  "channels": [
+    {
+      "id": "heap",
+      "name": "Heap operation",
+      "color": "blue"
+    },
+    {
+      "id": "map",
+      "name": "Map read or write",
+      "color": "teal"
+    },
+    {
+      "id": "read",
+      "name": "Graph read",
+      "color": "amber"
+    },
+    {
+      "id": "work",
+      "name": "Local decision",
+      "color": "pink"
+    }
+  ],
+  "steps": [
+    {
+      "from": "caller",
+      "to": "loop",
+      "channel": "work",
+      "payload": "cheapest(USD, SGD)",
+      "title": "Ask for the cheapest route",
+      "wire": "graph: USD->EUR 4.0, USD->GBP 1.5, USD->JPY 3.0, GBP->EUR 1.0, GBP->CHF 5.0,\n       EUR->CHF 2.5, EUR->SGD 3.0, JPY->CHF 4.0, CHF->SGD 1.0   (costs in basis points)\ncheapest(\"USD\", \"SGD\")",
+      "why": "All edge costs are non-negative. That is the one condition Dijkstra needs: once a node is popped with the smallest distance, no later path can beat it.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why can Dijkstra not be used if one cost is negative?",
+        "options": [
+          {
+            "text": "A popped node's distance is assumed final, but a negative edge could still lower it later",
+            "correct": true,
+            "why": "Right. The debug case shows A->B = 4.0 from Dijkstra while A->C->B really costs 2.0. Use Bellman-Ford when edges can be negative."
+          },
+          {
+            "text": "A PriorityQueue cannot store negative numbers",
+            "why": "It can. The problem is the algorithm's correctness, not the data structure."
+          },
+          {
+            "text": "Negative edges make the graph cyclic",
+            "why": "Cycles are allowed with positive costs. A negative edge breaks the finality assumption."
+          }
+        ]
+      }
+    },
+    {
+      "from": "loop",
+      "to": "pq",
+      "channel": "heap",
+      "payload": "add(USD, 0)",
+      "title": "Seed the queue with the source",
+      "wire": "pq.add(new State(\"USD\", 0));   dist.put(\"USD\", 0.0)",
+      "why": "The queue orders states by distance, so the next poll is always the cheapest unexplored node.",
+      "holds": {
+        "pq": {
+          "add": [
+            "USD 0.0"
+          ]
+        }
+      }
+    },
+    {
+      "from": "pq",
+      "to": "loop",
+      "kind": "return",
+      "channel": "heap",
+      "payload": "poll -> USD 0.0",
+      "title": "Pop 1: USD at 0.0",
+      "wire": "cur = pq.poll()      // State[USD, 0.0]     pops = 1\n0.0 > dist[USD] (0.0)?  no -> this entry is current",
+      "why": "poll removes the minimum in O(log n). The loop first checks the entry is not outdated.",
+      "holds": {
+        "pq": {
+          "remove": [
+            "USD 0.0"
+          ]
+        }
+      }
+    },
+    {
+      "from": "loop",
+      "to": "graph",
+      "channel": "read",
+      "payload": "edges of USD",
+      "title": "Read the neighbours of the popped node",
+      "wire": "graph.getOrDefault(\"USD\", List.of())  ->  [Edge(EUR, 4.0), Edge(GBP, 1.5), Edge(JPY, 3.0)]",
+      "why": "An adjacency list gives a node's outgoing edges directly, so the loop touches each edge once overall: O(V + E) reads in total."
+    },
+    {
+      "from": "loop",
+      "to": "pq",
+      "channel": "heap",
+      "payload": "relax 3 edges",
+      "title": "Relax USD's three edges",
+      "wire": "USD->EUR: 0 + 4.0 = 4.0 < inf   -> dist[EUR] = 4.0, add(EUR 4.0)\nUSD->GBP: 0 + 1.5 = 1.5 < inf   -> dist[GBP] = 1.5, add(GBP 1.5)\nUSD->JPY: 0 + 3.0 = 3.0 < inf   -> dist[JPY] = 3.0, add(JPY 3.0)      relaxations = 3",
+      "why": "Relaxing means: is going through this node cheaper than the best known cost? If so, record it and add a new queue entry. Entries are never edited in place.",
+      "holds": {
+        "pq": {
+          "add": [
+            "EUR 4.0",
+            "GBP 1.5",
+            "JPY 3.0"
+          ]
+        },
+        "dist": {
+          "add": [
+            "EUR = 4.0",
+            "GBP = 1.5",
+            "JPY = 3.0"
+          ]
+        }
+      }
+    },
+    {
+      "from": "pq",
+      "to": "loop",
+      "kind": "return",
+      "channel": "heap",
+      "payload": "poll -> GBP 1.5",
+      "title": "Pop 2: GBP at 1.5",
+      "wire": "cur = pq.poll()      // State[GBP, 1.5]     pops = 2\n1.5 > dist[GBP] (1.5)?  no -> current",
+      "why": "The smallest entry is GBP, not EUR, even though EUR was inserted first.",
+      "holds": {
+        "pq": {
+          "remove": [
+            "GBP 1.5"
+          ]
+        }
+      },
+      "check": {
+        "type": "who",
+        "answer": "pq",
+        "why": "The PriorityQueue decides what comes out next, by smallest distance."
+      }
+    },
+    {
+      "from": "loop",
+      "to": "pq",
+      "channel": "heap",
+      "payload": "relax GBP->EUR",
+      "title": "A cheaper way to EUR appears",
+      "wire": "GBP->EUR: 1.5 + 1.0 = 2.5 < dist[EUR] (4.0)  -> dist[EUR] = 2.5, add(EUR 2.5)\nGBP->CHF: 1.5 + 5.0 = 6.5 < inf             -> dist[CHF] = 6.5, add(CHF 6.5)      relaxations = 5",
+      "why": "The old entry EUR 4.0 is still in the queue. It cannot be removed cheaply, so it stays and will be recognised as stale when it surfaces.",
+      "holds": {
+        "pq": {
+          "add": [
+            "EUR 2.5",
+            "CHF 6.5"
+          ]
+        },
+        "dist": {
+          "remove": [
+            "EUR = 4.0"
+          ],
+          "add": [
+            "EUR = 2.5",
+            "CHF = 6.5"
+          ]
+        }
+      }
+    },
+    {
+      "from": "pq",
+      "to": "loop",
+      "kind": "return",
+      "channel": "heap",
+      "payload": "poll -> EUR 2.5",
+      "title": "Pop 3: EUR at 2.5",
+      "wire": "cur = pq.poll()      // State[EUR, 2.5]     pops = 3",
+      "why": "The fresh, cheaper EUR entry comes out before JPY and before the stale EUR 4.0.",
+      "holds": {
+        "pq": {
+          "remove": [
+            "EUR 2.5"
+          ]
+        }
+      }
+    },
+    {
+      "from": "loop",
+      "to": "pq",
+      "channel": "heap",
+      "payload": "relax EUR edges",
+      "title": "Relax EUR's edges",
+      "wire": "EUR->CHF: 2.5 + 2.5 = 5.0 < dist[CHF] (6.5)  -> dist[CHF] = 5.0, add(CHF 5.0)\nEUR->SGD: 2.5 + 3.0 = 5.5 < inf             -> dist[SGD] = 5.5, add(SGD 5.5)      relaxations = 7",
+      "why": "Another improvement: CHF drops from 6.5 to 5.0, leaving a second outdated entry behind.",
+      "holds": {
+        "pq": {
+          "add": [
+            "CHF 5.0",
+            "SGD 5.5"
+          ]
+        },
+        "dist": {
+          "remove": [
+            "CHF = 6.5"
+          ],
+          "add": [
+            "CHF = 5.0",
+            "SGD = 5.5"
+          ]
+        }
+      }
+    },
+    {
+      "from": "pq",
+      "to": "loop",
+      "kind": "return",
+      "channel": "heap",
+      "payload": "poll -> JPY 3.0",
+      "title": "Pop 4: JPY at 3.0",
+      "wire": "cur = pq.poll()      // State[JPY, 3.0]     pops = 4\nJPY->CHF: 3.0 + 4.0 = 7.0 < dist[CHF] (5.0)?  no -> nothing to relax",
+      "why": "JPY was reached cheaply but leads nowhere better. Relaxation fails and nothing is added.",
+      "holds": {
+        "pq": {
+          "remove": [
+            "JPY 3.0"
+          ]
+        }
+      }
+    },
+    {
+      "from": "pq",
+      "to": "loop",
+      "kind": "return",
+      "channel": "heap",
+      "payload": "poll -> EUR 4.0",
+      "title": "Pop 5: the stale EUR 4.0",
+      "wire": "cur = pq.poll()      // State[EUR, 4.0]     pops = 5\n4.0 > dist[EUR] (2.5)?  yes -> stale, skip      stale = 1",
+      "why": "This is lazy deletion. Instead of a decrease-key operation, the algorithm skips any entry whose distance is worse than the best known. Without this check the node would be expanded twice.",
+      "holds": {
+        "pq": {
+          "remove": [
+            "EUR 4.0"
+          ]
+        }
+      },
+      "check": {
+        "type": "choice",
+        "prompt": "What would happen if the loop did not skip stale entries?",
+        "options": [
+          {
+            "text": "Correct results, but nodes are expanded again with worse distances, wasting work",
+            "correct": true,
+            "why": "Right. The extra expansions relax nothing better, so the answer stays correct, but the cost grows."
+          },
+          {
+            "text": "Wrong results, because EUR would get distance 4.0",
+            "why": "dist[EUR] is only updated when a strictly lower value is found, so it stays 2.5."
+          },
+          {
+            "text": "An infinite loop",
+            "why": "Every entry is popped once, and relaxations only add entries when a distance improves, so it terminates."
+          }
+        ]
+      }
+    },
+    {
+      "from": "pq",
+      "to": "loop",
+      "kind": "return",
+      "channel": "heap",
+      "payload": "poll -> CHF 5.0",
+      "title": "Pop 6: CHF at 5.0",
+      "wire": "cur = pq.poll()      // State[CHF, 5.0]     pops = 6\nCHF->SGD: 5.0 + 1.0 = 6.0 < dist[SGD] (5.5)?  no",
+      "why": "The route through CHF to SGD costs 6.0, more than the 5.5 already recorded.",
+      "holds": {
+        "pq": {
+          "remove": [
+            "CHF 5.0"
+          ]
+        }
+      }
+    },
+    {
+      "from": "pq",
+      "to": "loop",
+      "kind": "return",
+      "channel": "heap",
+      "payload": "poll -> SGD 5.5",
+      "title": "Pop 7: SGD, the destination",
+      "wire": "cur = pq.poll()      // State[SGD, 5.5]     pops = 7\ncur.node().equals(dst) -> break",
+      "why": "Popping the destination proves its distance is final, because nothing cheaper remains in the queue. The loop stops early; the leftover CHF 6.5 entry is never examined.",
+      "holds": {
+        "pq": {
+          "remove": [
+            "SGD 5.5"
+          ]
+        }
+      }
+    },
+    {
+      "from": "loop",
+      "to": "dist",
+      "channel": "map",
+      "payload": "walk prev back",
+      "title": "Rebuild the path from prev",
+      "wire": "SGD <- EUR <- GBP <- USD      (prev[SGD] = EUR, prev[EUR] = GBP, prev[GBP] = USD)\nreversed: [USD, GBP, EUR, SGD]",
+      "why": "Only the previous node of each best path was stored, so the route is rebuilt by following those links back from the destination."
+    },
+    {
+      "from": "loop",
+      "to": "caller",
+      "kind": "return",
+      "channel": "work",
+      "payload": "route + cost",
+      "title": "Return the route",
+      "wire": "[USD, GBP, EUR, SGD, cost=5.5bps]\nheap pops=7 stale (skipped)=1 edge relaxations=7",
+      "why": "The cheapest route is not the shortest: USD to EUR directly costs 4.0, but going through GBP costs 2.5."
+    }
+  ],
+  "closing": [
+    "A PriorityQueue plus a distance map found the cheapest of several routes by always expanding the cheapest unexplored node. Seven pops, one of them stale, and the answer is final the moment the destination is popped.",
+    "In an interview, say three things: non-negative weights only, lazy deletion instead of decrease-key, and a cost of O((V + E) log V) with a binary heap."
+  ]
+}

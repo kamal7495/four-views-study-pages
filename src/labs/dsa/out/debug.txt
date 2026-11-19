@@ -1,0 +1,25 @@
+### d01 binary search overflow
+(low + high) / 2 = -397483648   low + (high - low) / 2 = 1750000000
+ArrayIndexOutOfBoundsException: Index -397483648 out of bounds for length 10
+### d02 mutated key in a HashSet
+contains(k) = false, size = 1, contains(new Key(7)) = false, contains(new Key(8)) = false
+### d03 comparator subtraction overflow
+poll order (expected ascending a, c, b, d): [d(3), a(2), c(1), b(0)]
+MIN_VALUE+5 - 100 = 2147483553
+### d04 while (low < high) never ends
+still looping after 1000001 iterations: low=3 high=4 mid=3
+### d05 BFS marks visited on pop
+visited on pop:     pops=49 max queue size=9 for 18 nodes
+visited on enqueue: pops=18 max queue size=3 for 18 nodes
+### d06 Dijkstra with a negative edge
+dijkstra says A->B = 4.0, but A->C->B = 2.0
+### d07 TreeMap comparator returns 0 for distinct objects
+size = 2 (expected 3); keys = [Trade[id=T-1, ts=1000], Trade[id=T-3, ts=1001]]; values = [second, third]
+### d08 ConcurrentModificationException
+java.util.ConcurrentModificationException at java.base/java.util.HashMap$HashIterator.nextNode(HashMap.java:1606)
+removeIf result: {a=1, c=3}
+### d09 StackOverflowError on a deep DFS
+java.lang.StackOverflowError, stack depth about 1024 frames recorded (cap 1024)
+iterative traversal depth: 200000
+### d10 backtracking without pruning
+unpruned calls = 33,554,431, pruned calls = 1
