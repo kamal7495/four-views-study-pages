@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "title": "One interrupt, from pause to resume",
+  "subtitle": "A graph reaches an approval gate, saves its state and stops. Hours later a human answers, a new process resumes it, the node runs again from its first line, and the reducers merge the result. Every step matches the lab.",
+  "theme": "slate",
+  "zones": [
+    { "id": "client", "name": "Caller" },
+    { "id": "proc", "name": "LangGraph process" },
+    { "id": "store", "name": "Durable storage" },
+    { "id": "human", "name": "On-call engineer" }
+  ],
+  "participants": [
+    { "id": "caller", "name": "Caller", "role": "API handler or MCP client", "kind": "app", "zone": "client" },
+    { "id": "runtime", "name": "Graph runtime", "role": "runs super-steps, applies reducers", "kind": "server", "zone": "proc", "holds": ["graph code"] },
+    { "id": "node", "name": "approval_gate", "role": "node with interrupt()", "kind": "service", "zone": "proc" },
+    { "id": "saver", "name": "Checkpointer", "role": "SqliteSaver or PostgresSaver", "kind": "database", "zone": "store" },
+    { "id": "human", "name": "Reviewer", "role": "approves or rejects", "kind": "person", "zone": "human" }
+  ],
+  "channels": [
+    { "id": "call", "name": "Graph call", "color": "blue" },
+    { "id": "db", "name": "Checkpoint read or write", "color": "teal" },
+    { "id": "work", "name": "Local node work", "color": "pink" },
+    { "id": "ext", "name": "Outside the system", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "caller", "to": "runtime", "channel": "call",
+      "payload": "invoke + thread_id", "title": "The caller starts a run on a thread",
+      "wire": "app.invoke(\n  {\"messages\": [HumanMessage(\"Alert: service=checkout 5xx > 5%\")]},\n  {\"configurable\": {\"thread_id\": \"INC-4022\"}})",
+      "why": "The thread id is the key under which every checkpoint of this incident is saved. Nothing about the run can be resumed without it.",
+      "holds": { "caller": { "add": ["thread_id INC-4022"] } }
+    },
+    {
+      "from": "runtime", "to": "node", "channel": "call",
+      "payload": "super-step 5", "title": "The runtime runs approval_gate in step 5",
+      "wire": "steps 0-4 already ran: recall, agent, safe_tools, agent, safe_tools, agent\nstep 5: approval_gate  (state: 6 messages, last = AI tool call rollback_deployment)",
+      "why": "A super-step runs every node that is ready, in parallel, against one snapshot of state. Here only one node is ready.",
+      "holds": { "runtime": { "add": ["state snapshot (step 4)"] } }
+    },
+    {
+      "from": "node", "to": "node", "kind": "self", "channel": "work",
+      "payload": "body, entry #1", "title": "The node body runs up to the interrupt",
+      "wire": "ENTRIES['approval_gate'] += 1      -> 1\ncall = state['messages'][-1].tool_calls[0]\n# anything here, such as an email or a charge, has already happened",
+      "why": "Code before interrupt() is real execution. Remember it, because it will run again.",
+      "check": {
+        "type": "choice",
+        "prompt": "The node sends a customer email on this line. What will happen when the human answers?",
+        "options": [
+          { "text": "The email is sent a second time, because the node restarts from its top", "correct": true, "why": "Right. Only state is checkpointed, not the position in the code, so the body runs again on resume." },
+          { "text": "Nothing: the runtime remembers the email was already sent", "why": "The runtime stores state, not a log of side effects. It cannot know what your code did." },
+          { "text": "The email is cancelled, since the run was paused", "why": "A pause does not undo anything the node already did." }
+        ]
+      }
+    },
+    {
+      "from": "node", "to": "runtime", "channel": "call",
+      "payload": "interrupt(payload)", "title": "interrupt() stops the node",
+      "wire": "interrupt({'action': 'rollback_deployment',\n           'args': {'service': 'checkout', 'version': 'v2.31.0'},\n           'why': 'destructive: changes production'})\n-> raises GraphInterrupt (no resume value yet)",
+      "why": "The first time through, there is no answer, so interrupt() raises. The runtime catches it and treats the step as paused, not failed."
+    },
+    {
+      "from": "runtime", "to": "saver", "channel": "db",
+      "payload": "put checkpoint", "title": "The state is saved at the step boundary",
+      "wire": "put(thread_id=INC-4022, checkpoint_id=1f1e43d0…, step=5)\n  values:  6 messages, findings, note\n  next:    ('approval_gate',)\n  pending: Interrupt(value={'action': 'rollback_deployment', …})",
+      "why": "This is the whole point of checkpointing. After this write the run no longer needs the process that produced it.",
+      "holds": { "saver": { "add": ["checkpoint step 5, next = approval_gate"] } }
+    },
+    {
+      "from": "runtime", "to": "caller", "kind": "return", "channel": "call",
+      "payload": "__interrupt__", "title": "The caller receives the approval request",
+      "wire": "{'messages': […], '__interrupt__': [Interrupt(value={'action': 'rollback_deployment', …})]}\nside effects so far: []",
+      "why": "invoke returns normally. The caller shows the request to a person and can forget about the run.",
+      "holds": { "caller": { "add": ["approval request"] } }
+    },
+    {
+      "from": "runtime", "to": "runtime", "kind": "self", "channel": "work",
+      "payload": "process exits", "title": "The process can exit",
+      "wire": "# deploy, crash or scale to zero: all in-memory state is gone\nrequests so far to the real rollback tool: 0",
+      "why": "Hours may pass. Nothing is waiting in a thread or a coroutine; the waiting is a row in the checkpointer.",
+      "holds": { "runtime": { "remove": ["state snapshot (step 4)"] } }
+    },
+    {
+      "from": "human", "to": "caller", "kind": "async", "channel": "ext",
+      "payload": "approved: true", "title": "Hours later, the engineer approves",
+      "wire": "POST /incidents/INC-4022/decision   {\"approved\": true}",
+      "why": "The answer arrives through an ordinary API call, possibly handled by a different process on a different machine.",
+      "check": { "type": "who", "answer": "human", "why": "The human is the one who decides; everything before this was waiting." }
+    },
+    {
+      "from": "caller", "to": "runtime", "channel": "call",
+      "payload": "Command(resume=…)", "title": "A new process resumes the same thread",
+      "wire": "app.invoke(\n  Command(resume={\"approved\": True}),\n  {\"configurable\": {\"thread_id\": \"INC-4022\"}})",
+      "why": "The input is a Command, not new messages. The thread id is the only link to the earlier run."
+    },
+    {
+      "from": "runtime", "to": "saver", "channel": "db",
+      "payload": "get latest checkpoint", "title": "The runtime loads the saved state",
+      "wire": "get_tuple(thread_id=INC-4022)  ->  step 5, next=('approval_gate',), pending interrupt",
+      "why": "The graph is rebuilt from code, and its state from storage. The pending interrupt tells the runtime which node was waiting.",
+      "holds": { "runtime": { "add": ["state snapshot (step 5)"] } }
+    },
+    {
+      "from": "runtime", "to": "node", "channel": "call",
+      "payload": "run again from top", "title": "approval_gate starts again from its first line",
+      "wire": "ENTRIES['approval_gate'] += 1      -> 2     (entry #2)\n# the same code as before, now with a resume value available",
+      "why": "This is the surprise. The lab counter shows the body entered 2 times for one approval."
+    },
+    {
+      "from": "node", "to": "node", "kind": "self", "channel": "work",
+      "payload": "interrupt() returns", "title": "This time interrupt() returns the answer",
+      "wire": "decision = interrupt({...})   ->  {'approved': True}\nrollback_deployment.invoke({'service': 'checkout', 'version': 'v2.31.0'})\nside effects: ['rollback checkout->v2.31.0']",
+      "why": "Because the side effect sits after the interrupt, it happened once. Pre-interrupt code is the only part that runs twice.",
+      "check": {
+        "type": "choice",
+        "prompt": "Where should the rollback call be placed relative to interrupt()?",
+        "options": [
+          { "text": "After it, so it runs only once an answer exists", "correct": true, "why": "Right. Put idempotent or read-only work before, side effects after, and pass an idempotency key as a second guard." },
+          { "text": "Before it, so the rollback is ready when approval arrives", "why": "It would run on both entries, and it would run before anyone approved it." },
+          { "text": "In a different graph, called after the first returns", "why": "Unnecessary. The node can do it once the interrupt returns." }
+        ]
+      }
+    },
+    {
+      "from": "node", "to": "runtime", "kind": "return", "channel": "call",
+      "payload": "Command(update, goto)", "title": "The node returns its update and next step",
+      "wire": "Command(update={'messages': [ToolMessage('rolled back checkout to v2.31.0', …)]},\n        goto='agent')",
+      "why": "One value carries both the state change and the routing decision."
+    },
+    {
+      "from": "runtime", "to": "runtime", "kind": "self", "channel": "work",
+      "payload": "reducers merge", "title": "The reducers merge the update into state",
+      "wire": "messages: add_messages(old 7, [ToolMessage])   -> 8 messages  (new id, so it appends)\nfindings: unchanged (no write)",
+      "why": "Updates never mutate state directly. Each key's reducer decides how the old and new values combine; add_messages upserts by message id."
+    },
+    {
+      "from": "runtime", "to": "saver", "channel": "db",
+      "payload": "put checkpoint", "title": "The boundary is saved again",
+      "wire": "put(thread_id=INC-4022, step=6, next=('agent',))\nstep 7: agent writes the final message; step 8: done",
+      "why": "Resuming is just more super-steps. The history now holds the paused checkpoint and everything after it, which is what time travel replays.",
+      "holds": { "saver": { "add": ["checkpoints steps 6 to 8"] } }
+    },
+    {
+      "from": "runtime", "to": "caller", "kind": "return", "channel": "call",
+      "payload": "final state", "title": "The caller gets the finished run",
+      "wire": "{'messages': [… 'Rolled checkout back to v2.31.0. Error rate is recovering…'], …}\nside effects: ['rollback checkout->v2.31.0']   |   gate body entered 2 times",
+      "why": "One approval, one rollback, two entries into the node. The design (side effect after the interrupt) made the second entry harmless."
+    }
+  ],
+  "fragments": [
+    {
+      "kind": "group",
+      "label": "The pause",
+      "summary": "The node reaches interrupt(), the state is checkpointed, and the process is free to exit.",
+      "start": 2,
+      "end": 6,
+      "collapsed": false
+    },
+    {
+      "kind": "group",
+      "label": "The resume",
+      "summary": "A new process loads the checkpoint and runs the node again from its first line.",
+      "start": 8,
+      "end": 12,
+      "collapsed": false
+    }
+  ],
+  "closing": [
+    "The graph paused for hours without holding a thread, a connection or any memory. The checkpointer held the state, and the thread id was the only link between the two calls.",
+    "In an interview, name three rules: checkpoint at every super-step, the node re-runs from the top on resume, and side effects go after interrupt() with an idempotency key."
+  ]
+}

@@ -16,6 +16,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `aws-ai-practitioner.html` | Explore (Explorable) | `src/aif/` |
 | `cyber-security.html` | Flow (Sequence), Roadmap | `src/cyber/` |
 | `better-english.html` | Town (Courier) | `src/english/` |
+| `langgraph.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/langgraph/`, lab in `src/labs/langgraph/` |
 
 The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
 

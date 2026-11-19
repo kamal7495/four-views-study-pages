@@ -48,8 +48,9 @@
     out.debugScoreAllCorrect=d2.score;
     out.debugRank=(q('#v-debug .score + p')||{}).textContent;
     // Stray markup scan over all rendered text (re-render every build step for coverage)
-    go('build');var all='';qa('#v-build [data-step]').forEach(function(b,k){q('#v-build [data-step="'+k+'"]').click();all+=q('#v-build').innerText;});
-    all+=q('#v-learn').innerText;
+    function prose(el){var c=el.cloneNode(true);[].slice.call(c.querySelectorAll('pre')).forEach(function(p){p.remove();});return c.textContent;} /* code blocks may legitimately contain ]] or ${ */
+    go('build');var all='';qa('#v-build [data-step]').forEach(function(b,k){q('#v-build [data-step="'+k+'"]').click();all+=prose(q('#v-build'));});
+    all+=prose(q('#v-learn'));
     var bad=[];[/\[\[/, /\]\]/, /\bundefined\b/, /\bNaN\b/, /\$\{/, /<\/?(span|code|mark)/].forEach(function(re){var m=all.match(re);if(m)bad.push(re+': ...'+all.substr(Math.max(0,m.index-40),90).replace(/\n/g,' ')+'...');});
     out.strayMarkup=bad;
     out.errors=R.errors;out.notes=R.notes;

@@ -15,7 +15,8 @@ var PAGES = [
   { dir: 'architecture', group: 'Architecture and design', verified: 'Lab run on Spring Boot 4.1 and Spring Modulith 2.1' },
   { dir: 'aif', group: 'Certification and security', verified: 'Matches exam guide v1.2' },
   { dir: 'cyber', group: 'Certification and security', verified: null },
-  { dir: 'english', group: 'Communication', verified: null }
+  { dir: 'english', group: 'Communication', verified: null },
+  { dir: 'langgraph', group: 'AI and agents', verified: 'Lab run on langgraph 1.2.23 and mcp 2.3' }
 ].map(function (p) {
   var cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', p.dir, 'page.json'), 'utf8'));
   return { slug: cfg.slug, dir: p.dir, file: cfg.slug + '.html', name: cfg.name, group: p.group, verified: p.verified, cfg: cfg };

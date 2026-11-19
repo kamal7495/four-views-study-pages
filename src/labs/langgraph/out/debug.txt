@@ -1,0 +1,30 @@
+Task bad with path ('__pregel_pull', 'bad') wrote to unknown channel branch:to:nowhere, ignoring it.
+### InvalidUpdateError
+InvalidUpdateError: At key 'out': Can receive only one value per step. Use an Annotated key to handle multiple values.
+
+### overwrite
+{'notes': ['from b']}
+
+### GraphRecursionError
+GraphRecursionError: Recursion limit of 25 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.
+
+### interrupt without checkpointer
+
+### get_state without checkpointer
+ValueError: No checkpointer set
+
+### no thread_id
+ValueError: Checkpointer requires one or more of the following 'configurable' keys: thread_id, checkpoint_ns, checkpoint_id
+
+### no key overlap
+{'result': ''}
+
+### blocking vs async
+5 concurrent runs, blocking time.sleep: 5.1s
+5 concurrent runs, await asyncio.sleep: 1.0s
+
+### duplicate side effect
+emails sent: 2
+
+### bad goto
+

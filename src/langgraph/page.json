@@ -1,0 +1,80 @@
+{
+  "name": "LangGraph",
+  "slug": "langgraph",
+  "sub": "LangGraph 1.2 for senior backend and AI engineers: stateful graphs, reducers, Command and Send, checkpoints, interrupts, memory, streaming and multi-agent design. Fifteen concepts, a ten-step lab that builds an incident-triage agent (every output from a real run), a flow of one interrupt, eight design decisions, a 20-question quiz and ten production bugs.",
+  "palette": {
+    "light": [
+      "--bg:#F4F3F8; --surface:#FFFFFF; --ink:#17151F; --muted:#5B5868; --line:#DAD7E3;",
+      "--accent:#5B3FC4; --on-accent:#FFFFFF; --tint:#ECE8FA; --tag:#4A31A8;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#14121A; --code-head:#1D1A26; --code-ink:#E6E3EE; --code-dim:#A6A1B5;",
+      "--t-a:#FFB77E; --t-k:#C4A7FF; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#100F15; --surface:#18171F; --ink:#EAE8F0; --muted:#A09DAE; --line:#2B2937;",
+      "--accent:#A78BFA; --on-accent:#1A0F3D; --tint:#271F45; --tag:#C4B5FD;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0B0A0F; --code-head:#14131A;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fifteen concepts, from the graph and its state to checkpoints, interrupts, memory, streaming and multi-agent design. Each has a plain explanation, a software analogy, an Instead-of and Try pair, and a line for interviews.",
+    "build": "Build an incident-triage agent in ten steps: typed state, a ReAct loop, parallel probes with Send, Command routing, a checkpointer, an approval gate, long-term memory, streaming, time travel and an MCP server. Every output is copied from a real run on langgraph 1.2.23 with a scripted offline model; the project is in src/labs/langgraph.",
+    "quiz": "Twenty questions on state, super-steps, interrupts, Send, subgraphs and streaming. Pick an answer to see why.",
+    "debug": "Ten production bugs, nine of them reproduced in the lab with their real error text. Read the evidence and find the cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the incidents",
+  "verdicts": [
+    "Ready to build agents on LangGraph.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Agent architect",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One interrupt from pause to resume: the state is checkpointed, the process exits, a human answers hours later, the node runs again from its first line, and the reducers merge the result. Every step matches the lab. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight design decisions as lead engineer of an incident agent that can touch production: API, reducers, persistence, approval, idempotency, subgraphs, memory and debugging. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

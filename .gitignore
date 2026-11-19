@@ -16,3 +16,6 @@ src/devops/devops-base.html
 src/aif/engine-base.html
 src/hub/out/
 src/*/out/
+src/labs/langgraph/.venv/
+src/labs/langgraph/*.db
+src/labs/langgraph/**/__pycache__/

@@ -1,0 +1,73 @@
+## step01
+{'messages': ['Alert: service=checkout 5xx > 5%'], 'findings': ['checkout 5xx up', 'deploy at 14:01'], 'severity': 'critical'}
+['new', 'another']
+## step02
+agent -> ai: [{'name': 'query_logs', 'args': {'service': 'checkout'}, 'id': 'call_1', 'type': 'tool_call'}]
+tools -> tool: checkout: 412x 'NullPointerException at OrderMapper.map', first seen 14:02, deploy v2.32.0 at 14:01
+agent -> ai: [{'name': 'query_metrics', 'args': {'service': 'checkout'}, 'id': 'call_2', 'type': 'tool_call'}]
+tools -> tool: checkout: error_rate 0.19 (baseline 0.004), p99 2.1s (baseline 0.3s), last deploy 14:01 -> deploy suspected
+agent -> ai: [{'name': 'rollback_deployment', 'args': {'service': 'checkout', 'version': 'v2.31.0'}, 'id': 'call_3', 'type': 'tool_call'}]
+tools -> tool: rolled back checkout to v2.31.0
+agent -> ai: Rolled checkout back to v2.31.0. Error rate is recovering; keep watching for 15 minutes.
+side effects: ['rollback checkout->v2.31.0']
+## step03
+checkout: 412x 'NullPointerException at OrderMapper.map' | checkout: error_rate 0.19 (baseline 0.004)
+payments: 9x 'SocketTimeout calling card-gateway' | payments: error_rate 0.006 (baseline 0.005)
+search: 2x 'slow query: products by tag' | search: error_rate 0.001 (baseline 0.001)
+3 services probed
+## step04
+Rolled checkout back to v2.31.0. Error rate is recovering; keep watching for 15 minutes.
+side effects: ['rollback checkout->v2.31.0']
+['config:', '  flowchart:', '    curve: linear', '---', 'graph TD;', '\t__start__([<p>__start__</p>]):::first', '\tagent(agent)', '\ttools(tools)']
+## step05 run
+process 1 finished
+## step05 read
+process 2 sees 8 messages; next = ()
+last: Rolled checkout back to v2.31.0. Error rate is recovering; keep watching for 15 minutes.
+after follow-up: 16 messages
+## step06
+   [approval_gate body starts, entry #1]
+paused: {'action': 'rollback_deployment', 'args': {'service': 'checkout', 'version': 'v2.31.0'}, 'why': 'destructive: changes production'}
+next node: ('approval_gate',) | side effects so far: []
+   [approval_gate body starts, entry #2]
+final: Rolled checkout back to v2.31.0. Error rate is recovering; keep watching for 15 minutes.
+side effects: ['rollback checkout->v2.31.0'] | gate body entered 2 times
+## step07
+INC-3310  score=0.30  fix: rollback checkout to previous version
+INC-3188  score=0.23  fix: restart cache nodes one at a time
+namespace is shared across thread_ids: ['INC-3310', 'INC-3188', 'INC-2954']
+## step08
+updates : recall
+updates : agent
+custom  : {'progress': 'running query_logs(checkout)'}
+custom  : {'progress': 'query_logs done'}
+updates : safe_tools
+updates : agent
+custom  : {'progress': 'running query_metrics(checkout)'}
+custom  : {'progress': 'query_metrics done'}
+updates : safe_tools
+updates : agent
+updates : __interrupt__ -> rollback_deployment
+updates : approval_gate
+updates : agent
+tokens  : ['Same ', 'pattern ', 'as ', 'INC-3310. ', 'Rolled ', 'checkout '] ... 18 chunks -> Same pattern as INC-3310. Rolled checkout back to v2.31.0. Error rate is recovering; keep watching for 15 minutes.
+## step09
+original run side effects: ['rollback checkout->v2.31.0']
+
+history (newest first):
+  step  8  next=()                 checkpoint_id=1f1e43d7-c43...
+  step  7  next=('agent',)         checkpoint_id=1f1e43d7-c43...
+  step  6  next=('approval_gate',) checkpoint_id=1f1e43d7-c43...
+  step  5  next=('agent',)         checkpoint_id=1f1e43d7-c43...
+  step  4  next=('safe_tools',)    checkpoint_id=1f1e43d7-c43...
+  step  3  next=('agent',)         checkpoint_id=1f1e43d7-c43...
+  step  2  next=('safe_tools',)    checkpoint_id=1f1e43d7-c43...
+  step  1  next=('agent',)         checkpoint_id=1f1e43d7-c43...
+  step  0  next=('recall',)        checkpoint_id=1f1e43d7-c43...
+  step -1  next=('__start__',)     checkpoint_id=1f1e43d7-c43...
+
+forked checkpoint: 1f1e43d7-c44... | parent kept intact
+fork.next after update_state: () (update_state follows static edges, not Command.goto)
+replay paused: {'service': 'checkout', 'version': 'v2.30.0'}
+replay final: Rolled checkout back to v2.30.0. Error rate is recovering; keep watching for 15 minutes.
+all side effects: ['rollback checkout->v2.31.0', 'rollback checkout->v2.30.0']

@@ -1,0 +1,15 @@
+tools: ['triage_incident', 'decide']
+call 1: {
+  "status": "waiting_for_approval",
+  "request": {
+    "action": "rollback_deployment",
+    "args": {
+      "service": "checkout",
+      "version": "v2.31.0"
+    }
+  }
+}
+call 2: {
+  "status": "done",
+  "summary": "Rolled checkout back to v2.31.0. Error rate is recovering; keep watching for 15 minutes."
+}

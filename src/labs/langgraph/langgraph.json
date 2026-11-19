@@ -1,0 +1,5 @@
+{
+  "dependencies": ["."],
+  "graphs": { "triage": "./triage/app.py:graph" },
+  "env": ".env"
+}
