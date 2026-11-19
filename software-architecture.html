@@ -4353,7 +4353,10 @@ var QUIZ=[
  exp:`Incremental replacement with comparison keeps risk small and reversible. Big-bang rewrites chase a moving target and fail late.`},
 {id:'software-architecture-q-15',short:`RTO and RPO`,q:`The business accepts 1 hour of downtime and 5 minutes of data loss for margin calls. Which is that?`,
  opts:[`RTO 5 min, RPO 1 h`,`RTO 1 h, RPO 5 min`,`SLA 99.9%`,`MTTR 5 min`],ans:1,
- exp:`RTO is how long recovery may take; RPO is how much recent data may be lost. Together they decide between backups, warm standby and active-active.`}
+ exp:`RTO is how long recovery may take; RPO is how much recent data may be lost. Together they decide between backups, warm standby and active-active.`},
+{id:'software-architecture-q-16',short:`Orchestration vs choreography`,q:`Margin, collateral and notification each react to a call-issued event. Contrast that with one service commanding each step in order. Which is which?`,
+ opts:["Both are orchestration, since an event always needs a central coordinator","The event version is orchestration; the commanding service is choreography","Neither: both terms describe how synchronous REST calls are secured","The event version is choreography; the commanding service is orchestration"],ans:3,
+ exp:`In choreography each service reacts to events with no central controller. In orchestration one service tells the others what to do and in what order.`}
 ];
 
 /* ---------- DEBUG data ---------- */

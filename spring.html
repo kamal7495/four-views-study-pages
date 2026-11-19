@@ -3431,7 +3431,10 @@ for (Author a : authors) {
 {id:'spring-q-15',short:`Repository test slice`,
  q:`You want to test a repository's custom query against a real schema without starting the web layer. Which annotation fits?`,
  opts:[`[[@WebMvcTest]]`,`[[@DataJpaTest]]`,`[[@SpringBootTest]]`,`[[@JsonTest]]`],ans:1,
- exp:`[[@DataJpaTest]] loads only the JPA parts (entities, repositories and a DataSource) and rolls each test back at the end. [[@SpringBootTest]] would start the whole application context, which is slower.`}
+ exp:`[[@DataJpaTest]] loads only the JPA parts (entities, repositories and a DataSource) and rolls each test back at the end. [[@SpringBootTest]] would start the whole application context, which is slower.`},
+{id:'spring-q-16',short:`Bean vs Component`,q:`Which fits: a bean for a library class you cannot edit, versus one for your own service class?`,
+ opts:["[[@Component]] on both, because scanning finds every class on the classpath","[[@Bean]] on both, because annotations on your own classes are optional","A [[@Bean]] method for the library class, [[@Component]] on your own class","[[@Autowired]] on the library class, [[@Service]] on your own class"],ans:2,
+ exp:`You cannot add an annotation to code you do not own, so a [[@Bean]] method in a configuration class constructs it. Your own classes are found by scanning, so [[@Component]] (or [[@Service]]) is the lighter choice.`}
 ];
 
 /* ---------- DEBUG data ---------- */

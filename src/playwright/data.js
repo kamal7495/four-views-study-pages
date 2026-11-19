@@ -478,7 +478,10 @@ await page.getByRole('button', { name: 'Add book' }).click();
 const response = await responsePromise;
 expect(response.status()).toBe(201);`,
  opts:["Yes: start waiting before the click, then await after it","No: [[waitForResponse]] must be awaited before the click","No: use [[page.waitForTimeout]] instead and check afterwards","No: tests cannot read responses, only intercept requests"],ans:0,
- exp:`Awaiting [[waitForResponse]] before the click would wait forever, because the click never happens. Creating the promise first, acting, then awaiting means a fast response cannot slip past.`}
+ exp:`Awaiting [[waitForResponse]] before the click would wait forever, because the click never happens. Creating the promise first, acting, then awaiting means a fast response cannot slip past.`},
+{id:'playwright-q-16',short:`Pause vs assertion`,q:`You wait for a Saved message after clicking Save. Compare a fixed 2-second pause with a web-first assertion.`,
+ opts:["The pause is safer, because it never fails on slow machines or loaded CI runners","The assertion retries until the message shows, so it is quicker and steadier","They behave the same, because both wait for the same two seconds in the end","The pause is better, as assertions cannot see text rendered by scripts"],ans:1,
+ exp:`[[expect(...).toBeVisible()]] retries until the condition holds or the timeout ends, so it returns as soon as the message appears. A fixed pause is always too long on a fast run and too short on a slow one.`}
 ];
 
 /* ---------- DEBUG data ---------- */

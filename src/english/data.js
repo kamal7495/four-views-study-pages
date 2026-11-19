@@ -277,7 +277,10 @@ var QUIZ=[
 {id:'better-english-q-15',short:`Since or for`,
  q:`Fill the gap: "I have been waiting [[___]] two hours."`,
  opts:[`since`,`for`,`from`,`during`],ans:1,
- exp:`"For" goes with a length of time (for two hours, for a week). "Since" goes with a starting point (since 9 am, since Monday).`}
+ exp:`"For" goes with a length of time (for two hours, for a week). "Since" goes with a starting point (since 9 am, since Monday).`},
+{id:'better-english-q-16',short:`Affect vs effect`,q:`Which sentence uses affect and effect correctly?`,
+ opts:["The delay effected the schedule, but the affect was small.","The delay affected the schedule, but the affect was small.","The delay effected the schedule, but the effect was small.","The delay affected the schedule, but the effect was small."],ans:3,
+ exp:`Affect is usually the verb (to influence); effect is usually the noun (the result). The delay affected the schedule, and its effect was small.`}
 ];
 
 /* ---------- FIX IT data ---------- */

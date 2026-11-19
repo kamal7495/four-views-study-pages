@@ -500,7 +500,10 @@ var QUIZ=[
 {id:'cyber-security-q-14',short:`Defensive AI`,
  q:`A team wants AI to triage security alerts automatically. Which approach is sound?`,
  opts:["Let the model close alerts it rates benign without review, to clear the backlog quickly","Use the model to group and summarise alerts with cited evidence; a human decides","Paste raw production logs with customer data into any public chatbot for speed","Trust the CVE ids the model suggests and patch them in order of its severity"],ans:1,
- exp:`AI speeds up triage but can hallucinate and can be steered by attacker text inside logs. Ask for cited evidence, verify it, keep humans deciding, and use only approved tools for sensitive data.`}
+ exp:`AI speeds up triage but can hallucinate and can be steered by attacker text inside logs. Ask for cited evidence, verify it, keep humans deciding, and use only approved tools for sensitive data.`},
+{id:'cyber-security-q-15',short:`Hash vs encrypt`,q:`Compare hashing a password with encrypting it, for storing user logins.`,
+ opts:["Encryption is better, since the server can decrypt it when a user forgets it","Hash it: login needs only a comparison, and a hash cannot be reversed","Encrypt it: a strong key makes the stored value as safe as a hash","Both are equal, because either one hides the password from a database reader"],ans:1,
+ exp:`The server never needs the original password, only to check a guess. A slow salted hash cannot be reversed; encrypted data can be decrypted by anyone who gets the key.`}
 ];
 
 /* ---------- GAME data ---------- */

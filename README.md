@@ -23,7 +23,7 @@ The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
 spaced-repetition review of all quiz and debug questions (5 boxes: 1, 3, 7, 14 and 30 days;
 progress is kept in the browser's localStorage). `src/hub/build.js` pulls the questions out of
 each page, so rebuild after changing any page's quiz or debug data; `build-all.sh` does this last.
-Review progress is keyed by each question's stable `id`, so rewording a question keeps its progress; a *Recall first* toggle hides the options until you have answered in your head.
+Review progress is keyed by each question's stable `id`, so rewording a question keeps its progress; a *Recall first* toggle hides the options until you have answered in your head. Cards climb seven boxes (1, 3, 7, 14, 30, 90, 180 days). A Sure / Not sure tap before each answer feeds a calibration readout, and a right answer marked Not sure keeps its box. The home screen shows first-try accuracy and retention on cards due after 30+ days (target roughly 85–90%). Sessions are ordered so neighbouring questions differ in subject and type, and a closed-book audit (8 cards you last saw 30+ days ago, answered in writing first) records a score without touching the schedule.
 
 ## Published artifacts (private to you)
 

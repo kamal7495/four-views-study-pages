@@ -626,7 +626,10 @@ var QUIZ=[
 {id:'aws-ai-practitioner-q-25',short:`Audit`,
  q:`An auditor needs AWS's SOC 2 report covering the services you use. Where do you get it?`,
  opts:[`AWS CloudTrail`,`AWS Artifact`,`AWS Config`,`Amazon Inspector`],ans:1,
- exp:`AWS Artifact provides on-demand access to AWS compliance reports such as SOC and ISO. CloudTrail logs API calls, Config tracks resource configuration, and Inspector scans for vulnerabilities.`}
+ exp:`AWS Artifact provides on-demand access to AWS compliance reports such as SOC and ISO. CloudTrail logs API calls, Config tracks resource configuration, and Inspector scans for vulnerabilities.`},
+{id:'aws-ai-practitioner-q-26',short:`Embeddings vs foundation model`,q:`In a RAG pipeline, which model turns the question into a vector, and which writes the answer?`,
+ opts:["The foundation model does both, using a different temperature for each step","A foundation model embeds the question; an embeddings model writes the answer","An embeddings model embeds the question; a foundation model writes the answer","Amazon Comprehend embeds the question; Amazon Polly writes the answer"],ans:2,
+ exp:`An embeddings model maps text to vectors for similarity search over your documents. A generative foundation model then writes the answer from the retrieved passages.`}
 ];
 
 /* ---------- DEBUG data ---------- */

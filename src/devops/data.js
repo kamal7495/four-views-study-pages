@@ -704,7 +704,10 @@ RUN ./mvnw -B package`,
 {id:'devops-q-20',short:`Compose depends_on`,
  q:`In Compose, the app [[depends_on: [db]]] with no condition. The app still fails at startup to connect to Postgres. Why?`,
  opts:["[[depends_on]] does not work with Postgres, which uses its own readiness protocol instead of TCP","A plain [[depends_on]] waits for the container to start, not for Postgres to accept connections","The containers are on different networks, so the app resolves the wrong host","The app must start first so that Postgres can register it as a client"],ans:1,
- exp:`Postgres needs a few seconds to initialise after its container starts. Add a health check to the database and use [[condition: service_healthy]], and make the app retry its connection anyway.`}
+ exp:`Postgres needs a few seconds to initialise after its container starts. Add a health check to the database and use [[condition: service_healthy]], and make the app retry its connection anyway.`},
+{id:'devops-q-21',short:`Deployment vs StatefulSet`,q:`Stateless API pods that are interchangeable, versus a database that needs a stable identity and its own volume. Which controllers?`,
+ opts:["StatefulSet for the API, so every request lands on the same pod each time","Deployment for the API, StatefulSet for the database (stable name, own volume)","Deployment for both, because a Service already gives every pod a stable identity","StatefulSet for both, since it is the newer controller and replaces Deployments"],ans:1,
+ exp:`A Deployment treats pods as interchangeable. A StatefulSet gives each pod a stable name and its own persistent volume, which is what a database needs.`}
 ];
 
 /* ---------- DEBUG data ---------- */

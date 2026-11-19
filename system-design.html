@@ -6282,7 +6282,10 @@ var QUIZ=[
  exp:`Separate read and write calls race: two instances can both see one token left and both spend it. A script runs atomically inside Redis.`},
 {id:'system-design-q-20',short:`p99`,q:`After adding a cache, median latency drops from 6.5 ms to 0.3 ms but p99 stays near 9 ms. Why?`,
  opts:["The cache is broken and serves stale values, which the slow requests then recompute","The slowest requests are still cache misses that go to the database","p99 cannot change, because it measures the database rather than the cache","Redis is slower than Postgres for the largest agreement records"],ans:1,
- exp:`A cache improves the common path; the tail is made of misses and other slow paths. Track and improve tail latency separately, for example by pre-warming hot keys.`}
+ exp:`A cache improves the common path; the tail is made of misses and other slow paths. Track and improve tail latency separately, for example by pre-warming hot keys.`},
+{id:'system-design-q-21',short:`Retry vs idempotency key`,q:`A payment POST times out. Contrast simply retrying with retrying using an idempotency key.`,
+ opts:["A plain retry can duplicate it; with the key the server returns the first result","A plain retry is always safe, because POST requests are idempotent by definition","The key makes the timeout impossible, since the gateway then waits for the server","Both behave the same, because the database rejects duplicate rows by itself"],ans:0,
+ exp:`POST is not idempotent. The client sends the same key on every retry and the server stores the first result under it, so a retry returns that result instead of charging twice.`}
 ];
 
 /* ---------- DEBUG data ---------- */

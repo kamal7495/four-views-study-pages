@@ -126,9 +126,11 @@ footer p{max-width:70ch}
         <div class="hint" id="today"></div>
       </div>
       <div class="stats" id="stats"></div>
+      <div class="insight" id="insight" aria-live="polite"></div>
       <div class="filters" id="filters" role="group" aria-label="Subjects to review"></div>
       <div class="row">
         <button class="btn primary" id="start">Start review</button>
+        <button class="btn" id="audit" title="Closed-book check on cards you last saw 30 or more days ago">Closed-book audit</button>
         <button class="chip" id="recall" aria-pressed="false" title="Hide the options until you have answered in your head">Recall first</button>
         <span class="hint" id="start-hint"></span>
       </div>
@@ -143,7 +145,7 @@ footer p{max-width:70ch}
   </section>
 
   <footer>
-    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question sits in a box from 1 to 5. A correct answer moves it up one box and schedules it 1, 3, 7, 14 or 30 days later; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or 5 counts as mastered. Each session takes everything that is due, plus up to 10 new questions.</p>
+    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question sits in a box from 1 to 7. A correct answer moves it up one box and schedules it 1, 3, 7, 14, 30, 90 or 180 days later, except that a right answer you marked Not sure keeps its box, because a lucky guess has not shown you know it; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or higher counts as mastered. The retention figure counts only first tries on cards that had reached the 30-day box. A <em>closed-book audit</em> takes eight cards from one subject that you last answered 30+ days ago, asks you to write an answer before showing the options, and records the score without changing your schedule. Sessions are ordered so neighbouring questions differ in subject and type, which practises telling topics apart. Each session takes everything that is due, plus up to 10 new questions.</p>
     <p><span id="sync-note">Progress is saved in this browser only.</span> <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
   </footer>
 </div>
@@ -154,7 +156,7 @@ footer p{max-width:70ch}
 "use strict";
 var D=JSON.parse(document.getElementById('data').textContent);
 var SUBJ={};D.subjects.forEach(function(s){SUBJ[s.slug]=s;});
-var KEY='four-views-review-v1',INTERVALS=[0,1,3,7,14,30],NEW_PER_SESSION=10,MAX_DUE=40;
+var KEY='four-views-review-v1',INTERVALS=[0,1,3,7,14,30,90,180],MAXBOX=7,MATURE_BOX=5,MIN_N=10,NEW_PER_SESSION=10,MAX_DUE=40;
 var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
 function $(s){return document.querySelector(s);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -163,7 +165,10 @@ function color(slug){var s=SUBJ[slug];var t=document.documentElement.getAttribut
 function today(){var d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);}
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
-var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=!!ST.recall;
+var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=!!ST.recall; ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
+function normStats(x){x=x||{};var o={all:{n:0,ok:0},mature:{n:0,ok:0},cal:{sr:0,sw:0,ur:0,uw:0}};Object.keys(o).forEach(function(g){Object.keys(o[g]).forEach(function(k){o[g][k]=Math.max(0,+((x[g]||{})[k])||0);});});return o;}
+function mergeAudits(a,b){var m={};(a||[]).concat(b||[]).forEach(function(x){if(x&&x.d&&x.s)m[x.d+'|'+x.s]=x;});return Object.keys(m).map(function(k){return m[k];}).sort(function(x,y){return x.d-y.d;}).slice(-24);}
+function mergeStats(a,b){var o=normStats(a);b=normStats(b);Object.keys(o).forEach(function(g){Object.keys(o[g]).forEach(function(k){o[g][k]=Math.max(o[g][k],b[g][k]);});});return o;}
 
 /* ---------- account sync (artifact only): a private copy under data/users/<id>/review ---------- */
 var R={ref:null,writing:false,pending:false};
@@ -173,7 +178,7 @@ function push(){
   if(!R.ref)return;
   if(R.writing){R.pending=true;return;}
   R.writing=true;R.pending=false;
-  R.ref.set({v:1,cards:ST.cards,filter:ST.filter||null}).then(function(){
+  R.ref.set({v:2,cards:ST.cards,filter:ST.filter||null,stats:ST.stats,audits:ST.audits}).then(function(){
     R.writing=false;if(R.pending)push();
   },function(e){
     R.writing=false;
@@ -200,6 +205,8 @@ function connect(){
         Object.keys(rc).forEach(function(k){var w=better(ST.cards[k],rc[k]);if(w!==ST.cards[k]){ST.cards[k]=w;}});
         Object.keys(ST.cards).forEach(function(k){if(better(rc[k],ST.cards[k])!==rc[k])changed=true;});
         if(!ST.filter&&remote.filter)ST.filter=remote.filter;
+        var au0=JSON.stringify(ST.audits);ST.audits=mergeAudits(ST.audits,remote.audits);if(JSON.stringify(ST.audits)!==au0||JSON.stringify(mergeAudits([],remote.audits))!==JSON.stringify(ST.audits))changed=true;
+        var ms0=JSON.stringify(ST.stats);ST.stats=mergeStats(ST.stats,remote.stats);if(JSON.stringify(ST.stats)!==ms0||JSON.stringify(normStats(remote.stats))!==JSON.stringify(ST.stats))changed=true;
         R.ref=ref;saveLocal();
         if(changed)push();
         note('Progress syncs to your claude.ai account, so it follows you to any device where you open this page.');
@@ -214,6 +221,21 @@ function inFilter(c){return selected().indexOf(c.s)>=0;}
 function isDue(c,t){var r=rec(c.id);return r&&r.due<=t;}
 function isNew(c){return !rec(c.id);}
 function mastered(c){var r=rec(c.id);return r&&r.box>=4;}
+/* order a queue so neighbours differ: different subject first, then different kind (quiz/debug) */
+function interleave(list){
+  var g={};shuffle(list).forEach(function(c){(g[c.s]=g[c.s]||[]).push(c);});
+  var out=[],last=null;
+  while(out.length<list.length){
+    var keys=Object.keys(g).filter(function(k){return g[k].length;});
+    var pick=keys.filter(function(k){return !last||k!==last.s;});if(!pick.length)pick=keys;
+    pick.sort(function(a,b){
+      var ka=last&&g[a][0].k===last.k?1:0,kb=last&&g[b][0].k===last.k?1:0;
+      return (g[b].length-g[a].length)||(ka-kb)||(Math.random()-.5);
+    });
+    last=g[pick[0]].shift();out.push(last);
+  }
+  return out;
+}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=a[i];a[i]=a[j];a[j]=x;}return a;}
 function plural(n,w){return n+' '+w+(n===1?'':'s');}
 var EXT=D.links?' target="_blank" rel="noopener noreferrer"':'';
@@ -228,17 +250,20 @@ function renderHome(){
     '<div class="stat due tnum"><b>'+due+'</b><span>due now</span></div>'+
     '<div class="stat tnum"><b>'+nw+'</b><span>not seen yet</span></div>'+
     '<div class="stat tnum"><b>'+ms+'<small style="font-size:16px;color:var(--muted)"> / '+pool.length+'</small></b><span>mastered</span></div>';
+  $('#insight').innerHTML=insightHTML();
   var sel=selected(),all=!ST.filter||!ST.filter.length;
   $('#filters').innerHTML='<button class="chip" data-f="all" aria-pressed="'+all+'">All subjects</button>'+
     D.subjects.map(function(s){var on=!all&&sel.indexOf(s.slug)>=0;
       return '<button class="chip" data-f="'+s.slug+'" aria-pressed="'+on+'" style="--sc:'+color(s.slug)+'"><span class="dot"></span>'+esc(s.name)+'</button>';}).join('');
   var n=Math.min(due,MAX_DUE)+Math.min(nw,NEW_PER_SESSION);
+  var apool=auditPool();$('#audit').disabled=!apool;$('#audit').title=apool?'Eight cards from '+SUBJ[apool.s].name+' you last saw 30+ days ago; answers are written first, and the result does not change your schedule.':'Needs at least '+AUDIT_MIN+' cards from one subject that you last answered 30+ days ago.';
   $('#recall').setAttribute('aria-pressed',ST.recall?'true':'false');
   $('#start').disabled=n===0;
   $('#start').textContent=n?'Start review ('+plural(n,'question')+')':'Nothing to review';
   $('#start-hint').textContent=n?(Math.min(due,MAX_DUE)+' due, '+Math.min(nw,NEW_PER_SESSION)+' new'):(pool.length?'All caught up. Come back tomorrow.':'');
   renderShelf();
 }
+$('#audit').addEventListener('click',startAudit);
 $('#recall').addEventListener('click',function(){ST.recall=!ST.recall;save();renderHome();});
 $('#filters').addEventListener('click',function(e){
   var b=e.target.closest('[data-f]');if(!b)return;var f=b.getAttribute('data-f');
@@ -246,6 +271,26 @@ $('#filters').addEventListener('click',function(e){
   else{var cur=ST.filter&&ST.filter.length?ST.filter.slice():[];var i=cur.indexOf(f);if(i>=0)cur.splice(i,1);else cur.push(f);ST.filter=cur.length?cur:null;}
   save();renderHome();
 });
+
+/* ---------- retention and calibration ---------- */
+function pct(a,b){return Math.round(a*100/b);}
+function insightHTML(){
+  var st=ST.stats,a=st.all,m=st.mature,c=st.cal,rows=[];
+  if(a.n)rows.push('<div><b class="tnum">'+pct(a.ok,a.n)+'%</b> right on first try across '+plural(a.n,'review')+'.</div>');
+  if(m.n>=MIN_N){var r=pct(m.ok,m.n),hint=r<80?'Below 80%: cards are too hard to hold or were learned shallowly. Re-read the page behind the ones you miss.':r>95?'Above 95%: you may be reviewing too often; this is fine, just slow.':'The target is roughly 85–90%.';
+    rows.push('<div><b class="tnum">'+r+'%</b> retention on cards due after 30+ days ('+plural(m.n,'review')+'). '+hint+'</div>');}
+  else rows.push('<div class="hint">Retention on mature cards (30+ day gaps) appears after '+MIN_N+' such reviews'+(m.n?' ('+m.n+' so far)':'')+'.</div>');
+  var sure=c.sr+c.sw,uns=c.ur+c.uw;
+  if(sure>=MIN_N||uns>=MIN_N){
+    var parts=[];if(sure)parts.push('when you were sure, you were right '+pct(c.sr,sure)+'% ('+sure+')');if(uns)parts.push('when unsure, '+pct(c.ur,uns)+'% ('+uns+')');
+    var warn=sure>=MIN_N&&pct(c.sr,sure)<85?' Confident but wrong is the costliest miss: slow down on those.':'';
+    rows.push('<div><b>Calibration:</b> '+parts.join('; ')+'.'+warn+'</div>');}
+  else if(sure+uns)rows.push('<div class="hint">Calibration appears after '+MIN_N+' answers where you tapped Sure or Not sure ('+(sure+uns)+' so far).</div>');
+  var la=lastAudit(),ap=auditPool(),t=today();
+  if(la)rows.push('<div><b>Closed-book audit:</b> '+la.ok+' of '+la.n+' in '+esc((SUBJ[la.s]||{name:la.s}).name)+', '+(t-la.d===0?'today':plural(t-la.d,'day')+' ago')+'. '+(t-la.d>=AUDIT_GAP&&ap?'A new one is due.':'')+'</div>');
+  else if(ap)rows.push('<div class="hint">A closed-book audit is available: '+AUDIT_N+' cards from '+esc(SUBJ[ap.s].name)+' that you last saw 30+ days ago.</div>');
+  return rows.length?'<div class="label" style="margin-top:14px">How it is going</div>'+rows.join(''):'';
+}
 
 /* ---------- shelf ---------- */
 function renderShelf(){
@@ -288,13 +333,27 @@ $('#shelf').addEventListener('click',function(e){
 
 /* ---------- session ---------- */
 var S=null;
+var AUDIT_N=8,AUDIT_MIN=6,AUDIT_GAP=30;
+function auditPool(){
+  var t=today(),by={};
+  D.cards.filter(inFilter).forEach(function(c){var r=rec(c.id);if(r&&r.seen>=2&&r.box>=1&&t-r.last>=AUDIT_GAP)(by[c.s]=by[c.s]||[]).push(c);});
+  var best=null;Object.keys(by).forEach(function(k){if(!best||by[k].length>by[best].length)best=k;});
+  return best&&by[best].length>=AUDIT_MIN?{s:best,cards:by[best]}:null;
+}
+function lastAudit(){return ST.audits.length?ST.audits[ST.audits.length-1]:null;}
+function startAudit(){
+  var a=auditPool();if(!a)return;
+  var queue=shuffle(a.cards).slice(0,AUDIT_N);
+  S={queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0,audit:a.s,miss:[]};
+  $('#desk-home').hidden=true;$('#session').hidden=false;renderCard();
+}
 function startSession(){
   var t=today(),pool=D.cards.filter(inFilter);
   var due=shuffle(pool.filter(function(c){return isDue(c,t);})).sort(function(a,b){return rec(a.id).due-rec(b.id).due;}).slice(0,MAX_DUE);
   var nw=shuffle(pool.filter(isNew)).slice(0,NEW_PER_SESSION);
-  var queue=shuffle(due.concat(nw));
+  var queue=interleave(due.concat(nw));
   if(!queue.length)return;
-  S={queue:queue,i:0,picked:null,order:null,revealed:false,right:0,wrong:0,retry:{},total:queue.length,up:0};
+  S={queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0};
   $('#desk-home').hidden=true;$('#session').hidden=false;renderCard();
 }
 function renderCard(){
@@ -309,21 +368,22 @@ function renderCard(){
     '<div class="qtext">'+inl(c.q)+'</div>';
   if(c.e)h+='<figure><figcaption>'+esc(c.el)+'</figcaption><pre>'+esc(c.e)+'</pre></figure>';
   if(c.c)h+=c.f?'<figure><figcaption>'+esc(c.f)+'</figcaption><pre>'+esc(c.c)+'</pre></figure>':'<pre class="solo" style="margin-top:14px">'+esc(c.c)+'</pre>';
-  var hidden=ST.recall&&!answered&&!S.revealed;
+  var hidden=(ST.recall||S.audit)&&!answered&&!S.revealed;
   if(hidden){
-    h+='<div class="fb" style="margin-top:16px"><div class="label">Recall first</div><p style="margin:6px 0 0">Say the answer in your head, or jot it below, then show the options.</p>'+
-       '<textarea id="recall-note" rows="2" placeholder="Optional: your answer in a few words" style="width:100%;margin-top:8px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical"></textarea>'+
+    h+='<div class="fb" style="margin-top:16px"><div class="label">'+(S.audit?'Closed-book audit':'Recall first')+'</div><p style="margin:6px 0 0">'+(S.audit?'No notes, no options yet. Write what you remember, then show the options.':'Say the answer in your head, or jot it below, then show the options.')+'</p>'+
+       '<textarea id="recall-note" rows="2" placeholder="'+(S.audit?'Required: write your answer in a few words':'Optional: your answer in a few words')+'" style="width:100%;margin-top:8px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical"></textarea>'+
        '<div class="row" style="margin-top:10px"><button class="btn primary" id="reveal">Show options</button><button class="btn" id="stop">Stop for now</button></div></div>';
     el.innerHTML=h;var ta=$('#recall-note');if(ta)ta.focus();return;
   }
+  if(!answered)h+='<div class="row conf" role="group" aria-label="How sure are you?" style="margin-top:14px"><span class="hint">How sure are you?</span><button class="chip" data-conf="s" aria-pressed="'+(S.conf==='s')+'">Sure (S)</button><button class="chip" data-conf="u" aria-pressed="'+(S.conf==='u')+'">Not sure (U)</button></div>';
   h+='<div class="opts">'+S.order.map(function(k,n){
     var st='';if(answered){if(k===c.a)st='ok';else if(k===S.picked)st='bad';}
     return '<button class="opt" data-k="'+k+'"'+(answered?' disabled':'')+(st?' data-state="'+st+'"':'')+'><span class="k">'+'ABCDE'[n]+'</span><span>'+inl(c.o[k])+'</span></button>';
   }).join('')+'</div>';
   if(answered){
     var r=rec(c.id);
-    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Right.':'Not quite.')+'</strong> '+inl(c.x)+
-      '<div class="hint" style="margin-top:8px">'+(ok?'Next review in '+INTERVALS[r.box]+' day'+(INTERVALS[r.box]===1?'':'s')+' (box '+r.box+').':'Back to the start: you will see it again at the end of this session and tomorrow.')+
+    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Right.':'Not quite.')+'</strong> '+(!ok&&S.lastConf==='s'?'<em>You were sure, so this one is worth a second look.</em> ':'')+(ok&&S.lastHeld?'<em>A correct guess keeps its box; sure answers move it up.</em> ':'')+inl(c.x)+
+      '<div class="hint" style="margin-top:8px">'+(S.audit?'Audit only: your review schedule is unchanged.':ok?'Next review in '+INTERVALS[r.box]+' day'+(INTERVALS[r.box]===1?'':'s')+' (box '+r.box+').':'Back to the start: you will see it again at the end of this session and tomorrow.')+
       ' <a href="'+esc(pageHref(c.s,c.h))+'"'+EXT+'>Open in '+esc(s.name)+'</a></div></div>'+
       '<div class="row"><button class="btn primary" id="next">'+(S.i===S.queue.length-1?'Finish':'Next question')+'</button><button class="btn" id="stop">Stop for now</button></div>';
   }else{
@@ -335,14 +395,30 @@ function renderCard(){
 function answer(k){
   var c=S.queue[S.i];if(S.picked!==null)return;
   S.picked=k;var ok=k===c.a,t=today(),r=rec(c.id)||{box:0,due:t,seen:0,lapses:0};
+  if(S.audit){if(ok)S.right++;else{S.wrong++;S.miss.push(c);}S.lastConf=S.conf;S.lastHeld=false;renderCard();return;}
   if(S.retry[c.id]){ /* second try in the same session: count it, but do not schedule twice */
     if(ok)S.right++;
-  }else if(ok){r.box=Math.min(5,r.box+1);r.due=t+INTERVALS[r.box];S.right++;S.up++;}
-  else{r.box=0;r.due=t+1;r.lapses++;S.wrong++;S.retry[c.id]=1;S.queue.push(c);}
+  }else{
+    var pre=r.box,sa=ST.stats;sa.all.n++;if(ok)sa.all.ok++;
+    if(pre>=MATURE_BOX){sa.mature.n++;if(ok)sa.mature.ok++;}
+    if(S.conf){var key=(S.conf==='s'?'s':'u')+(ok?'r':'w');sa.cal[key]++;}
+    if(ok&&S.conf==='u'&&r.box>=1){r.box=Math.min(MAXBOX,r.box);r.due=t+INTERVALS[r.box];S.right++;S.held=true;} /* a guess that landed does not earn a longer gap */
+    else if(ok){r.box=Math.min(MAXBOX,r.box+1);r.due=t+INTERVALS[r.box];S.right++;S.up++;}
+    else{r.box=0;r.due=t+1;r.lapses++;S.wrong++;S.retry[c.id]=1;S.queue.push(c);}
+  }
+  S.lastConf=S.conf;S.lastHeld=!!S.held;S.held=false;
   r.seen++;r.last=t;ST.cards[c.id]=r;save();renderCard();
 }
 function renderDone(){
   var el=$('#session');
+  if(S.audit){
+    ST.audits=mergeAudits(ST.audits,[{d:today(),s:S.audit,n:S.queue.length,ok:S.right}]);save();
+    var miss=S.miss.map(function(c){return '<li><a href="'+esc(pageHref(c.s,c.h))+'"'+EXT+'>'+esc(c.t||c.q.slice(0,60))+'</a></li>';}).join('');
+    el.innerHTML='<div class="label">Audit complete</div><div class="done-score tnum">'+S.right+' / '+S.queue.length+'</div>'+
+      '<p>'+esc(SUBJ[S.audit].name)+', cards you last saw 30+ days ago. Your review schedule was not changed.'+(S.miss.length?' Worth re-reading:':' Nothing missed.')+'</p>'+(miss?'<ul>'+miss+'</ul>':'')+
+      '<div class="row"><button class="btn primary" id="home">Back to the library</button></div>';
+    $('#home').focus();return;
+  }
   el.innerHTML='<div class="label">Session complete</div><div class="done-score tnum">'+S.right+' / '+S.queue.length+'</div>'+
     '<p>'+S.up+' moved up a box. '+(S.wrong?S.wrong+' to revisit tomorrow.':'Nothing missed.')+'</p>'+
     '<div class="row"><button class="btn primary" id="home">Back to the library</button></div>';
@@ -352,14 +428,16 @@ function stop(){S=null;$('#session').hidden=true;$('#desk-home').hidden=false;re
 $('#start').addEventListener('click',startSession);
 $('#session').addEventListener('click',function(e){
   var o=e.target.closest('[data-k]');if(o&&!o.disabled){answer(parseInt(o.getAttribute('data-k'),10));return;}
-  if(e.target.closest('#reveal')){S.revealed=true;renderCard();return;}
-  if(e.target.closest('#next')){S.i++;S.picked=null;S.order=null;S.revealed=false;renderCard();$('#desk').scrollIntoView({block:'start'});return;}
+  var cf=e.target.closest('[data-conf]');if(cf&&S.picked===null){S.conf=S.conf===cf.getAttribute('data-conf')?null:cf.getAttribute('data-conf');renderCard();return;}
+  if(e.target.closest('#reveal')){var rn=$('#recall-note');if(S.audit&&rn&&!rn.value.trim()){rn.placeholder='Write something first, even a guess, so the audit measures recall.';rn.focus();return;}S.revealed=true;renderCard();return;}
+  if(e.target.closest('#next')){S.i++;S.picked=null;S.order=null;S.revealed=false;S.conf=null;renderCard();$('#desk').scrollIntoView({block:'start'});return;}
   if(e.target.closest('#stop')||e.target.closest('#home'))stop();
 });
 document.addEventListener('keydown',function(e){
   if(!S||$('#session').hidden||e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.target&&e.target.id==='recall-note'){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();var b=$('#reveal');if(b)b.click();}return;}
   var c=S.queue[S.i];if(!c)return;
+  if(S.picked===null&&!(ST.recall&&!S.revealed)&&(e.key==='s'||e.key==='S'||e.key==='u'||e.key==='U')){S.conf=e.key.toLowerCase();renderCard();e.preventDefault();return;}
   var n=parseInt(e.key,10);
   if(S.picked===null&&n>=1&&n<=c.o.length){answer(S.order[n-1]);e.preventDefault();}
   else if(S.picked!==null&&e.key==='Enter'&&document.activeElement&&document.activeElement.id!=='next'){var b=$('#next');if(b)b.click();}
@@ -368,7 +446,7 @@ document.addEventListener('keydown',function(e){
 /* ---------- reset ---------- */
 $('#reset-area').addEventListener('click',function(e){
   if(e.target.id==='reset'){$('#reset-area').innerHTML='<span>Erase all review progress in this browser?</span><button class="btn" id="reset-yes">Erase</button><button class="btn" id="reset-no">Keep it</button>';return;}
-  if(e.target.id==='reset-yes'){ST={cards:{},filter:null};save();}
+  if(e.target.id==='reset-yes'){ST={cards:{},filter:null,stats:normStats()};save();}
   if(e.target.id==='reset-yes'||e.target.id==='reset-no'){$('#reset-area').innerHTML='<button class="btn" id="reset">Reset progress</button>';renderHome();}
 });
 

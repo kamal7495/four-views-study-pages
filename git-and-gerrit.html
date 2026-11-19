@@ -3335,7 +3335,10 @@ var QUIZ=[
 {id:'git-and-gerrit-q-15',short:`Gerrit relation chain`,
  q:`You push two dependent commits, A then B, in one push to [[refs/for/main]]. What does Gerrit create?`,
  opts:["One change containing both commits, reviewed together","Two changes in a relation chain: B depends on A and cannot be submitted first","An error, because Gerrit allows only one commit per push to [[refs/for]]","A merge commit on main combining the two commits, created by Gerrit when they are submitted"],ans:1,
- exp:`Every commit with its own Change-Id becomes its own change. Gerrit shows them as a relation chain, and B can only be submitted once A has been.`}
+ exp:`Every commit with its own Change-Id becomes its own change. Gerrit shows them as a relation chain, and B can only be submitted once A has been.`},
+{id:'git-and-gerrit-q-16',short:`Merge vs rebase`,q:`A feature branch is pushed and teammates have pulled it. Compare rebasing it onto main with merging main into it.`,
+ opts:["Rebase: tidy history, and Git protects teammates' copies automatically","Both rewrite the pushed commits, so neither is safe once teammates pulled","Merge: keeps the pushed commits intact; rebasing rewrites shared history","Rebase: merging main into a pushed branch is blocked by the remote"],ans:2,
+ exp:`Rebasing creates new commits with new hashes, which diverges from copies your teammates already have. Merging adds a commit and leaves the shared history alone.`}
 ];
 
 /* ---------- DEBUG data ---------- */

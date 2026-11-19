@@ -404,7 +404,10 @@ var QUIZ=[
  exp:`Code that calls LocalDate.now() directly cannot be controlled. With an injected Clock, "Given today is 2026-11-10" makes the outcome exact.`},
 {id:'cucumber-bdd-q-15',short:`Level`,q:`A rule about loan limits needs testing. At which level should the scenario usually run?`,
  opts:["Always through the browser, so the scenario proves what users see","At the lowest level that proves the behaviour, usually the API","Only as a manual test, because loan limits involve judgement","In production, against real data, with a feature flag for safety"],ans:1,
- exp:`UI tests are slow and brittle. The same Gherkin can be automated against the API; keep only a few end-to-end UI journeys.`}
+ exp:`UI tests are slow and brittle. The same Gherkin can be automated against the API; keep only a few end-to-end UI journeys.`},
+{id:'cucumber-bdd-q-16',short:`Background vs Outline`,q:`Three scenarios share the same Given steps; two others repeat one behaviour with different data. What goes where?`,
+ opts:["Background for shared Given steps, Scenario Outline for repeated data","Scenario Outline for the shared Given steps, Background for repeated data","A Background for both, since it can also hold an Examples table","A Scenario Outline for both, since every scenario can take Examples"],ans:0,
+ exp:`A Background runs the same steps before every scenario in the file. A Scenario Outline runs one behaviour once per row of its Examples table. They solve different repetition problems.`}
 ];
 
 /* ---------- DEBUG data ---------- */
