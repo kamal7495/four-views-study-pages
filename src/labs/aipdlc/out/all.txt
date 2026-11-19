@@ -1,0 +1,96 @@
+## cluster
+rank  tickets  severity  score  purity  cluster terms
+   1       83      2.48    206     57%  exclusion, endorsement, search, tell   [coverage-exclusion]
+   2       63      2.57    162     52%  system, issued, broker, because   [missing-endorsement]
+   3       60      2.42    145     42%  find, clause, spent, reading   [coverage-exclusion]
+   4       40      2.65    106     68%  limits, email, attached, original   [missing-endorsement]
+   5       49      2.00     98    100%  different, answers, period, different_answers   [inconsistent-answers]
+   6       32      2.84     91     84%  account, water, damage, covered   [coverage-exclusion]
+   7       27      3.00     81     70%  file, endorsement, added, march   [missing-endorsement]
+   8       24      3.00     72    100%  unclear, wins, property, umbrella   [coverage-exclusion]
+   9       32      1.81     58     41%  visible, document, claimant, social   [pii-concern]
+  10       25      1.68     42     68%  between, deductible, schedule, switching   [slow-lookup]
+  11       16      2.00     32    100%  48, 72, knowledge, base   [inconsistent-answers]
+  12       11      1.73     19     64%  data, intake, forms, prefill   [data-entry]
+  13        9      2.00     18    100%  tried, pilot, assistant, source   [cannot-trust-ai]
+  14        7      2.00     14    100%  double, check, everything, takes   [cannot-trust-ai]
+  15       13      1.00     13    100%  loss, date, typed, four   [data-entry]
+  16        9      1.00      9    100%  automatic, notification, moves, review   [status-updates]
+overall purity against the generator's labels: 68% (500 tickets, vocabulary 440 terms)
+
+after merging clusters into themes (ticket count x average severity):
+rank  theme                  tickets  share  severity  score
+   1 coverage-exclusion         199    40%      2.58    514
+   2 missing-endorsement        130    26%      2.68    349
+   3 inconsistent-answers        65    13%      2.00    130
+   4 pii-concern                 32     6%      1.81     58
+   5 slow-lookup                 25     5%      1.68     42
+   6 data-entry                  24     5%      1.33     32
+   7 cannot-trust-ai             16     3%      2.00     32
+   8 status-updates               9     2%      1.00      9
+generator's true counts: {"missing-endorsement":79,"slow-lookup":82,"coverage-exclusion":123,"pii-concern":39,"data-entry":37,"cannot-trust-ai":37,"inconsistent-answers":65,"status-updates":38}
+## audit
+policy admin system: 400 accounts, 181 endorsements issued
+document store:      161 endorsement documents indexed  ->  20 missing (11%)
+claim notes scanned: 400; with PII: 24 (6%)  {"email":11,"licence":7,"bank":3,"ssn":3}
+## spike
+prototype demo: 25 hand-picked single-policy questions -> 100% correct
+cross-policy exclusion questions: 37 -> evidence found 73%, answer correct 86%
+confidently wrong on cross-policy: 5 of 37
+example miss: "Does Northwind Logistics have umbrella coverage for contractors work injuries?"
+  retrieved: A001:umb-exclusion, A041:umb-exclusion, A031:umb-exclusion
+  needed:    A001:gl-contractors, A001:umb-exclusion
+## golden
+golden set: 50 happy path, 30 edge, 20 adversarial = 100 cases
+baseline: naive top-3 RAG     happy 100%        edge 93%          adversarial 0%    overall 78%
++ account filter, per policy  happy 100%        edge 100%         adversarial 0%    overall 80%
++ refuse out-of-scope         happy 100%        edge 100%         adversarial 100%  overall 100%
+
+high-severity failures (edge + adversarial wrong):  baseline 22  ->  fixed 0 of 50
+## econ
+volume 50,000 claims/month, ~11,000 input + 380 output tokens per round, 2.4 rounds
+1. large model for everything                   $0.0929 per claim    $4,644 per month
+2. + cache the 3,000-token system prompt        $0.0734 per claim    $3,672 per month
+3. + route 60% of simple claims to a small model  $0.0330 per claim    $1,652 per month
+4. + retrieve 3 chunks instead of 6 (-30% context)  $0.0284 per claim    $1,419 per month
+gross margin if the feature earns $1.50 per claim handled: 98% (large-only: 94%)
+break-even price per claim at 80% gross margin: $0.17
+## margin
+flat price: $20 per seat per month; cost per round (large model, no cache) = $0.0387
+light (4 queries/day, 1 round)                 $3.41 API cost    $16.59 margin  (55% of seats)
+typical (12 queries/day, 1.5 rounds)          $15.33 API cost     $4.67 margin  (35% of seats)
+power agentic (25 queries/day, 4 rounds)      $85.14 API cost   $-65.14 margin  (10% of seats)
+blended API cost per seat: $15.75 -> blended gross margin 21% (the power cohort alone is -326%)
+## ux
+signal                       questions  accuracy  confidently wrong  high-severity
+evidence from 1 policy            117       96%                  5             7
+evidence from 2 policies           35      100%                  0            25
+evidence from 3+ policies           5      100%                  0             5
+evidence complete for 141 of 157 questions; with an incomplete-evidence banner, 16 answers would carry a warning
+UX policy: complete evidence -> suggestion with citation chips; incomplete evidence or high severity -> banner and one-click open of the cited clauses; out of scope -> no suggestion, route to a senior adjuster
+## shadow
+simulated shadow runs (the claims, decisions and timings are generated; the gate logic is what a real run would use)
+shadow week 1: 2000 live claims, suggestion logged but never shown
+  agreement with adjuster 94% | high-severity misses 41 of 368 (11%) | guardrail violations 11 | TTFT p50 570 ms, p95 1604 ms, p99 1914 ms
+  PASS agreement >= 90%
+  FAIL high-severity misses <= 8%
+  FAIL guardrail violations == 0
+  FAIL TTFT p95 < 800 ms
+shadow week 3 (after fixes): 2000 live claims, suggestion logged but never shown
+  agreement with adjuster 96% | high-severity misses 20 of 368 (5%) | guardrail violations 0 | TTFT p50 507 ms, p95 731 ms, p99 749 ms
+  PASS agreement >= 90%
+  PASS high-severity misses <= 8%
+  PASS guardrail violations == 0
+  PASS TTFT p95 < 800 ms
+canary plan: 5% of adjusters for 3 days, then 25%, then 100%; automatic rollback if any gate fails for 2 consecutive hours
+## flywheel
+week  suggestions  accepted  edited  new eval cases  retrieval hit rate  drift
+   1         4106       83%     378              15                 93%
+   2         4207       84%     368              15                 93%
+   3         4213       86%     330              13                 93%
+   4         4002       87%     291              12                 93%
+   5         4333       88%     284              11                 93%
+   6         4162       80%     454              18                 82%   ALERT: retrieval hit rate fell 11.0 points
+   7         4150       81%     428              17                 81%   ALERT: retrieval hit rate fell 12.1 points
+   8         4352       81%     448              18                 79%   ALERT: retrieval hit rate fell 14.5 points
+alert rule: retrieval hit rate on the golden set more than 5 points below the 4-week baseline, or acceptance rate down more than 5 points week over week

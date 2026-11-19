@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "title": "Principal AI PM, claims copilot",
+  "subtitle": "Eight high-stakes product and architecture decisions on the way from pilot to scaled production.",
+  "theme": "lavender",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "A commercial insurer wants a claims and policy copilot for 1,200 adjusters. Adjusters lose about 25 minutes per claim finding exclusions and endorsements across several policies, and customers complain about inconsistent answers.",
+      "You are the principal AI product manager, working with a tech lead, legal, claims operations and finance. A pilot with 40 adjusters is running. The executive sponsor wants a decision on scaling to everyone next quarter."
+    ],
+    "role": {
+      "title": "You are the principal AI PM and technical lead for the copilot",
+      "description": "You own the problem framing, the evaluation approach, the architecture trade-offs, the launch plan and the business case, and you answer for the outcomes."
+    },
+    "goal": "Scale a copilot that adjusters trust and use, that earns a healthy margin, and that never makes a wrongful denial on its own."
+  },
+  "questions": [
+    {
+      "id": "finetune",
+      "situation": "The sponsor, excited by a competitor's announcement, wants to fine-tune a model on all historical claim notes right away, \"so the data becomes our moat\". The pilot has no evals yet.",
+      "prompt": "What do you decide?",
+      "options": [
+        { "text": "Build a golden evaluation set, baseline prompting and RAG first, and fine-tune only if a measured gap remains", "correct": true, "why": "Every rung costs more and locks you in. A baseline and an eval tell you whether fine-tuning is needed at all, and prompting plus RAG improve each time a better base model arrives." },
+        { "text": "Approve the fine-tune now, because the sponsor decides and speed matters", "trap": true, "tempting": "It matches the sponsor's wish and looks like fast progress.", "why": "Without evals you cannot tell whether it helped, and the tuned weights tie you to a base model that may be outdated within months." },
+        { "text": "Refuse any fine-tuning on principle and use prompting forever", "tempting": "It avoids lock-in completely.", "why": "Fine-tuning is the right tool for a stable, measured behaviour gap that cheaper rungs cannot close. The rule is evidence, not ideology." },
+        { "text": "Train a new model from scratch on the insurer's documents", "tempting": "The ultimate moat: a model nobody else has.", "why": "Far too costly and slow for the goal, and it would not beat modern base models on language. The moat is the data and the feedback loop." }
+      ],
+      "takeaway": "Climb the approach ladder only as far as evals show you must."
+    },
+    {
+      "id": "demo",
+      "situation": "The prototype scores 92% on the team's demo questions, and the sponsor wants to launch. A reviewer notes that none of the demo questions involved exclusions across several policies.",
+      "prompt": "What is your next step?",
+      "options": [
+        { "text": "Build a golden set with happy-path, edge and adversarial slices, and test the cross-policy cases that carry the most risk", "correct": true, "why": "The demo set shows only what works. In the lab, the same prototype scored 100% on friendly questions and found the needed evidence in only 73% of cross-policy cases, answering confidently wrong on some." },
+        { "text": "Launch to all adjusters, since 92% is better than they do today", "trap": true, "tempting": "The number sounds excellent and the sponsor is waiting.", "why": "The 8% of failures are not random: they concentrate in high-severity cases where a wrong answer causes a wrongful denial. Overall accuracy hides it." },
+        { "text": "Ask the team to add more demo questions until accuracy reaches 95%", "tempting": "A higher number looks like progress.", "why": "More friendly questions raise the number without testing the risk. Tune the test to find failures, not to pass." },
+        { "text": "Switch to a larger model and re-run the same demo set", "tempting": "A bigger model usually scores higher.", "why": "The problem is retrieval and test coverage, not model size, and the same demo set cannot expose it." }
+      ],
+      "takeaway": "A builder-chosen demo shows what works; a golden set with severity slices shows where it fails."
+    },
+    {
+      "id": "margin",
+      "situation": "Finance models a flat $20 seat price and an average of 12 queries per user per day. At pilot scale the cost per seat looked fine, but a handful of agentic power users cost $85 each last month.",
+      "prompt": "How do you protect the margin?",
+      "options": [
+        { "text": "Model cost by user cohort, then cache the stable prompt, route simple calls to a smaller model, cap agent rounds, and add usage tiers or consumption pricing", "correct": true, "why": "Averages hide the tail. Caching, routing and caps cut cost, and pricing that tracks usage keeps the heaviest users from turning the margin negative." },
+        { "text": "Raise the seat price for everyone until the average margin looks healthy", "tempting": "Simple and quick, and finance can approve it today.", "why": "It punishes light users, who are most of the base, and the power cohort can still lose money at the new price." },
+        { "text": "Ask users to use the tool less and ask shorter questions", "trap": true, "tempting": "No engineering work is needed.", "why": "Usage is the value. A product that is more costly the more it is used must be designed and priced for that." },
+        { "text": "Accept the loss as the cost of adoption and revisit next year", "tempting": "Growth first, margin later.", "why": "Negative margins grow with success. The levers are cheap to apply now and hard to retrofit after pricing is set." }
+      ],
+      "takeaway": "Cost scales with use: model it by cohort and design the levers and the pricing together."
+    },
+    {
+      "id": "trust",
+      "situation": "In the pilot only 31% of suggestions are accepted. Interviews say: \"It sounds sure of itself but gives no source, and twice it was wrong.\" Median time to first token is 1.9 seconds.",
+      "prompt": "What do you prioritise?",
+      "options": [
+        { "text": "Clause citations, honest evidence strength, streaming within the latency budget, and one-click edit and override", "correct": true, "why": "Trust comes from cheap verification and control. Citations and an easy override let adjusters check and correct, and streaming gets help to them before they start writing." },
+        { "text": "Improve the model's accuracy by two points before changing the interface", "tempting": "Accuracy is what the team can measure and fix.", "why": "A more accurate answer with no source and no override is still unverifiable. Two confident errors already cost the trust." },
+        { "text": "Train adjusters on how the model works so they will accept it more", "tempting": "A training programme is easy to arrange.", "why": "Training cannot replace a way to verify each answer. Design the product so that trust is earned in the interface." },
+        { "text": "Hide low-confidence answers and show only the strongest ones", "tempting": "Fewer wrong answers should mean more trust.", "why": "Without calibrated evidence, hiding is a guess, and it removes useful help in hard cases. Show the evidence level instead and route the weakest ones to a senior adjuster." }
+      ],
+      "takeaway": "Make verification one click away, and give help inside the user's attention window."
+    },
+    {
+      "id": "drift",
+      "situation": "In week 6 acceptance drops from 88% to 80%. Uptime is 99.98%, there are no errors and latency is normal. A policy-template update shipped upstream that week.",
+      "prompt": "What do you do?",
+      "options": [
+        { "text": "Check retrieval quality on the golden set, find the template change that broke chunking, fix it and add a drift alert on retrieval quality", "correct": true, "why": "Drift does not raise errors. Looking at retrieval on a fixed golden set locates the cause; an alert on retrieval quality and acceptance would have caught it in days." },
+        { "text": "Wait two more weeks to see whether the drop is only noise", "tempting": "Weekly metrics are noisy and overreacting wastes effort.", "why": "A drop of eight points with a known upstream change is a signal. Waiting keeps wrong answers in front of adjusters." },
+        { "text": "Roll back to the previous model version", "tempting": "A rollback is the usual first response to a regression.", "why": "The model did not change; the input data did. A rollback fixes nothing and costs a release." },
+        { "text": "Retrain the model on the new template documents immediately", "trap": true, "tempting": "Training on the new data feels like the direct fix.", "why": "The failure is in chunking and retrieval, so retraining is slow, expensive and could mask the real defect." }
+      ],
+      "takeaway": "Watch quality metrics on a fixed golden set; drift produces no errors."
+    },
+    {
+      "id": "discovery",
+      "situation": "AI coding assistants now let a developer build a working prototype of any idea in a day. The backlog has fourteen ideas, and the team wants to build them all quickly and see which stick.",
+      "prompt": "How do you use the faster build speed?",
+      "options": [
+        { "text": "Use the speed for rapid validation with users, and spend the saved effort on discovery: ranking problems by evidence before building", "correct": true, "why": "When building is cheap, deciding what to build is the bottleneck. Fast prototypes test value quickly, but only evidence from customers tells you which problem to pursue." },
+        { "text": "Build all fourteen and let usage decide which ones survive", "trap": true, "tempting": "Cheap builds make everything look affordable.", "why": "Each shipped feature carries evaluation, support and risk costs. A pile of unvalidated features fragments the product and the team's attention." },
+        { "text": "Skip prototypes and write detailed specifications first", "tempting": "It feels more rigorous and professional.", "why": "A specification is a guess until users react. Cheap prototypes replace long specs as the way to learn." },
+        { "text": "Cut the discovery team, since engineers can now test ideas themselves", "tempting": "It reallocates budget to where output seems cheapest.", "why": "Discovery is the skill that decides which of fourteen ideas matters. Cutting it removes the part of the process that has become most valuable." }
+      ],
+      "takeaway": "When building is cheap, the scarce skill is knowing what is worth building."
+    },
+    {
+      "id": "data",
+      "situation": "A data audit finds that 6% of claim notes contain personal data, the training bucket is readable by 140 engineers, and the document store is missing 11% of issued endorsements. The team wants to start fine-tuning and indexing this week.",
+      "prompt": "What do you require before they proceed?",
+      "options": [
+        { "text": "Redact personal data and restrict access first, backfill the missing endorsements, and record owners and purpose for each data source", "correct": true, "why": "Personal data and gaps in the corpus are the main sources of harm and wrong answers. Fix rights, access and completeness before the data touches indexes or training." },
+        { "text": "Proceed with indexing, and fix the data later while the pilot runs", "trap": true, "tempting": "The pilot would not slip.", "why": "Personal data in an index is hard to remove, and answers drawn from an incomplete corpus are exactly the errors the product cannot afford." },
+        { "text": "Delete all claim notes and use only the policy documents", "tempting": "A clean break removes the privacy risk.", "why": "The notes hold valuable signal for the feedback loop, and the endorsement gap sits in the policy store anyway. Redact rather than discard." },
+        { "text": "Ask the model to ignore personal data in its answers", "tempting": "It is a one-line prompt change.", "why": "A prompt is not a control. Personal data should never be in the index or training set in the first place." }
+      ],
+      "takeaway": "Audit and clean the data before you build on it; the moat and the main risks are both in the data."
+    },
+    {
+      "id": "launch",
+      "situation": "Shadow results are good except that high-severity misses are 11% (limit 8%) and there are guardrail violations. Legal asks how the feature is classified under the EU AI Act, and there is no tested way to switch it off.",
+      "prompt": "What is the launch decision?",
+      "options": [
+        { "text": "Do not scale yet: fix the misses and guardrails, classify the risk with legal, test a kill switch, then canary at 5%, 25% and 100% against written gates", "correct": true, "why": "Gates make the decision objective. A tested kill switch and a staged canary limit the damage of anything the shadow run did not show." },
+        { "text": "Launch to everyone now, and fix the misses in the next release", "trap": true, "tempting": "The business case is strong and the deadline is next quarter.", "why": "High-severity misses are wrongful-denial risks, and without a kill switch a bad release takes days to stop." },
+        { "text": "Launch to a canary of 5%, and skip the legal classification until it works", "tempting": "A small canary seems safe enough to defer paperwork.", "why": "A canary exposes real claimants. Classification determines obligations (transparency, human oversight) that must be in place first." },
+        { "text": "Cancel the project, because the failure rates show that AI is not ready", "tempting": "It is the safest option for the team.", "why": "The numbers point to specific fixes: retrieval, guardrails and a switch. Cancelling discards a feature with clear value." }
+      ],
+      "takeaway": "Launch through shadow and canary stages against written gates, with a tested kill switch and a risk class agreed in advance."
+    }
+  ],
+  "summary": {
+    "heading": "From pilot to production, in eight decisions",
+    "closing": [
+      "You chose evals before fine-tuning, a golden set over a demo, cohort-based economics, trust through citations and override, quality alerts for drift, discovery over feature volume, clean data before indexing, and a gated, reversible launch.",
+      "Notice the pattern in the traps: each looked like speed (a fine-tune now, a launch now, a lower price now) but skipped the evidence that tells you whether it works. The AIPDLC is the habit of getting that evidence first, and keeping it flowing after launch."
+    ]
+  }
+}

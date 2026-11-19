@@ -18,6 +18,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `better-english.html` | Town (Courier) | `src/english/` |
 | `langgraph.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/langgraph/`, lab in `src/labs/langgraph/` |
 | `dsa.html` | Explore (Explorable), Flow (Sequence) | `src/dsa/`, lab in `src/labs/dsa/` |
+| `aipdlc.html` | Simulate (Explorable), Decide (Scenario Quiz) | `src/aipdlc/`, lab in `src/labs/aipdlc/` (synthetic data) |
 
 The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
 

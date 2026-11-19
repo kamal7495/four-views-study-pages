@@ -1,0 +1,561 @@
+{
+  "schemaVersion": 1,
+  "title": "AI unit economics simulator",
+  "subtitle": "Daily users, usage, tokens, caching, model mix and price, as a live gross-margin model.",
+  "theme": "sunlit",
+  "seed": 5,
+  "intro": {
+    "kicker": "AI product explorable",
+    "question": "Will this feature make money, and which lever moves the margin most?",
+    "body": [
+      "Four short experiments. In each one you **predict** first, then watch the model, then change the inputs yourself.",
+      "Prices are illustrative list prices per million tokens for a large and a small model, with cached input at a tenth of the normal input price. Replace them with your contract rates. The structure of the model is what matters: cost scales with use, and the averages hide the heavy users."
+    ]
+  },
+  "model": {
+    "variables": [
+      {
+        "id": "dau",
+        "label": "Daily active users",
+        "min": 100,
+        "max": 20000,
+        "default": 3000,
+        "step": 100,
+        "format": "compact"
+      },
+      {
+        "id": "queries",
+        "label": "Queries per user per day",
+        "min": 1,
+        "max": 60,
+        "default": 12,
+        "step": 1,
+        "format": "int"
+      },
+      {
+        "id": "rounds",
+        "label": "Model calls per query (agent rounds)",
+        "min": 1,
+        "max": 8,
+        "default": 1.5,
+        "step": 0.5,
+        "format": "dp1"
+      },
+      {
+        "id": "inTok",
+        "label": "Input tokens per query",
+        "min": 500,
+        "max": 30000,
+        "default": 11000,
+        "step": 500,
+        "format": "compact"
+      },
+      {
+        "id": "outTok",
+        "label": "Output tokens per query",
+        "min": 40,
+        "max": 3000,
+        "default": 380,
+        "step": 20,
+        "format": "int"
+      },
+      {
+        "id": "cacheHit",
+        "label": "Share of input served from cache",
+        "min": 0,
+        "max": 0.9,
+        "default": 0,
+        "step": 0.05,
+        "format": "pct"
+      },
+      {
+        "id": "smallMix",
+        "label": "Share of queries on the small model",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "step": 0.05,
+        "format": "pct"
+      },
+      {
+        "id": "price",
+        "label": "Price per user per month ($)",
+        "min": 5,
+        "max": 100,
+        "default": 20,
+        "step": 1,
+        "format": "int"
+      }
+    ],
+    "formulas": [
+      {
+        "id": "bigIn",
+        "expr": "3.0"
+      },
+      {
+        "id": "bigOut",
+        "expr": "15.0"
+      },
+      {
+        "id": "smlIn",
+        "expr": "0.25"
+      },
+      {
+        "id": "smlOut",
+        "expr": "1.25"
+      },
+      {
+        "id": "bigQ",
+        "expr": "(inTok * ((1 - cacheHit) * bigIn + cacheHit * bigIn * 0.1) + outTok * bigOut) / 1000000"
+      },
+      {
+        "id": "smlQ",
+        "expr": "(inTok * ((1 - cacheHit) * smlIn + cacheHit * smlIn * 0.1) + outTok * smlOut) / 1000000"
+      },
+      {
+        "id": "perRound",
+        "expr": "(1 - smallMix) * bigQ + smallMix * smlQ",
+        "format": "dp2"
+      },
+      {
+        "id": "perQuery",
+        "expr": "perRound * rounds",
+        "label": "Cost per query",
+        "format": "dp2",
+        "prefix": "$"
+      },
+      {
+        "id": "perQueryC",
+        "expr": "perQuery * 100",
+        "label": "Cost per query",
+        "format": "dp1",
+        "unit": "cents"
+      },
+      {
+        "id": "perUser",
+        "expr": "perQuery * queries * 22",
+        "label": "API cost per user per month",
+        "format": "dp2",
+        "prefix": "$"
+      },
+      {
+        "id": "cogs",
+        "expr": "perUser * dau",
+        "label": "Monthly API cost",
+        "format": "int",
+        "prefix": "$"
+      },
+      {
+        "id": "revenue",
+        "expr": "price * dau",
+        "label": "Monthly revenue",
+        "format": "int",
+        "prefix": "$"
+      },
+      {
+        "id": "margin",
+        "expr": "if(price > 0, (price - perUser) / price, 0)",
+        "label": "Gross margin",
+        "format": "pct"
+      },
+      {
+        "id": "gross",
+        "expr": "revenue - cogs",
+        "label": "Gross profit",
+        "format": "int",
+        "prefix": "$"
+      },
+      {
+        "id": "breakeven",
+        "expr": "perUser / 0.2",
+        "label": "Price for 80% margin",
+        "format": "dp2",
+        "prefix": "$"
+      },
+      {
+        "id": "maxQ",
+        "expr": "if(perQuery > 0, price * 0.8 / (22 * perQuery), 0)",
+        "label": "Queries/day that keep 20% margin",
+        "format": "dp1"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "margin",
+      "title": "The margin depends on usage, not users",
+      "kicker": "Gross margin",
+      "body": [
+        "A typical user (a ((cohort)) of similar users) sends [[queries]] queries a day and each query makes [[rounds]] model calls, so it costs {perQueryC} cents. That is {perUser} a month against a price of [[price]]: a gross margin of {margin}, and {cogs} of API cost across all users.",
+        "Traditional software has near-zero marginal cost, so margin does not change with usage. Here it does: every extra call pays for tokens."
+      ],
+      "start": {
+        "queries": 12,
+        "rounds": 1.5,
+        "price": 20
+      },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Gross margin by queries per day",
+          "x": {
+            "id": "q",
+            "from": "1",
+            "to": "60",
+            "label": "Queries per user per day",
+            "format": "int"
+          },
+          "series": [
+            {
+              "label": "Gross margin",
+              "y": "(price - perRound * rounds * q * 22) / price",
+              "color": "accent"
+            }
+          ],
+          "marker": "queries",
+          "markerLabel": "now",
+          "yLabel": "margin",
+          "format": "pct"
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Cost per user",
+              "value": "perUser",
+              "format": "dp2",
+              "prefix": "$"
+            },
+            {
+              "label": "Gross margin",
+              "value": "margin",
+              "format": "pct"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "queries"
+        },
+        {
+          "kind": "slider",
+          "var": "rounds"
+        },
+        {
+          "kind": "slider",
+          "var": "price"
+        }
+      ],
+      "predict": {
+        "prompt": "The typical user (12 queries a day, 1.5 calls each) has a margin of about 23% on a $20 seat. A power user sends 25 queries a day and an agent makes 4 calls per query. What margin does that user have?",
+        "options": [
+          {
+            "text": "About 23%, the same as everyone else",
+            "why": "That would be true if cost did not scale with use. Each call adds tokens to the bill."
+          },
+          {
+            "text": "Around zero",
+            "why": "The cost is far above that. Compare it with the price."
+          },
+          {
+            "text": "Strongly negative: the user costs several times the seat price",
+            "correct": true,
+            "why": "25 queries x 4 calls x 22 days is 2,200 calls a month, about $85 of API cost against a $20 price. The lab found exactly this."
+          }
+        ],
+        "set": {
+          "queries": "25",
+          "rounds": "4"
+        },
+        "expect": "margin < -2",
+        "notice": "At {queries} queries a day with {rounds} calls each, one user costs {perUser} against a price of {price}: the margin is {margin}. The average user may be fine while the heaviest ones lose money."
+      },
+      "takeaway": "Model margin per cohort and per usage level, not by the average user."
+    },
+    {
+      "id": "levers",
+      "title": "Caching and model routing",
+      "kicker": "Cost levers",
+      "body": [
+        "The power user costs {perUser} a month. Two levers act on the same usage: [[cacheHit]] is the share of input tokens served from the prompt cache at a tenth of the normal price, and [[smallMix]] is the share of calls answered by a small model that costs about a twelfth as much for input.",
+        "Now a call costs {perRound} and a user {perUser} a month, for a margin of {margin}. Routing to a small model is only safe if your evals show it meets the quality bar for those calls."
+      ],
+      "start": {
+        "queries": 25,
+        "rounds": 4,
+        "cacheHit": 0,
+        "smallMix": 0
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Monthly cost per user",
+          "format": "dp2",
+          "bars": [
+            {
+              "label": "Cost per user",
+              "value": "perUser",
+              "color": "red"
+            },
+            {
+              "label": "Price per user",
+              "value": "price",
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Gross margin",
+              "value": "margin",
+              "format": "pct"
+            },
+            {
+              "label": "Gross profit",
+              "value": "gross",
+              "format": "int",
+              "prefix": "$"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "cacheHit"
+        },
+        {
+          "kind": "slider",
+          "var": "smallMix"
+        }
+      ],
+      "predict": {
+        "prompt": "The power user costs about $85 a month. Which single change removes the most cost?",
+        "options": [
+          {
+            "text": "Raise the cache share from 0% to 90%",
+            "why": "Caching helps (about a third of the cost here), but the large model's input and output are still at full price."
+          },
+          {
+            "text": "Route 60% of calls to the small model",
+            "correct": true,
+            "why": "The small model costs a small fraction of the large one, so moving most calls to it removes the most. It cuts this cost by more than half, if quality holds."
+          },
+          {
+            "text": "Ask users to write shorter questions",
+            "why": "Your own prompt and retrieved context dominate the input tokens, not the user's question."
+          }
+        ],
+        "set": {
+          "smallMix": "0.6"
+        },
+        "expect": "perUser < 45",
+        "notice": "With {smallMix} of calls on the small model the user costs {perUser}, so the margin is {margin}. Still negative: levers alone do not fix a heavy user. Add caching, then see the next steps for limits and price."
+      },
+      "takeaway": "Routing and caching are the big cost levers; both need evals to prove quality holds."
+    },
+    {
+      "id": "tokens",
+      "title": "Context length is the hidden driver",
+      "kicker": "Tokens",
+      "body": [
+        "Input tokens per call are [[inTok]]: your system prompt, retrieved passages and history. Output is only [[outTok]]. Output tokens cost five times as much each, but there are far fewer, so input usually dominates the bill.",
+        "A query costs {perQueryC} cents and a user {perUser} a month. Halve the retrieved context and watch the user's cost."
+      ],
+      "start": {
+        "inTok": 11000,
+        "outTok": 380,
+        "queries": 25,
+        "rounds": 4
+      },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Cost per query by input tokens per call",
+          "x": {
+            "id": "t",
+            "from": "500",
+            "to": "20000",
+            "label": "Input tokens",
+            "format": "compact"
+          },
+          "series": [
+            {
+              "label": "Cost per query",
+              "y": "rounds * (t * ((1 - cacheHit) * bigIn + cacheHit * bigIn * 0.1) + outTok * bigOut) / 1000000",
+              "color": "accent"
+            }
+          ],
+          "marker": "inTok",
+          "markerLabel": "now",
+          "yLabel": "$ per query"
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Cost per query",
+              "value": "perQueryC",
+              "format": "dp1",
+              "unit": "cents"
+            },
+            {
+              "label": "Cost per user",
+              "value": "perUser",
+              "format": "dp2",
+              "prefix": "$"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "inTok"
+        },
+        {
+          "kind": "slider",
+          "var": "outTok"
+        }
+      ],
+      "predict": {
+        "prompt": "You trim retrieved context so input tokens per call fall from 11,000 to 5,500. The cost of a call falls by about…",
+        "options": [
+          {
+            "text": "Half",
+            "why": "Output tokens do not shrink, so the total falls by less than half."
+          },
+          {
+            "text": "About 40%",
+            "correct": true,
+            "why": "Input is about 85% of the cost here; halving it removes about 43% of the total."
+          },
+          {
+            "text": "Barely at all, since output costs more per token",
+            "why": "Output costs more per token, but there are far fewer output tokens, so input is still the larger share."
+          }
+        ],
+        "set": {
+          "inTok": "5500"
+        },
+        "expect": "perRound < 0.025",
+        "notice": "At {inTok} input tokens a call costs {perRound}. Retrieve fewer, better chunks (reranking) rather than more: it improves speed and cost, and often accuracy."
+      },
+      "takeaway": "Cost follows context length: retrieve fewer, better chunks and cache the stable prefix."
+    },
+    {
+      "id": "price",
+      "title": "Price to the cost, not the average",
+      "kicker": "Pricing",
+      "body": [
+        "With caching on, 60% of calls on the small model and the agent capped at [[rounds]] calls per query, the user costs {perUser} a month at [[queries]] queries a day. For an 80% gross margin this user needs a price of {breakeven}, or a limit of {maxQ} queries a day at today's [[price]].",
+        "That is the arithmetic behind usage tiers and consumption pricing: a flat seat is simple but exposes you to heavy users, consumption pricing tracks cost, and outcome-based pricing tracks value."
+      ],
+      "start": {
+        "queries": 25,
+        "rounds": 2,
+        "price": 20,
+        "smallMix": 0.6,
+        "cacheHit": 0.5
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Price needed for 80% margin",
+          "format": "dp2",
+          "bars": [
+            {
+              "label": "Your price",
+              "value": "price",
+              "color": "blue"
+            },
+            {
+              "label": "Price for 80% margin",
+              "value": "breakeven",
+              "color": "orange",
+              "alert": "breakeven > price"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Queries/day for 20% margin",
+              "value": "maxQ",
+              "format": "dp1"
+            },
+            {
+              "label": "Gross margin now",
+              "value": "margin",
+              "format": "pct"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "price"
+        },
+        {
+          "kind": "slider",
+          "var": "queries"
+        },
+        {
+          "kind": "slider",
+          "var": "rounds"
+        }
+      ],
+      "predict": {
+        "prompt": "With caching, routing and the agent capped at 2 calls per query, does a $20 seat reach an 80% margin for the 25-queries-a-day user?",
+        "options": [
+          {
+            "text": "Yes, the levers fix it completely",
+            "why": "They cut the cost a lot, but about $12 a month against a $20 price is a margin near 40%."
+          },
+          {
+            "text": "No: it needs a higher price, a usage limit, or both",
+            "correct": true,
+            "why": "Even with the levers the user costs about $12; for an 80% margin the price would be near $59, or the user needs a limit of roughly 10 queries a day."
+          },
+          {
+            "text": "Only if the cache share reaches 100%",
+            "why": "The cache covers input only, and output tokens plus the small-model share remain; it cannot get you to 80% by itself."
+          }
+        ],
+        "set": {
+          "queries": "25",
+          "rounds": "2",
+          "smallMix": "0.6",
+          "cacheHit": "0.5"
+        },
+        "expect": "margin < 0.5",
+        "notice": "With the levers on, the user at {queries} queries a day costs {perUser} and the margin is {margin}. For 80% they need a price of {breakeven}, or a cap near {maxQ} queries a day."
+      },
+      "takeaway": "Set price and usage limits from the cost model, and treat routing and caching as part of the pricing decision."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "cohort",
+      "definition": "A group of users with similar behaviour, such as light, typical and power users, modelled separately because their costs differ."
+    }
+  ],
+  "wrapUp": {
+    "heading": "What the numbers say",
+    "body": [
+      "AI gross margin falls as usage rises, caching and model routing are the strongest levers, context length drives input cost, and price and limits should come from the cost model by cohort.",
+      "Run this before you set a price. The lab found a flat $20 seat costing $85 for the heaviest tenth of users; the model shows why and what to change."
+    ],
+    "next": [
+      "In step 1, find the number of calls per query at which the typical user stops being profitable.",
+      "In step 2, find the smallest small-model share that cuts the power user's cost below the $20 price.",
+      "In step 4, set the price that gives an 80% margin at 25 queries a day."
+    ]
+  }
+}

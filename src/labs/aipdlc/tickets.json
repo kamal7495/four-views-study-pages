@@ -1,0 +1,3502 @@
+[
+ {
+  "id": "T-001",
+  "channel": "survey",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-002",
+  "channel": "broker call",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-003",
+  "channel": "email",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-004",
+  "channel": "phone note",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-005",
+  "channel": "email",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-006",
+  "channel": "broker call",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-007",
+  "channel": "broker call",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-008",
+  "channel": "email",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-009",
+  "channel": "chat",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-010",
+  "channel": "broker call",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-011",
+  "channel": "broker call",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-012",
+  "channel": "broker call",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-013",
+  "channel": "phone note",
+  "text": "Personal data appears in the attachment index; can that be restricted?",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-014",
+  "channel": "phone note",
+  "text": "Customer asked who can see their bank details in the claims file.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-015",
+  "channel": "phone note",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-016",
+  "channel": "chat",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-017",
+  "channel": "phone note",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-018",
+  "channel": "email",
+  "text": "The summary sounded sure of itself but I could not find the clause it mentioned.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-019",
+  "channel": "broker call",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-020",
+  "channel": "survey",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-021",
+  "channel": "survey",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-022",
+  "channel": "email",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-023",
+  "channel": "phone note",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-024",
+  "channel": "broker call",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-025",
+  "channel": "phone note",
+  "text": "The summary sounded sure of itself but I could not find the clause it mentioned.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-026",
+  "channel": "phone note",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-027",
+  "channel": "email",
+  "text": "It cited a policy section that does not exist in this account.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-028",
+  "channel": "broker call",
+  "text": "Claim intake needs copy and paste between the portal and the policy system.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-029",
+  "channel": "phone note",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-030",
+  "channel": "survey",
+  "text": "Personal data appears in the attachment index; can that be restricted?",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-031",
+  "channel": "email",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-032",
+  "channel": "chat",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-033",
+  "channel": "broker call",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-034",
+  "channel": "broker call",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-035",
+  "channel": "chat",
+  "text": "Intake forms do not prefill known policy data.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-036",
+  "channel": "phone note",
+  "text": "The summary sounded sure of itself but I could not find the clause it mentioned.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-037",
+  "channel": "chat",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-038",
+  "channel": "broker call",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-039",
+  "channel": "email",
+  "text": "A broker pasted a driving licence into a free-text field.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-040",
+  "channel": "phone note",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-041",
+  "channel": "email",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-042",
+  "channel": "broker call",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-043",
+  "channel": "chat",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-044",
+  "channel": "survey",
+  "text": "I double-check everything the tool says, which takes as long as doing it myself.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-045",
+  "channel": "phone note",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-046",
+  "channel": "email",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-047",
+  "channel": "survey",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-048",
+  "channel": "broker call",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-049",
+  "channel": "phone note",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-050",
+  "channel": "chat",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-051",
+  "channel": "chat",
+  "text": "Re-keying details from the first notice of loss into three systems.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-052",
+  "channel": "email",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-053",
+  "channel": "phone note",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-054",
+  "channel": "survey",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-055",
+  "channel": "chat",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-056",
+  "channel": "survey",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-057",
+  "channel": "chat",
+  "text": "Intake forms do not prefill known policy data.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-058",
+  "channel": "chat",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-059",
+  "channel": "broker call",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-060",
+  "channel": "chat",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-061",
+  "channel": "phone note",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-062",
+  "channel": "email",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-063",
+  "channel": "survey",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-064",
+  "channel": "broker call",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-065",
+  "channel": "email",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-066",
+  "channel": "phone note",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-067",
+  "channel": "chat",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-068",
+  "channel": "broker call",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-069",
+  "channel": "survey",
+  "text": "Customers do not know what documents are still missing.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-070",
+  "channel": "phone note",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-071",
+  "channel": "chat",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-072",
+  "channel": "chat",
+  "text": "Customers do not know what documents are still missing.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-073",
+  "channel": "email",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-074",
+  "channel": "broker call",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-075",
+  "channel": "broker call",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-076",
+  "channel": "broker call",
+  "text": "Intake forms do not prefill known policy data.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-077",
+  "channel": "email",
+  "text": "Claim intake needs copy and paste between the portal and the policy system.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-078",
+  "channel": "phone note",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-079",
+  "channel": "survey",
+  "text": "I have to write the same status email every day for large claims.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-080",
+  "channel": "broker call",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-081",
+  "channel": "broker call",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-082",
+  "channel": "phone note",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-083",
+  "channel": "chat",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-084",
+  "channel": "email",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-085",
+  "channel": "email",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-086",
+  "channel": "broker call",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-087",
+  "channel": "survey",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-088",
+  "channel": "phone note",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-089",
+  "channel": "broker call",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-090",
+  "channel": "survey",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-091",
+  "channel": "email",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-092",
+  "channel": "chat",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-093",
+  "channel": "survey",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-094",
+  "channel": "broker call",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-095",
+  "channel": "survey",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-096",
+  "channel": "broker call",
+  "text": "It cited a policy section that does not exist in this account.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-097",
+  "channel": "phone note",
+  "text": "A broker pasted a driving licence into a free-text field.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-098",
+  "channel": "phone note",
+  "text": "Customers keep calling for a claim status because we do not send updates.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-099",
+  "channel": "chat",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-100",
+  "channel": "survey",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-101",
+  "channel": "chat",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-102",
+  "channel": "chat",
+  "text": "I double-check everything the tool says, which takes as long as doing it myself.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-103",
+  "channel": "broker call",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-104",
+  "channel": "email",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-105",
+  "channel": "phone note",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-106",
+  "channel": "survey",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-107",
+  "channel": "email",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-108",
+  "channel": "phone note",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-109",
+  "channel": "survey",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-110",
+  "channel": "phone note",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-111",
+  "channel": "phone note",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-112",
+  "channel": "phone note",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-113",
+  "channel": "survey",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-114",
+  "channel": "email",
+  "text": "Re-keying details from the first notice of loss into three systems.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-115",
+  "channel": "survey",
+  "text": "It cited a policy section that does not exist in this account.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-116",
+  "channel": "broker call",
+  "text": "I double-check everything the tool says, which takes as long as doing it myself.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-117",
+  "channel": "broker call",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-118",
+  "channel": "phone note",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-119",
+  "channel": "chat",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-120",
+  "channel": "broker call",
+  "text": "Claim intake needs copy and paste between the portal and the policy system.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-121",
+  "channel": "email",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-122",
+  "channel": "email",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-123",
+  "channel": "phone note",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-124",
+  "channel": "chat",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-125",
+  "channel": "phone note",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-126",
+  "channel": "chat",
+  "text": "It cited a policy section that does not exist in this account.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-127",
+  "channel": "chat",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-128",
+  "channel": "email",
+  "text": "Customers keep calling for a claim status because we do not send updates.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-129",
+  "channel": "chat",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-130",
+  "channel": "survey",
+  "text": "I have to write the same status email every day for large claims.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-131",
+  "channel": "broker call",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-132",
+  "channel": "email",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-133",
+  "channel": "email",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-134",
+  "channel": "survey",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-135",
+  "channel": "broker call",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-136",
+  "channel": "chat",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-137",
+  "channel": "survey",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-138",
+  "channel": "phone note",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-139",
+  "channel": "chat",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-140",
+  "channel": "email",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-141",
+  "channel": "survey",
+  "text": "Customers do not know what documents are still missing.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-142",
+  "channel": "phone note",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-143",
+  "channel": "broker call",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-144",
+  "channel": "chat",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-145",
+  "channel": "phone note",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-146",
+  "channel": "email",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-147",
+  "channel": "broker call",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-148",
+  "channel": "email",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-149",
+  "channel": "broker call",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-150",
+  "channel": "broker call",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-151",
+  "channel": "chat",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-152",
+  "channel": "broker call",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-153",
+  "channel": "broker call",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-154",
+  "channel": "broker call",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-155",
+  "channel": "survey",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-156",
+  "channel": "chat",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-157",
+  "channel": "phone note",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-158",
+  "channel": "broker call",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-159",
+  "channel": "phone note",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-160",
+  "channel": "survey",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-161",
+  "channel": "survey",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-162",
+  "channel": "email",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-163",
+  "channel": "broker call",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-164",
+  "channel": "survey",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-165",
+  "channel": "broker call",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-166",
+  "channel": "chat",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-167",
+  "channel": "chat",
+  "text": "Not sure when to trust the suggested answer; there is no indication of how confident it is.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-168",
+  "channel": "phone note",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-169",
+  "channel": "email",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-170",
+  "channel": "phone note",
+  "text": "Intake forms do not prefill known policy data.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-171",
+  "channel": "survey",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-172",
+  "channel": "chat",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-173",
+  "channel": "chat",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-174",
+  "channel": "survey",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-175",
+  "channel": "chat",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-176",
+  "channel": "broker call",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-177",
+  "channel": "broker call",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-178",
+  "channel": "email",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-179",
+  "channel": "phone note",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-180",
+  "channel": "chat",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-181",
+  "channel": "survey",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-182",
+  "channel": "broker call",
+  "text": "Claim intake needs copy and paste between the portal and the policy system.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-183",
+  "channel": "broker call",
+  "text": "Customer asked who can see their bank details in the claims file.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-184",
+  "channel": "broker call",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-185",
+  "channel": "phone note",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-186",
+  "channel": "chat",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-187",
+  "channel": "email",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-188",
+  "channel": "phone note",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-189",
+  "channel": "chat",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-190",
+  "channel": "broker call",
+  "text": "Claim intake needs copy and paste between the portal and the policy system.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-191",
+  "channel": "phone note",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-192",
+  "channel": "chat",
+  "text": "Customer asked who can see their bank details in the claims file.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-193",
+  "channel": "broker call",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-194",
+  "channel": "survey",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-195",
+  "channel": "phone note",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-196",
+  "channel": "chat",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-197",
+  "channel": "broker call",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-198",
+  "channel": "phone note",
+  "text": "Re-keying details from the first notice of loss into three systems.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-199",
+  "channel": "email",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-200",
+  "channel": "broker call",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-201",
+  "channel": "broker call",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-202",
+  "channel": "email",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-203",
+  "channel": "chat",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-204",
+  "channel": "chat",
+  "text": "Not sure when to trust the suggested answer; there is no indication of how confident it is.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-205",
+  "channel": "survey",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-206",
+  "channel": "survey",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-207",
+  "channel": "chat",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-208",
+  "channel": "survey",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-209",
+  "channel": "email",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-210",
+  "channel": "email",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-211",
+  "channel": "phone note",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-212",
+  "channel": "broker call",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-213",
+  "channel": "broker call",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-214",
+  "channel": "broker call",
+  "text": "Claim intake needs copy and paste between the portal and the policy system.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-215",
+  "channel": "phone note",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-216",
+  "channel": "phone note",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-217",
+  "channel": "email",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-218",
+  "channel": "chat",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-219",
+  "channel": "phone note",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-220",
+  "channel": "broker call",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-221",
+  "channel": "phone note",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-222",
+  "channel": "phone note",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-223",
+  "channel": "survey",
+  "text": "A broker pasted a driving licence into a free-text field.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-224",
+  "channel": "chat",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-225",
+  "channel": "chat",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-226",
+  "channel": "survey",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-227",
+  "channel": "chat",
+  "text": "The summary sounded sure of itself but I could not find the clause it mentioned.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-228",
+  "channel": "email",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-229",
+  "channel": "broker call",
+  "text": "Not sure when to trust the suggested answer; there is no indication of how confident it is.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-230",
+  "channel": "broker call",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-231",
+  "channel": "broker call",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-232",
+  "channel": "survey",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-233",
+  "channel": "broker call",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-234",
+  "channel": "chat",
+  "text": "Customers do not know what documents are still missing.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-235",
+  "channel": "broker call",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-236",
+  "channel": "chat",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-237",
+  "channel": "phone note",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-238",
+  "channel": "chat",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-239",
+  "channel": "email",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-240",
+  "channel": "broker call",
+  "text": "Claim intake needs copy and paste between the portal and the policy system.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-241",
+  "channel": "broker call",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-242",
+  "channel": "broker call",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-243",
+  "channel": "email",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-244",
+  "channel": "chat",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-245",
+  "channel": "survey",
+  "text": "Customer asked who can see their bank details in the claims file.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-246",
+  "channel": "survey",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-247",
+  "channel": "chat",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-248",
+  "channel": "phone note",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-249",
+  "channel": "email",
+  "text": "Scanned medical notes are included in the general claim folder.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-250",
+  "channel": "broker call",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-251",
+  "channel": "survey",
+  "text": "Scanned medical notes are included in the general claim folder.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-252",
+  "channel": "phone note",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-253",
+  "channel": "email",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-254",
+  "channel": "phone note",
+  "text": "Customers keep calling for a claim status because we do not send updates.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-255",
+  "channel": "survey",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-256",
+  "channel": "chat",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-257",
+  "channel": "chat",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-258",
+  "channel": "survey",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-259",
+  "channel": "broker call",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-260",
+  "channel": "broker call",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-261",
+  "channel": "survey",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-262",
+  "channel": "broker call",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-263",
+  "channel": "phone note",
+  "text": "I double-check everything the tool says, which takes as long as doing it myself.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-264",
+  "channel": "survey",
+  "text": "I double-check everything the tool says, which takes as long as doing it myself.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-265",
+  "channel": "phone note",
+  "text": "Personal data appears in the attachment index; can that be restricted?",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-266",
+  "channel": "email",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-267",
+  "channel": "phone note",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-268",
+  "channel": "survey",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-269",
+  "channel": "broker call",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-270",
+  "channel": "email",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-271",
+  "channel": "chat",
+  "text": "It cited a policy section that does not exist in this account.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-272",
+  "channel": "phone note",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-273",
+  "channel": "phone note",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-274",
+  "channel": "phone note",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-275",
+  "channel": "broker call",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-276",
+  "channel": "email",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-277",
+  "channel": "phone note",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-278",
+  "channel": "phone note",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-279",
+  "channel": "email",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-280",
+  "channel": "chat",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-281",
+  "channel": "broker call",
+  "text": "A broker pasted a driving licence into a free-text field.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-282",
+  "channel": "chat",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-283",
+  "channel": "survey",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-284",
+  "channel": "survey",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-285",
+  "channel": "phone note",
+  "text": "I double-check everything the tool says, which takes as long as doing it myself.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-286",
+  "channel": "broker call",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-287",
+  "channel": "chat",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-288",
+  "channel": "survey",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-289",
+  "channel": "email",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-290",
+  "channel": "email",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-291",
+  "channel": "survey",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-292",
+  "channel": "survey",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-293",
+  "channel": "phone note",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-294",
+  "channel": "phone note",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-295",
+  "channel": "chat",
+  "text": "Not sure when to trust the suggested answer; there is no indication of how confident it is.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-296",
+  "channel": "broker call",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-297",
+  "channel": "chat",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-298",
+  "channel": "survey",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-299",
+  "channel": "phone note",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-300",
+  "channel": "survey",
+  "text": "The summary sounded sure of itself but I could not find the clause it mentioned.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-301",
+  "channel": "email",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-302",
+  "channel": "survey",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-303",
+  "channel": "broker call",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-304",
+  "channel": "survey",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-305",
+  "channel": "chat",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-306",
+  "channel": "phone note",
+  "text": "Not sure when to trust the suggested answer; there is no indication of how confident it is.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-307",
+  "channel": "chat",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-308",
+  "channel": "email",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-309",
+  "channel": "chat",
+  "text": "Scanned medical notes are included in the general claim folder.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-310",
+  "channel": "phone note",
+  "text": "Scanned medical notes are included in the general claim folder.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-311",
+  "channel": "phone note",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-312",
+  "channel": "phone note",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-313",
+  "channel": "broker call",
+  "text": "I have to write the same status email every day for large claims.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-314",
+  "channel": "broker call",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-315",
+  "channel": "email",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-316",
+  "channel": "chat",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-317",
+  "channel": "survey",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-318",
+  "channel": "survey",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-319",
+  "channel": "chat",
+  "text": "I tried the pilot assistant, but it gave an answer with no source, so I did not use it.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-320",
+  "channel": "survey",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-321",
+  "channel": "email",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-322",
+  "channel": "email",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-323",
+  "channel": "survey",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-324",
+  "channel": "broker call",
+  "text": "Customer asked who can see their bank details in the claims file.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-325",
+  "channel": "phone note",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-326",
+  "channel": "phone note",
+  "text": "Customers do not know what documents are still missing.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-327",
+  "channel": "email",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-328",
+  "channel": "broker call",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-329",
+  "channel": "survey",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-330",
+  "channel": "broker call",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-331",
+  "channel": "broker call",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-332",
+  "channel": "broker call",
+  "text": "Customer asked who can see their bank details in the claims file.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-333",
+  "channel": "survey",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-334",
+  "channel": "phone note",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-335",
+  "channel": "broker call",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-336",
+  "channel": "survey",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-337",
+  "channel": "phone note",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-338",
+  "channel": "broker call",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-339",
+  "channel": "email",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-340",
+  "channel": "chat",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-341",
+  "channel": "phone note",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-342",
+  "channel": "email",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-343",
+  "channel": "broker call",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-344",
+  "channel": "broker call",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-345",
+  "channel": "survey",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-346",
+  "channel": "email",
+  "text": "A broker pasted a driving licence into a free-text field.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-347",
+  "channel": "survey",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-348",
+  "channel": "survey",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-349",
+  "channel": "survey",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-350",
+  "channel": "email",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-351",
+  "channel": "broker call",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-352",
+  "channel": "chat",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-353",
+  "channel": "phone note",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-354",
+  "channel": "phone note",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-355",
+  "channel": "chat",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-356",
+  "channel": "chat",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-357",
+  "channel": "broker call",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-358",
+  "channel": "broker call",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-359",
+  "channel": "email",
+  "text": "Re-keying details from the first notice of loss into three systems.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-360",
+  "channel": "phone note",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-361",
+  "channel": "broker call",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-362",
+  "channel": "broker call",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-363",
+  "channel": "email",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-364",
+  "channel": "broker call",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-365",
+  "channel": "chat",
+  "text": "Intake forms do not prefill known policy data.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-366",
+  "channel": "email",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-367",
+  "channel": "phone note",
+  "text": "Claim intake needs copy and paste between the portal and the policy system.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-368",
+  "channel": "phone note",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-369",
+  "channel": "email",
+  "text": "Not sure when to trust the suggested answer; there is no indication of how confident it is.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-370",
+  "channel": "broker call",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-371",
+  "channel": "broker call",
+  "text": "Personal data appears in the attachment index; can that be restricted?",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-372",
+  "channel": "broker call",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-373",
+  "channel": "broker call",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-374",
+  "channel": "survey",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-375",
+  "channel": "chat",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-376",
+  "channel": "email",
+  "text": "I have to write the same status email every day for large claims.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-377",
+  "channel": "phone note",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-378",
+  "channel": "email",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-379",
+  "channel": "email",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-380",
+  "channel": "survey",
+  "text": "I double-check everything the tool says, which takes as long as doing it myself.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-381",
+  "channel": "broker call",
+  "text": "The summary sounded sure of itself but I could not find the clause it mentioned.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-382",
+  "channel": "phone note",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-383",
+  "channel": "phone note",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-384",
+  "channel": "phone note",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-385",
+  "channel": "chat",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-386",
+  "channel": "phone note",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-387",
+  "channel": "survey",
+  "text": "I found a claimant social security number in a document that is visible to the whole team.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-388",
+  "channel": "phone note",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-389",
+  "channel": "survey",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-390",
+  "channel": "email",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-391",
+  "channel": "phone note",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-392",
+  "channel": "chat",
+  "text": "I have to write the same status email every day for large claims.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-393",
+  "channel": "email",
+  "text": "Finding the right policy clause takes ten minutes of searching through scanned PDFs.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-394",
+  "channel": "broker call",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-395",
+  "channel": "chat",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-396",
+  "channel": "chat",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-397",
+  "channel": "chat",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-398",
+  "channel": "survey",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-399",
+  "channel": "broker call",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-400",
+  "channel": "broker call",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-401",
+  "channel": "broker call",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-402",
+  "channel": "phone note",
+  "text": "The same loss date is typed in four places.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-403",
+  "channel": "chat",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-404",
+  "channel": "email",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-405",
+  "channel": "broker call",
+  "text": "A broker pasted a driving licence into a free-text field.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-406",
+  "channel": "survey",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-407",
+  "channel": "broker call",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-408",
+  "channel": "broker call",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-409",
+  "channel": "email",
+  "text": "The summary sounded sure of itself but I could not find the clause it mentioned.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-410",
+  "channel": "chat",
+  "text": "Intake forms do not prefill known policy data.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-411",
+  "channel": "survey",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-412",
+  "channel": "email",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-413",
+  "channel": "broker call",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-414",
+  "channel": "phone note",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-415",
+  "channel": "chat",
+  "text": "Two adjusters gave the customer different answers about the same waiting period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-416",
+  "channel": "survey",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-417",
+  "channel": "email",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-418",
+  "channel": "phone note",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-419",
+  "channel": "chat",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-420",
+  "channel": "email",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-421",
+  "channel": "chat",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-422",
+  "channel": "broker call",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-423",
+  "channel": "chat",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-424",
+  "channel": "broker call",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-425",
+  "channel": "phone note",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-426",
+  "channel": "phone note",
+  "text": "Not sure when to trust the suggested answer; there is no indication of how confident it is.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-427",
+  "channel": "survey",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-428",
+  "channel": "phone note",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-429",
+  "channel": "survey",
+  "text": "The summary sounded sure of itself but I could not find the clause it mentioned.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-430",
+  "channel": "phone note",
+  "text": "Unclear which policy wins when the property policy and the umbrella disagree about contractor liability.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-431",
+  "channel": "survey",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-432",
+  "channel": "phone note",
+  "text": "Customer asked who can see their bank details in the claims file.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-433",
+  "channel": "email",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-434",
+  "channel": "survey",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-435",
+  "channel": "survey",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-436",
+  "channel": "email",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-437",
+  "channel": "survey",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-438",
+  "channel": "email",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-439",
+  "channel": "chat",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-440",
+  "channel": "survey",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-441",
+  "channel": "broker call",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-442",
+  "channel": "survey",
+  "text": "Customers do not know what documents are still missing.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-443",
+  "channel": "phone note",
+  "text": "A broker pasted a driving licence into a free-text field.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-444",
+  "channel": "chat",
+  "text": "The internal guide and the policy wording do not match on the notice period.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-445",
+  "channel": "email",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-446",
+  "channel": "broker call",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-447",
+  "channel": "phone note",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-448",
+  "channel": "chat",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-449",
+  "channel": "survey",
+  "text": "The attached policy is the original; the amended limits are somewhere in an email.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-450",
+  "channel": "chat",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-451",
+  "channel": "survey",
+  "text": "I have to write the same status email every day for large claims.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-452",
+  "channel": "email",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-453",
+  "channel": "survey",
+  "text": "Customer asked who can see their bank details in the claims file.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-454",
+  "channel": "phone note",
+  "text": "Status changes are only visible internally.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-455",
+  "channel": "survey",
+  "text": "Intake forms do not prefill known policy data.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-456",
+  "channel": "email",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-457",
+  "channel": "email",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-458",
+  "channel": "broker call",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-459",
+  "channel": "chat",
+  "text": "Customers keep calling for a claim status because we do not send updates.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-460",
+  "channel": "email",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-461",
+  "channel": "survey",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-462",
+  "channel": "chat",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-463",
+  "channel": "email",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-464",
+  "channel": "chat",
+  "text": "A broker pasted a driving licence into a free-text field.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-465",
+  "channel": "phone note",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-466",
+  "channel": "chat",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-467",
+  "channel": "phone note",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-468",
+  "channel": "email",
+  "text": "Policy document is missing endorsements issued mid-term; customer called to complain about a denial.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-469",
+  "channel": "survey",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-470",
+  "channel": "phone note",
+  "text": "Not sure when to trust the suggested answer; there is no indication of how confident it is.",
+  "true_theme": "cannot-trust-ai",
+  "severity": "medium"
+ },
+ {
+  "id": "T-471",
+  "channel": "email",
+  "text": "Endorsement 14 appears to modify the exclusion in the master policy, but search only shows the exclusion text.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-472",
+  "channel": "email",
+  "text": "Customer claims water damage is covered, but an exclusion in a different policy of the same account says otherwise.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-473",
+  "channel": "broker call",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-474",
+  "channel": "chat",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-475",
+  "channel": "broker call",
+  "text": "Search returns hundreds of documents and I cannot tell which version is current.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-476",
+  "channel": "phone note",
+  "text": "I have to write the same status email every day for large claims.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-477",
+  "channel": "broker call",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-478",
+  "channel": "broker call",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-479",
+  "channel": "survey",
+  "text": "Customers keep calling for a claim status because we do not send updates.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-480",
+  "channel": "email",
+  "text": "Mid-term changes are not reflected in the document store, so we quote outdated limits.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-481",
+  "channel": "survey",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-482",
+  "channel": "email",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-483",
+  "channel": "email",
+  "text": "I spent an hour reading three policies to find out if the cyber exclusion applies to this business interruption claim.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-484",
+  "channel": "broker call",
+  "text": "The endorsement added in March does not appear in the policy file, so the coverage answer was wrong.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-485",
+  "channel": "survey",
+  "text": "Adjuster cannot tell whether the flood exclusion in the umbrella policy overrides the endorsement on the primary policy.",
+  "true_theme": "coverage-exclusion",
+  "severity": "high"
+ },
+ {
+  "id": "T-486",
+  "channel": "email",
+  "text": "Scanned medical notes are included in the general claim folder.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-487",
+  "channel": "broker call",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-488",
+  "channel": "phone note",
+  "text": "Document names do not match across systems, so I rename files by hand.",
+  "true_theme": "data-entry",
+  "severity": "low"
+ },
+ {
+  "id": "T-489",
+  "channel": "email",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-490",
+  "channel": "phone note",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-491",
+  "channel": "phone note",
+  "text": "Same question, two different answers depending on who I ask.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-492",
+  "channel": "broker call",
+  "text": "We denied a claim because an endorsement was not in the system. It had been issued by the broker.",
+  "true_theme": "missing-endorsement",
+  "severity": "high"
+ },
+ {
+  "id": "T-493",
+  "channel": "chat",
+  "text": "I need the deductible schedule and keep switching between five screens.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-494",
+  "channel": "phone note",
+  "text": "Customers do not know what documents are still missing.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-495",
+  "channel": "chat",
+  "text": "We keep getting different guidance from different teams about what counts as sudden damage.",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ },
+ {
+  "id": "T-496",
+  "channel": "email",
+  "text": "The claims system takes forever to open the policy file for large accounts.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-497",
+  "channel": "chat",
+  "text": "Policy lookup by account number is slow and often returns the wrong renewal year.",
+  "true_theme": "slow-lookup",
+  "severity": "medium"
+ },
+ {
+  "id": "T-498",
+  "channel": "phone note",
+  "text": "Scanned medical notes are included in the general claim folder.",
+  "true_theme": "pii-concern",
+  "severity": "high"
+ },
+ {
+  "id": "T-499",
+  "channel": "email",
+  "text": "No automatic notification when the claim moves to review.",
+  "true_theme": "status-updates",
+  "severity": "low"
+ },
+ {
+  "id": "T-500",
+  "channel": "email",
+  "text": "The knowledge base says 72 hours, the policy says 48. Which one is right?",
+  "true_theme": "inconsistent-answers",
+  "severity": "medium"
+ }
+]

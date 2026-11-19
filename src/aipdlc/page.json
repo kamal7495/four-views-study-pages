@@ -1,0 +1,80 @@
+{
+  "name": "AI Product Lifecycle (AIPDLC)",
+  "slug": "aipdlc",
+  "sub": "The AI product development lifecycle for senior leads and aspiring AI product managers: discovery, Working Backwards, data readiness, evals, probabilistic UX, unit economics, responsible AI and the post-launch flywheel. Fifteen concepts, a ten-step playbook for a claims copilot (the lab data is synthetic; every number comes from the scripts), a unit-economics simulator, eight decisions, a 20-question quiz and ten failures.",
+  "palette": {
+    "light": [
+      "--bg:#F7F3EE; --surface:#FFFFFF; --ink:#211A14; --muted:#6A5E52; --line:#E4DACD;",
+      "--accent:#A3361B; --on-accent:#FFFFFF; --tint:#F9E4DC; --tag:#862B15;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#1B1612; --code-head:#262019; --code-ink:#EDE6DE; --code-dim:#B3A798;",
+      "--t-a:#F6B38C; --t-k:#F2C14E; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#16110D; --surface:#201A15; --ink:#F1EAE2; --muted:#B3A798; --line:#34291F;",
+      "--accent:#F08A66; --on-accent:#2D0F05; --tint:#3A1D12; --tag:#F7B79F;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0E0B08; --code-head:#17120E;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fifteen concepts across the discovery and delivery tracks, from the shift to probabilistic products to the data flywheel. Each has a plain explanation, an analogy, an Instead-of and Try pair built from real artifact excerpts, and a rule of thumb.",
+    "build": "Take a claims and policy copilot for commercial insurance from raw complaints to production in ten steps: ticket synthesis, PR/FAQ, data audit, PRD, prototype spike, golden evals, unit economics, UX, shadow and canary, and the flywheel. All data is synthetic and every figure is printed by the scripts in src/labs/aipdlc; the shadow run is a simulation.",
+    "quiz": "Twenty questions on the lifecycle, discovery, evals, economics, UX and governance. Pick an answer to see why.",
+    "debug": "Ten product failures, each with telemetry, a P&L or a user-research quote and the artifact that caused it. Read the evidence and find the root cause. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (output from the lab scripts)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the incidents",
+  "verdicts": [
+    "Ready to lead an AI product through launch.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Principal AI PM",
+    "Senior PM",
+    "Product manager",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "explorable",
+      "key": "explore",
+      "label": "Simulate",
+      "after": "build",
+      "json": "explorable.json",
+      "heading": "Simulate",
+      "lead": "An AI unit-economics model with four experiments: gross margin by usage, caching and model routing, context length, and pricing. Predict first, then change the inputs. Built with the NthView Explorable view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "explore",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as principal AI PM and tech lead, from a fine-tune request to the launch gate. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}
