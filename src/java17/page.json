@@ -1,0 +1,80 @@
+{
+  "name": "Java 5 to 17",
+  "slug": "java-5-to-17",
+  "sub": "Java 5 to 17 LTS for senior backend engineers: generics and erasure, the memory model, java.util.concurrent, lambdas and streams, CompletableFuture, java.time, modules, records and sealed types, and the JVM and its collectors. Fourteen concepts, a ten-step lab that builds a concurrent ledger processor (every output from a real run, compiled with --release 17 and run on JDK 25), a thread-pool explorable, a CompletableFuture trace, a 20-question quiz and ten real failures.",
+  "palette": {
+    "light": [
+      "--bg:#F6F3EE; --surface:#FFFFFF; --ink:#1F1A14; --muted:#645B50; --line:#E1D9CD;",
+      "--accent:#A4560F; --on-accent:#FFFFFF; --tint:#F7E6D3; --tag:#86470C;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#17130F; --code-head:#221C16; --code-ink:#ECE5DB; --code-dim:#B0A495;",
+      "--t-a:#F6B38C; --t-k:#F2A65A; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#120F0B; --surface:#1C1812; --ink:#F0E9DF; --muted:#B0A495; --line:#32291F;",
+      "--accent:#F0A058; --on-accent:#2B1503; --tint:#3A2410; --tag:#F7C48F;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0B0906; --code-head:#14110D;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fourteen concepts in the order Java introduced them, from generics and the memory model to records, sealed types and the garbage collectors. Each has a plain explanation, an analogy, an Instead-of and Try pair in Java, and a line for interviews. Only Java 5 to 17 features appear.",
+    "build": "Build a concurrent order and ledger processor in pure Java in ten steps: records and sealed events, Optional and Clock, a bounded pool with CompletableFuture, HttpClient with timeouts, the memory model, pool sizing, a JPMS module, jlink, GC logs, JFR and jcmd. The code is compiled with --release 17; this machine has only JDK 25, so it runs there and the page says so. Every output is copied from a real run in src/labs/java17.",
+    "quiz": "Twenty questions across Java 5 to 17. Pick an answer to see why.",
+    "debug": "Ten failures, all reproduced in the lab with the exact messages the JVM prints: heap pollution, an invisible write, fixed-size lists, common-pool starvation, direct-buffer and Metaspace exhaustion, strong encapsulation, immutable-collection nulls, toMap and SimpleDateFormat. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the incidents",
+  "verdicts": [
+    "Ready for the Java interview.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Java specialist",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "explorable",
+      "key": "explore",
+      "label": "Explore",
+      "after": "build",
+      "json": "explorable.json",
+      "heading": "Explore",
+      "lead": "A model of ThreadPoolExecutor: pool size from the CPU-to-wait ratio, when extra threads start, the rejection threshold and what a slow dependency does. Predict first, then change the inputs. Built with the NthView Explorable view."
+    },
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "explore",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One event through a CompletableFuture pipeline: hand-off to a bounded pool, an HttpClient call that times out, a fallback, and an atomic ConcurrentHashMap update. Built with the NthView Sequence view."
+    }
+  ]
+}

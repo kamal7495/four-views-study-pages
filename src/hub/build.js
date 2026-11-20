@@ -6,6 +6,7 @@ var LESSON = path.resolve(ROOT, '..', 'spring-and-spring-boot');
 
 var PAGES = [
   { dir: 'spring', group: 'Java and Spring', verified: 'Lab run on Spring Boot 4.1' },
+  { dir: 'java17', group: 'Java and Spring', verified: 'Compiled with --release 17, run on JDK 25' },
   { dir: 'cucumber', group: 'Java and Spring', verified: 'Lab run on Cucumber 8.0' },
   { dir: 'angular', group: 'Front end and testing', verified: 'Lab run on Angular 22' },
   { dir: 'playwright', group: 'Front end and testing', verified: 'Lab run on Playwright 1.65' },

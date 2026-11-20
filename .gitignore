@@ -21,3 +21,8 @@ src/labs/langgraph/*.db
 src/labs/langgraph/**/__pycache__/
 src/labs/dsa/out/classes/
 src/labs/rag/**/__pycache__/
+src/labs/java17/out/mods/
+src/labs/java17/out/dbg/
+src/labs/java17/out/runtime/
+src/labs/java17/out/*.log
+src/labs/java17/out/*.jfr

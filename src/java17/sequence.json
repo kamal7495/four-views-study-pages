@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "title": "One event through a CompletableFuture pipeline",
+  "subtitle": "A deposit in SGD is validated on a bounded pool, its FX rate is fetched with HttpClient (the SGD endpoint is slow), the timeout triggers a fallback, and the result is merged into a ConcurrentHashMap on the pool. Every step matches the lab code in Processor.java.",
+  "theme": "slate",
+  "zones": [
+    { "id": "app", "name": "The application" },
+    { "id": "net", "name": "The network" }
+  ],
+  "participants": [
+    { "id": "main", "name": "Caller", "role": "submits events", "kind": "app", "zone": "app" },
+    { "id": "pool", "name": "ThreadPoolExecutor", "role": "4 core, 8 max, queue 200", "kind": "service", "zone": "app" },
+    { "id": "ledger", "name": "ConcurrentHashMap", "role": "account to cents", "kind": "database", "zone": "app" },
+    { "id": "http", "name": "HttpClient", "role": "async, HTTP/1.1", "kind": "service", "zone": "app" },
+    { "id": "rates", "name": "Rates server", "role": "SGD is slow (800 ms)", "kind": "server", "zone": "net" }
+  ],
+  "channels": [
+    { "id": "submit", "name": "Task hand-off", "color": "blue" },
+    { "id": "http", "name": "HTTP request", "color": "amber" },
+    { "id": "mem", "name": "Shared memory", "color": "teal" },
+    { "id": "stage", "name": "Pipeline stage", "color": "violet" }
+  ],
+  "steps": [
+    {
+      "from": "main", "to": "pool", "channel": "submit",
+      "payload": "supplyAsync(validate)", "title": "Submit the first stage to the pool",
+      "wire": "CompletableFuture.supplyAsync(() -> validator.check(e), pool)\nevent: Deposit[id=e17, account=ACC-4, cents=5000, currency=SGD]",
+      "why": "supplyAsync with an explicit executor keeps the work off ForkJoinPool.commonPool(), so a slow stage cannot starve unrelated tasks. If the pool and queue are full, execute() throws RejectedExecutionException here, on the caller.",
+      "holds": { "main": { "add": ["future (pending)"] } },
+      "check": {
+        "type": "choice",
+        "prompt": "Why pass the pool to supplyAsync instead of using the default?",
+        "options": [
+          { "text": "The default is the shared common pool, which blocking or slow stages can starve", "correct": true, "why": "Right. The lab shows an unrelated 1 ms task waiting 1.5 s behind blocked tasks in the common pool." },
+          { "text": "The default pool cannot run lambdas", "why": "It runs them. The problem is sharing one small pool with everything else." },
+          { "text": "The explicit pool makes the stage run faster", "why": "Speed is not the reason. Isolation and bounded capacity are." }
+        ]
+      }
+    },
+    {
+      "from": "pool", "to": "pool", "kind": "self", "channel": "stage",
+      "payload": "validate (ledger-3)", "title": "Validate on a pool thread",
+      "wire": "Thread ledger-3: Validator.check(e)  ->  Optional.empty()   (valid)\nclock.instant() is injected, so a fixed Clock makes this deterministic in tests",
+      "why": "The result is an Optional<Rejected>: empty means valid. A rejection would short-circuit the pipeline without an exception."
+    },
+    {
+      "from": "pool", "to": "http", "channel": "stage",
+      "payload": "thenCompose(rate)", "title": "thenCompose starts the rate lookup",
+      "wire": ".thenCompose(bad -> bad.isPresent() ? completed(bad.get()) : rate(\"SGD\").thenApplyAsync(apply, pool))\nrateCache.computeIfAbsent(\"SGD\", c -> http.sendAsync(req, ...))",
+      "why": "thenCompose flattens a stage that itself returns a future (thenApply would give a nested future). computeIfAbsent coalesces concurrent callers into one HTTP request per currency.",
+      "holds": { "http": { "add": ["in-flight: GET /rate?cur=SGD"] } }
+    },
+    {
+      "from": "http", "to": "rates", "channel": "http",
+      "payload": "GET /rate?cur=SGD", "title": "HttpClient sends the request asynchronously",
+      "wire": "GET /rate?cur=SGD HTTP/1.1\nHost: 127.0.0.1:<port>\nrequest timeout: 250 ms   connect timeout: 300 ms",
+      "why": "sendAsync returns at once. No pool thread waits for the network; the client's selector thread watches the socket."
+    },
+    {
+      "from": "rates", "to": "rates", "kind": "self", "channel": "stage",
+      "payload": "sleep 800 ms", "title": "The SGD endpoint is slow",
+      "wire": "if (cur.equals(\"SGD\")) Thread.sleep(800); else Thread.sleep(15);",
+      "why": "A slow dependency. Every other currency answers in about 15 ms."
+    },
+    {
+      "from": "http", "to": "http", "kind": "self", "channel": "stage",
+      "payload": "timeout at 250 ms", "title": "The request times out",
+      "wire": "HttpTimeoutException: request timed out   after 250 ms\nfuture completes exceptionally; whenComplete removes the cache entry",
+      "why": "The timeout bounds the wait. Without it the pipeline would hang until the server answered, tying up the stage for 800 ms or forever.",
+      "holds": { "http": { "remove": ["in-flight: GET /rate?cur=SGD"] } }
+    },
+    {
+      "from": "http", "to": "pool", "kind": "return", "channel": "stage",
+      "payload": "exceptionally -> 1.0", "title": "The fallback supplies a default rate",
+      "wire": ".exceptionally(ex -> { fallbacks.incrementAndGet(); return 1.0; })\nfallbacks = 1    (the event is applied at rate 1.0 and flagged for review)",
+      "why": "exceptionally turns the failure back into a value, so the rest of the pipeline continues. A fallback needs a counter and a review path, or it hides data errors.",
+      "check": { "type": "who", "answer": "http", "why": "The HTTP stage failed and its own exceptionally handler produced the value; the pool only receives the result." }
+    },
+    {
+      "from": "pool", "to": "pool", "channel": "submit", "kind": "self",
+      "payload": "thenApplyAsync(apply)", "title": "Hand off to the pool again",
+      "wire": ".thenApplyAsync(rate -> { apply(e, rate); applied.incrementAndGet(); return e; }, pool)\nrunning on ledger-1 (a different thread from ledger-3)",
+      "why": "The continuation runs on a pool thread of your choice, not on the HTTP client's selector thread. Using the async variant with the pool avoids doing real work on a thread that serves the network."
+    },
+    {
+      "from": "pool", "to": "ledger", "channel": "mem",
+      "payload": "merge(ACC-4, 5000)", "title": "Update the ledger atomically",
+      "wire": "balances.merge(\"ACC-4\", Math.round(5000 / 1.0), Long::sum)\nACC-4: 12300 -> 17300 cents",
+      "why": "ConcurrentHashMap.merge is atomic per key, so two threads adding to the same account cannot lose an update. A plain get then put would race.",
+      "holds": { "ledger": { "add": ["ACC-4 = 17300"] } },
+      "check": {
+        "type": "choice",
+        "prompt": "Why use merge instead of get followed by put?",
+        "options": [
+          { "text": "merge is atomic for the key; get then put can lose a concurrent update", "correct": true, "why": "Right. Two threads reading 12300 and writing back their own sums would drop one deposit." },
+          { "text": "merge is faster only because it skips hashing", "why": "It hashes like any operation. The reason is atomicity." },
+          { "text": "get and put are not allowed on a ConcurrentHashMap", "why": "They are allowed, but the pair is not atomic." }
+        ]
+      }
+    },
+    {
+      "from": "pool", "to": "main", "kind": "return", "channel": "stage",
+      "payload": "future completes", "title": "The future completes",
+      "wire": "allOf(futures.map(f -> f.handle((v, ex) -> null))).orTimeout(30, SECONDS).join()\napplied = 1, rejected by validation = 0, failed inside the pipeline = 0",
+      "why": "The caller waits on all futures with a timeout. Wrapping each with handle makes a single failed stage count as a result instead of failing the whole join.",
+      "holds": { "main": { "remove": ["future (pending)"] } }
+    }
+  ],
+  "fragments": [
+    {
+      "kind": "group",
+      "label": "The slow dependency and its fallback",
+      "summary": "The SGD endpoint outlasts the 250 ms timeout, and exceptionally supplies a default rate.",
+      "start": 3,
+      "end": 6,
+      "collapsed": false
+    }
+  ],
+  "closing": [
+    "One event crossed three threads and a network call, and every boundary was explicit: an executor on each async stage, a timeout on the call, a fallback on the failure, and an atomic merge at the end.",
+    "In an interview, say: pass your own executor, use thenCompose for nested futures, bound every wait with a timeout, give the fallback a counter, and update shared state with atomic operations."
+  ]
+}

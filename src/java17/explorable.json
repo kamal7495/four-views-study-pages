@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "title": "Sizing a ThreadPoolExecutor",
+  "subtitle": "Core and maximum threads, queue capacity and the CPU-to-wait ratio of a task, against throughput, queue wait and rejections.",
+  "theme": "lab",
+  "seed": 3,
+  "intro": {
+    "kicker": "Java concurrency explorable",
+    "question": "How many threads, and how long a queue, before the pool melts?",
+    "body": [
+      "Four short experiments. In each one you **predict** first, then watch the model, then change the inputs yourself.",
+      "The model follows how [[ThreadPoolExecutor]] really behaves: new threads are created up to the core size, then tasks wait in the queue, and extra threads up to the maximum are only created when the queue is full; beyond that the rejection policy runs. Throughput is limited by threads and by CPU cores. The lab measured a 2 ms CPU plus 20 ms wait task on 10 cores; the model's rule of thumb (cores x (1 + wait / CPU)) matches that shape, though real numbers come out a little lower."
+    ]
+  },
+  "model": {
+    "variables": [
+      { "id": "cores", "label": "CPU cores", "min": 2, "max": 32, "default": 10, "step": 1, "format": "int" },
+      { "id": "cpuMs", "label": "CPU time per task (ms)", "min": 1, "max": 50, "default": 2, "step": 1, "format": "int" },
+      { "id": "waitMs", "label": "Wait time per task (ms)", "min": 0, "max": 500, "default": 20, "step": 5, "format": "int" },
+      { "id": "core", "label": "corePoolSize", "min": 1, "max": 200, "default": 10, "step": 1, "format": "int" },
+      { "id": "maxT", "label": "maximumPoolSize", "min": 1, "max": 400, "default": 40, "step": 1, "format": "int" },
+      { "id": "queue", "label": "Queue capacity", "min": 0, "max": 10000, "default": 100, "step": 50, "format": "int" },
+      { "id": "rate", "label": "Arriving tasks per second", "min": 50, "max": 20000, "default": 400, "step": 50, "format": "compact" }
+    ],
+    "formulas": [
+      { "id": "task", "expr": "cpuMs + waitMs" },
+      { "id": "cpuCap", "expr": "cores * 1000 / cpuMs", "label": "CPU ceiling", "format": "compact", "unit": "tasks/s" },
+      { "id": "thrCore", "expr": "min(core * 1000 / task, cpuCap)", "label": "Throughput at corePoolSize", "format": "compact", "unit": "tasks/s" },
+      { "id": "thrMax", "expr": "min(maxT * 1000 / task, cpuCap)", "label": "Throughput at maximumPoolSize", "format": "compact", "unit": "tasks/s" },
+      { "id": "ideal", "expr": "cores * (1 + waitMs / cpuMs)", "label": "Rule-of-thumb threads", "format": "int" },
+      { "id": "util", "expr": "rate / thrCore" },
+      { "id": "queueFull", "expr": "queue * 1000 / thrCore" },
+      { "id": "wait", "expr": "if(util < 1, min(task * util / (2 * (1 - util + 0.001)), queueFull), queueFull)", "label": "Queue wait", "format": "int", "unit": "ms" },
+      { "id": "served", "expr": "if(util <= 1, rate, min(rate, thrMax))", "label": "Tasks served per second", "format": "compact" },
+      { "id": "rejected", "expr": "max(0, rate - thrMax)", "label": "Rejected per second", "format": "compact" },
+      { "id": "threads", "expr": "if(util <= 1, min(core, rate * task / 1000), maxT)", "label": "Threads in use", "format": "int" },
+      { "id": "latency", "expr": "task + wait", "label": "Time to complete a task", "format": "int", "unit": "ms" }
+    ]
+  },
+  "steps": [
+    {
+      "id": "sizing",
+      "title": "Threads for CPU work and for waiting",
+      "kicker": "Pool size",
+      "body": [
+        "A task spends [[cpuMs]] ms on the CPU and [[waitMs]] ms waiting (a database or HTTP call). While one thread waits, the core can run another, so the useful number of threads is about cores x (1 + wait / CPU): {ideal} here. The CPU ceiling is {cpuCap} tasks per second.",
+        "With [[core]] threads the pool can serve {thrCore} tasks per second. More threads than the rule of thumb add nothing but memory and context switching."
+      ],
+      "start": { "core": 10, "waitMs": 20, "cpuMs": 2, "maxT": 400, "rate": 400 },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Throughput by number of threads",
+          "x": { "id": "th", "from": "1", "to": "400", "label": "Threads", "format": "int" },
+          "series": [
+            { "label": "tasks per second", "y": "min(th * 1000 / task, cpuCap)", "color": "accent" }
+          ],
+          "marker": "core",
+          "markerLabel": "now",
+          "yLabel": "tasks/s"
+        },
+        {
+          "kind": "number",
+          "items": [
+            { "label": "Rule-of-thumb threads", "value": "ideal", "format": "int" },
+            { "label": "Throughput", "value": "thrCore", "format": "compact", "unit": "tasks/s" }
+          ]
+        }
+      ],
+      "controls": [
+        { "kind": "slider", "var": "core" },
+        { "kind": "slider", "var": "waitMs" }
+      ],
+      "predict": {
+        "prompt": "Tasks are 2 ms CPU and 20 ms wait on 10 cores. You size the pool at the number of cores (10). How does throughput compare with the best the machine can do?",
+        "options": [
+          { "text": "About the same: the pool uses all 10 cores", "why": "A thread is idle while it waits, so ten threads keep the cores busy only a small share of the time." },
+          { "text": "Around a tenth: the threads spend most of their time waiting", "correct": true, "why": "10 threads give about 450 tasks a second against a CPU ceiling of 5,000. The lab measured about 350 per second at 10 threads and 3,600 at 110." },
+          { "text": "Higher, because fewer threads means less overhead", "why": "Overhead is small compared with the idle time while tasks wait." }
+        ],
+        "set": { "core": "10" },
+        "expect": "thrCore < cpuCap / 5",
+        "notice": "At {core} threads the pool serves {thrCore} tasks per second against a CPU ceiling of {cpuCap}. Raise the threads towards {ideal} and watch the ceiling approach."
+      },
+      "takeaway": "For tasks that wait, size the pool from cores x (1 + wait / CPU), and measure."
+    },
+    {
+      "id": "queue",
+      "title": "When do extra threads start?",
+      "kicker": "Queue and maximum size",
+      "body": [
+        "A ThreadPoolExecutor does not add threads the moment work backs up. After [[core]] threads exist, new tasks go into the queue (capacity [[queue]]). Only when the queue is full does it create threads up to [[maxT]].",
+        "So with a large queue the extra threads may never start: at {rate} tasks a second and {thrCore} served by the core threads, the queue fills and tasks wait about {queueFull} ms. Time to complete a task is {latency} ms."
+      ],
+      "start": { "core": 10, "maxT": 40, "queue": 2000, "rate": 800, "waitMs": 20, "cpuMs": 2 },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Queue wait and total latency (ms)",
+          "format": "int",
+          "bars": [
+            { "label": "Queue wait", "value": "wait", "color": "amber" },
+            { "label": "Time to complete", "value": "latency", "color": "red" }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            { "label": "Threads in use", "value": "threads", "format": "int" },
+            { "label": "Queue wait", "value": "wait", "format": "int", "unit": "ms" }
+          ]
+        }
+      ],
+      "controls": [
+        { "kind": "slider", "var": "queue" },
+        { "kind": "slider", "var": "rate" }
+      ],
+      "predict": {
+        "prompt": "Arrivals are 800 tasks a second, the 10 core threads serve about 450, and the queue holds 2,000. What do users see?",
+        "options": [
+          { "text": "Full throughput from 40 threads immediately", "why": "The extra threads start only after the queue is full, and a 2,000-task queue takes seconds to fill." },
+          { "text": "Rejections straight away", "why": "Rejection happens only when the queue is full and the maximum thread count is reached." },
+          { "text": "Several seconds of queue wait while the extra threads stay idle", "correct": true, "why": "The backlog grows by 350 tasks a second, so the queue takes about six seconds to fill, and tasks wait that long before extra threads help." }
+        ],
+        "set": { "queue": "2000", "rate": "800" },
+        "expect": "wait > 3000",
+        "notice": "With a queue of {queue}, tasks wait {wait} ms and the pool still runs {threads} threads. Cut the queue to 50 and the extra threads start almost at once."
+      },
+      "takeaway": "A big queue delays the maximum-size threads; use a small bounded queue, or set core equal to max."
+    },
+    {
+      "id": "reject",
+      "title": "The rejection threshold",
+      "kicker": "Saturation",
+      "body": [
+        "When the pool has [[maxT]] threads and a full queue, the rejection policy runs. At the maximum the pool serves {thrMax} tasks per second, and with {rate} arriving it rejects {rejected} each second.",
+        "AbortPolicy throws RejectedExecutionException; CallerRunsPolicy makes the submitting thread do the work, which slows the producer down and so applies ((back-pressure)). The lab ran 2,000 events through a pool of 2 with a queue of 10: 495 were refused at submit and 301 more failed inside the pipeline."
+      ],
+      "start": { "core": 10, "maxT": 40, "queue": 100, "rate": 3000, "waitMs": 20, "cpuMs": 2 },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Per second: arriving, served, rejected",
+          "format": "compact",
+          "bars": [
+            { "label": "Arriving", "value": "rate", "color": "blue" },
+            { "label": "Served", "value": "served", "color": "green" },
+            { "label": "Rejected", "value": "rejected", "color": "red", "alert": "rejected > 0" }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            { "label": "Throughput at max", "value": "thrMax", "format": "compact", "unit": "tasks/s" },
+            { "label": "Rejected per second", "value": "rejected", "format": "compact" }
+          ]
+        }
+      ],
+      "controls": [
+        { "kind": "slider", "var": "maxT" },
+        { "kind": "slider", "var": "rate" }
+      ],
+      "predict": {
+        "prompt": "Arrivals are 3,000 a second and the pool tops out at 40 threads. How many tasks are rejected each second?",
+        "options": [
+          { "text": "None, since the queue absorbs the burst", "why": "A queue only delays a sustained overload. Once it is full, excess work is rejected." },
+          { "text": "About 1,200", "correct": true, "why": "40 threads serve about 1,800 tasks a second (40 x 1000 / 22); the other 1,200 are refused." },
+          { "text": "About 3,000", "why": "The pool still serves what its threads allow; only the excess is refused." }
+        ],
+        "set": { "maxT": "40", "rate": "3000" },
+        "expect": "rejected > 1000",
+        "notice": "At {rate} tasks a second the pool serves {served} and rejects {rejected}. Raise maximumPoolSize to {ideal} and the rejections stop; the CPU ceiling is {cpuCap}."
+      },
+      "takeaway": "Saturation is arithmetic: arrivals above maximum throughput are rejected or pushed back, so choose the policy on purpose."
+    },
+    {
+      "id": "waitratio",
+      "title": "Slow dependencies change the answer",
+      "kicker": "Wait time",
+      "body": [
+        "The same pool, but the remote call now takes [[waitMs]] ms instead of 20. The rule-of-thumb thread count is {ideal}, and the {core} core threads serve only {thrCore} tasks a second.",
+        "A slower dependency means each thread is occupied longer, so the pool needs more threads for the same throughput, or tasks queue and time out. This is why a slow downstream service can exhaust a pool that was fine yesterday."
+      ],
+      "start": { "waitMs": 20, "core": 40, "maxT": 40, "queue": 100, "rate": 1500, "cpuMs": 2 },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Throughput of the pool by wait time",
+          "x": { "id": "w", "from": "0", "to": "500", "label": "Wait per task (ms)", "format": "int" },
+          "series": [
+            { "label": "tasks per second", "y": "min(core * 1000 / (cpuMs + w), cpuCap)", "color": "accent" }
+          ],
+          "marker": "waitMs",
+          "markerLabel": "now",
+          "yLabel": "tasks/s"
+        },
+        {
+          "kind": "number",
+          "items": [
+            { "label": "Pool throughput", "value": "thrCore", "format": "compact", "unit": "tasks/s" },
+            { "label": "Rejected per second", "value": "rejected", "format": "compact" }
+          ]
+        }
+      ],
+      "controls": [
+        { "kind": "slider", "var": "waitMs" },
+        { "kind": "slider", "var": "core" }
+      ],
+      "predict": {
+        "prompt": "A fixed pool of 40 threads serves 1,800 tasks a second at 20 ms wait. The dependency slows to 200 ms. Throughput becomes about…",
+        "options": [
+          { "text": "180 a second", "correct": true, "why": "Each task now holds a thread for about 202 ms, so 40 threads serve 40 x 1000 / 202, about 200 tasks a second: a tenfold drop." },
+          { "text": "Unchanged, because the pool is the same size", "why": "The pool size is the same, but each task occupies a thread ten times longer." },
+          { "text": "900 a second", "why": "Throughput falls in proportion to the time each task holds a thread, which grew about ten times." }
+        ],
+        "set": { "waitMs": "200" },
+        "expect": "thrCore < 250",
+        "notice": "At {waitMs} ms of wait the {core}-thread pool serves {thrCore} tasks a second and rejects {rejected}. Use timeouts and bulkheads so one slow dependency cannot take the whole pool."
+      },
+      "takeaway": "Pool capacity is threads divided by time per task; a slow dependency shrinks it, so bound waits with timeouts and isolate pools."
+    }
+  ],
+  "glossary": [
+    { "term": "back-pressure", "definition": "Slowing the producer down when the consumer cannot keep up, for example by running the task on the submitting thread, instead of letting work pile up." }
+  ],
+  "wrapUp": {
+    "heading": "What the numbers say",
+    "body": [
+      "Pool size follows the CPU-to-wait ratio, the queue decides when extra threads start, arrivals above maximum throughput are rejected, and a slow dependency shrinks capacity.",
+      "Check these numbers with a measurement like the lab's sizing run before you pick a pool, and set timeouts on every wait."
+    ],
+    "next": [
+      "In step 1, find the thread count where throughput reaches the CPU ceiling.",
+      "In step 2, find the queue size at which a 800-tasks-a-second load waits under one second.",
+      "In step 4, find the pool size that still serves 1,500 tasks a second at 200 ms of wait."
+    ]
+  }
+}

@@ -20,6 +20,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `dsa.html` | Explore (Explorable), Flow (Sequence) | `src/dsa/`, lab in `src/labs/dsa/` |
 | `aipdlc.html` | Simulate (Explorable), Decide (Scenario Quiz) | `src/aipdlc/`, lab in `src/labs/aipdlc/` (synthetic data) |
 | `rag-systems.html` | Explore (Explorable), Flow (Sequence) | `src/rag/`, lab in `src/labs/rag/` (synthetic corpus, standard-library Python) |
+| `java-5-to-17.html` | Explore (Explorable), Flow (Sequence) | `src/java17/`, lab in `src/labs/java17/` (compiled with --release 17, run on JDK 25) |
 
 The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
 
