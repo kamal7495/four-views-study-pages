@@ -1,9 +1,9 @@
 #!/bin/sh
 # Compiles for Java 17 (--release 17) and records every output the page quotes into out/all.txt.
-# Runs on whatever JDK is first on the PATH (the page says which).
+# Runs on the JDK in JAVA_HOME (the lab uses Temurin 17 from .tools/jdk17); the first output line records which.
 set -e
 cd "$(dirname "$0")"
-JH="$(/usr/libexec/java_home 2>/dev/null || dirname "$(dirname "$(command -v java)")")"
+JH="${JAVA_HOME:-$(/usr/libexec/java_home 2>/dev/null || dirname "$(dirname "$(command -v java)")")}"
 rm -rf out; mkdir -p out/mods out/dbg
 alarm() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 javac --release 17 -Xlint:all -d out/mods/ledger.app $(find ledger.app -name '*.java')
@@ -13,7 +13,7 @@ echo "## jdk"; java -version 2>&1 | head -1
 for m in events validate run saturate modules sizing; do echo "## $m"; alarm 120 java --module-path out/mods -m ledger.app/ledger.Main $m 2>&1; done
 echo "## encapsulation"; javac --release 17 --module-path out/mods -d out/mods/report.app $(find report.app -name '*.java') 2>&1 | head -6 || true
 echo "## jlink"
-jlink --module-path out/mods --add-modules ledger.app --output out/runtime --strip-debug --no-header-files --no-man-pages --compress zip-6
+jlink --module-path out/mods --add-modules ledger.app --output out/runtime --strip-debug --no-header-files --no-man-pages --compress=2
 echo "image size: $(du -sh out/runtime | cut -f1); full JDK: $(du -sh "$JH" | cut -f1)"
 echo "modules in the image:"; out/runtime/bin/java --list-modules | tr '\n' ' '; echo
 echo "run on the image:"; alarm 60 out/runtime/bin/java -m ledger.app/ledger.Main validate | head -3

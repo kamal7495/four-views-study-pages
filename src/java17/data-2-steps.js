@@ -1,7 +1,7 @@
 /* ---------- BUILD data ---------- */
 var STEPS=[
 {title:`Model the events with records and a sealed interface`,
- what:`Build a concurrent order and ledger processor in pure Java with no dependencies. The code is compiled with [[--release 17]], so the compiler enforces Java 17 language and API rules. This machine has only JDK 25 installed, so the programs run on JDK 25; the first line of output says so, and GC and jlink results are from that runtime. The project is in [[src/labs/java17]].`,
+ what:`Build a concurrent order and ledger processor in pure Java with no dependencies. The code is compiled with [[--release 17]], so the compiler enforces Java 17 language and API rules. The programs run on a real JDK 17 (Temurin 17.0.21, kept in a git-ignored folder), so the compiler rules and the runtime match; the first line of output says which JDK ran, and the GC and jlink results are from it. The project is in [[src/labs/java17]].`,
  files:[{name:`build`,lang:`sh`,code:`cd src/labs/java17
 javac --release 17 -Xlint:all -d out/mods/ledger.app $(find ledger.app -name '*.java')
 java --module-path out/mods -m ledger.app/ledger.Main events`},
@@ -25,7 +25,7 @@ public sealed interface LedgerEvent permits LedgerEvent.Deposit, LedgerEvent.Wit
 }`}],
  hood:`The interface is sealed, so the compiler knows the four possible event types and rejects any other implementation. Each event is a record: the compiler generates the constructor, accessors, equals, hashCode and toString, and the compact constructor in [[Deposit]] validates the amount, so an invalid deposit can never exist. [[isRecord()]], [[isSealed()]] and [[getPermittedSubclasses()]] report this at run time. Pattern matching in switch is not part of Java 17, so later steps branch with [[instanceof]].`,
  run:{cmd:`$ java -version
-java version "25.0.2" 2026-01-20 LTS
+openjdk version "17.0.21.1" 2026-11-17
 
 $ java --module-path out/mods -m ledger.app/ledger.Main events
 Deposit[id=e1, at=2026-11-20T09:00:00Z, account=ACC-1, cents=10000, currency=EUR]
@@ -136,14 +136,14 @@ public final class Processor implements AutoCloseable {
     public ThreadPoolExecutor pool() { return pool; }
     @Override public void close() { pool.shutdown(); }
 }`}],
- hood:`With CallerRunsPolicy all 2,000 events were accepted: when the pool and queue were full the submitting thread did the work itself, which is back-pressure. With a pool of 2 threads, a queue of 10 and AbortPolicy, 495 events were refused at submit, and another 301 failed inside the pipeline because a later stage could not be handed to the full pool. Counts vary a little run to run. Every stage that may block is given the pool explicitly, so none of them runs on [[ForkJoinPool.commonPool()]].`,
+ hood:`With CallerRunsPolicy all 2,000 events were accepted: when the pool and queue were full the submitting thread did the work itself, which is back-pressure. With a pool of 2 threads, a queue of 10 and AbortPolicy, most events were refused at submit (1,849 of 2,000 in the recorded run, and 1,800 to 1,900 in repeats) and 25 more failed inside the pipeline because a later stage could not be handed to the full pool. The counts depend on timing: an earlier run on JDK 25 refused only 442. Every stage that may block is given the pool explicitly, so none of them runs on [[ForkJoinPool.commonPool()]].`,
  run:{cmd:`$ java --module-path out/mods -m ledger.app/ledger.Main run
 CallerRunsPolicy: pool core=4 max=8 queue=200: submitted 2000, refused by the pool 0, applied 1770, rejected by validation 230, rate lookups that fell back 1, failed inside the pipeline 0
-ledger accounts 20, net balance 4172132 cents, finished in 266 ms, largest pool size 8
+ledger accounts 20, net balance 4172132 cents, finished in 262 ms, largest pool size 8
 
 $ java --module-path out/mods -m ledger.app/ledger.Main saturate
-AbortPolicy: pool core=2 max=2 queue=10: submitted 1558, refused by the pool 442, applied 1066, rejected by validation 180, rate lookups that fell back 1, failed inside the pipeline 312
-ledger accounts 20, net balance 2467794 cents, finished in 267 ms, largest pool size 2`}},
+AbortPolicy: pool core=2 max=2 queue=10: submitted 151, refused by the pool 1849, applied 111, rejected by validation 15, rate lookups that fell back 1, failed inside the pipeline 25
+ledger accounts 20, net balance 268753 cents, finished in 264 ms, largest pool size 2`}},
 
 {title:`Query rates with HttpClient, a timeout and a fallback`,
  what:`The rate lookup uses the standard [[java.net.http.HttpClient]] against a local server started inside the same program. The SGD endpoint sleeps 800 ms, longer than the request timeout of 250 ms, so the timeout and the fallback get used. Lookups are coalesced per currency.`,
@@ -230,15 +230,15 @@ worker is still spinning 3 s after stop = true (the write was never seen)`}},
     }
     static volatile long sinkL;
     static void spin(long nanos) { long end = System.nanoTime() + nanos, x = 0; while (System.nanoTime() < end) x++; sinkL = x; }`}],
- hood:`Throughput grows almost in proportion to the thread count until it nears the CPU ceiling: about 140 tasks a second with 4 threads, 350 with 10 (one per core), 1,100 with 32, 3,600 with 110 (the rule of thumb) and 4,700 with 400. Beyond the rule of thumb the cores are saturated and extra threads add memory and context switches, not work. The explorable in the next tab models this and the queue and rejection behaviour.`,
+ hood:`Throughput grows almost in proportion to the thread count until it nears the CPU ceiling: about 155 tasks a second with 4 threads, 390 with 10 (one per core), 1,200 with 32, 4,000 with 110 (the rule of thumb) and 5,100 with 400. Beyond the rule of thumb the cores are saturated and extra threads add memory and context switches, not work. The explorable in the next tab models this and the queue and rejection behaviour.`,
  run:{cmd:`$ java --module-path out/mods -m ledger.app/ledger.Main sizing
 cores: 10   task = about 2 ms CPU + 20 ms wait   rule of thumb: threads = cores x (1 + wait/CPU) = 110
 threads   tasks/s   wall time for 1,500 tasks
-      4       138   10.9 s
-     10       346   4.3 s
-     32      1097   1.4 s
-    110      3596   0.4 s
-    400      4736   0.3 s`}},
+      4       155   9.7 s
+     10       386   3.9 s
+     32      1232   1.2 s
+    110      4032   0.4 s
+    400      5072   0.3 s`}},
 
 {title:`Package it as a JPMS module`,
  what:`Describe the application with a [[module-info.java]] that requires the two JDK modules it uses and exports only the domain package. Run it on the module path and inspect the module at run time, then try to use an internal package from a second module.`,
@@ -272,14 +272,14 @@ import ledger.service.Processor;        // not exported by ledger.app
 {title:`Build a stripped runtime with jlink`,
  what:`Use [[jlink]] to build a runtime image that contains only the modules the application needs, then run the program on that image.`,
  files:[{name:`jlink`,lang:`sh`,code:`jlink --module-path out/mods --add-modules ledger.app --output out/runtime \\
-      --strip-debug --no-header-files --no-man-pages --compress zip-6
+      --strip-debug --no-header-files --no-man-pages --compress=2
 out/runtime/bin/java --list-modules
 out/runtime/bin/java -m ledger.app/ledger.Main validate`}],
- hood:`The image holds four modules ([[java.base]], [[java.net.http]], [[jdk.httpserver]] and the application) and is 31 MB, against 362 MB for the full JDK it was built from. It has no [[javac]], no other JDK tools and no unused modules, so there is less to patch and ship. On Java 17 the compression option is spelled [[--compress=2]]; [[zip-6]] is the JDK 21+ spelling used here.`,
+ hood:`The image holds four modules ([[java.base]], [[java.net.http]], [[jdk.httpserver]] and the application) and is 28 MB, against 309 MB for the full JDK it was built from. It has no [[javac]], no other JDK tools and no unused modules, so there is less to patch and ship. On Java 17 the compression option is spelled [[--compress=2]]; JDK 21 and later also accept [[zip-6]].`,
  run:{cmd:`$ jlink ...
-image size:  31M; full JDK: 362M
+image size:  28M; full JDK: 309M
 modules in the image:
-java.base@25.0.2 java.net.http@25.0.2 jdk.httpserver@25.0.2 ledger.app 
+java.base@17.0.21.1 java.net.http@17.0.21.1 jdk.httpserver@17.0.21.1 ledger.app 
 run on the image:
 a -> valid
 b -> REJECTED: timestamp in the future
@@ -299,26 +299,26 @@ java -XX:+UseSerialGC -Xmx256m -Xlog:gc*:file=gc-Serial.log -cp out/mods/ledger.
         }
         System.out.printf("allocated %.1f GB in 4 s, retaining about %d MB at the end%n", bytes / 1e9, keep.stream().mapToLong(x -> x.length).sum() / 1_000_000);
     }`}],
- hood:`The workload allocated about 90 GB in 4 seconds and kept about 90 MB alive. In one recorded run G1 logged about 1,000 cycles with a longest pause of about 4 ms, Serial about 1,300 cycles with about 14 ms, and ZGC about 1,700 cycles with a longest pause of about 0.01 ms, because most of its work is concurrent. Repeat runs vary by a factor of two or so; the ordering is what matters. The log lines show the heap before and after each pause (for example [[48M->3M(256M)]]). These runs are on JDK 25; the same flags work on 17, where G1 is the default and ZGC is production-ready (since 15), but the pause numbers will differ.`,
+ hood:`The workload allocated roughly 70 to 90 GB in 4 seconds and kept about 90 MB alive. In the recorded run G1 logged about 900 cycles with a longest pause of about 4 ms, Serial about 1,300 cycles with about 11 ms, and ZGC about 420 cycles with a longest pause of about 0.03 ms, because most of its work is concurrent. The first ZGC cycle in the log is an Allocation Stall: at 256 MB and this allocation rate the heap is tight, and JDK 17's ZGC is not generational. Repeat runs vary by a factor of two or so; the ordering is what matters. The log lines show the heap before and after each pause (for example [[48M->3M(256M)]]). These runs are on JDK 17, where G1 is the default and ZGC is production-ready (since 15).`,
  run:{cmd:`$ (three runs)
 == G1GC  (-Xmx256m)
-allocated 92.5 GB in 4 s, retaining about 91 MB at the end
-GC cycles logged: 1016   pause events: 2526
-[0.017s][info][gc,start    ] GC(0) Pause Young (Normal) (G1 Evacuation Pause)
-[0.018s][info][gc,phases   ] GC(0)   Pre Evacuate Collection Set: 0.07ms
-longest pause: 4.418 ms
+allocated 84.0 GB in 4 s, retaining about 91 MB at the end
+GC cycles logged: 924   pause events: 2072
+[0.018s][info][gc,start    ] GC(0) Pause Young (Normal) (G1 Evacuation Pause)
+[0.019s][info][gc,phases   ] GC(0)   Pre Evacuate Collection Set: 0.04ms
+longest pause: 4.020 ms
 == ZGC  (-Xmx256m)
-allocated 104.4 GB in 4 s, retaining about 92 MB at the end
-GC cycles logged: 1682   pause events: 5488
-[0.035s][info][gc          ] GC(0) Major Collection (Warmup)
-[0.036s][info][gc,phases   ] GC(0) Y: Pause Mark Start (Major) 0.008ms
-longest pause: 0.011 ms
+allocated 69.3 GB in 4 s, retaining about 92 MB at the end
+GC cycles logged: 418   pause events: 1254
+[0.059s][info][gc,start    ] GC(0) Garbage Collection (Allocation Stall)
+[0.059s][info][gc,phases   ] GC(0) Pause Mark Start 0.004ms
+longest pause: 0.025 ms
 == SerialGC  (-Xmx256m)
-allocated 93.5 GB in 4 s, retaining about 91 MB at the end
-GC cycles logged: 1313   pause events: 2626
-[0.017s][info][gc,start    ] GC(0) Pause Young (Allocation Failure)
-[0.018s][info][gc          ] GC(0) Pause Young (Allocation Failure) 69M->4M(247M) 0.752ms
-longest pause: 14.499 ms`}},
+allocated 87.6 GB in 4 s, retaining about 92 MB at the end
+GC cycles logged: 1276   pause events: 2552
+[0.021s][info][gc,start    ] GC(0) Pause Young (Allocation Failure)
+[0.022s][info][gc          ] GC(0) Pause Young (Allocation Failure) 68M->3M(247M) 1.002ms
+longest pause: 11.352 ms`}},
 
 {title:`Record with Flight Recorder and inspect with jcmd`,
  what:`Record the same workload with JFR and summarise the events, then attach [[jcmd]] to a running JVM to read its heap and threads.`,
@@ -330,32 +330,34 @@ java -Xmx256m -cp out/mods/ledger.app ledger.Main hold &
 jcmd <pid> VM.version
 jcmd <pid> GC.heap_info
 jcmd <pid> Thread.print`}],
- hood:`JFR records events with very low overhead and is meant to be left on in production. The summary shows about 1,100 [[jdk.GarbageCollection]] events and 600 allocation samples for the 4-second run; [[jfr print]] gives each event's cause, duration and heap sizes, and JDK Mission Control draws them. [[jcmd]] needs no restart: [[GC.heap_info]] showed the garbage-first heap at 256 MB with 3 MB used for the idle process, and the thread dump listed 18 threads. Together with the GC log, these are the first three things to collect for a memory or pause problem.`,
+ hood:`JFR records events with very low overhead and is meant to be left on in production. The summary shows about 1,100 [[jdk.GarbageCollection]] events and 600 allocation samples for the 4-second run; [[jfr print]] gives each event's cause, duration and heap sizes, and JDK Mission Control draws them. [[jcmd]] needs no restart: [[GC.heap_info]] showed the garbage-first heap at 256 MB with about 2 MB used for the idle process, and the thread dump listed 19 threads. Together with the GC log, these are the first three things to collect for a memory or pause problem.`,
  run:{cmd:`$ jfr summary alloc.jfr
 
  Version: 2.1
  Chunks: 1
- Start: 2026-11-20 05:33:30 (UTC)
+ Start: 2026-11-20 09:52:11 (UTC)
  Duration: 4 s
 
- Event Type                              Count  Size (bytes) 
-=============================================================
- jdk.GCPhaseParallel                    264606       7269757
- jdk.TenuringDistribution                13065        147841
- jdk.GCPhasePauseLevel1                   4737        188500
- jdk.GCReferenceStatistics                4428         48093
- jdk.MetaspaceChunkFreeListSummary        4428         83516
- jdk.GCPhasePauseLevel2                   2360         82541
- jdk.GCPhasePause                         1343         32598
- jdk.GarbageCollection                    1107         23332
- jdk.ObjectAllocationSample                600          8931
+ Event Type                                   Count  Size (bytes) 
+==================================================================
+ jdk.GCPhaseParallel                         324942       8329122
+ jdk.TenuringDistribution                     14055        157729
+ jdk.GCPhasePauseLevel1                        5772        226943
+ jdk.MetaspaceChunkFreeListSummary             4484         84604
+ jdk.GCReferenceStatistics                     4484         48733
+ jdk.GCHeapSummary                             2242         91626
+ jdk.GCPhasePause                              1305         31505
+ jdk.GarbageCollection                         1121         22456
+ jdk.ObjectAllocationSample                     607          9064
 
 $ jcmd <pid> ...
-13440:
-Java HotSpot(TM) 64-Bit Server VM version 25.0.2+10-LTS-69
-JDK 25.0.2
-13440:
-garbage-first heap   total reserved 262144K, committed 262144K, used 3201K [0x0000000121000000, 0x0000000131000000)
- region size 1024K, 2 young (2048K), 0 survivors (0K)
-threads in the dump: 18`}}
+17165:
+OpenJDK 64-Bit Server VM version 17.0.21.1+2
+JDK 17.0.21.1
+17165:
+ garbage-first heap   total 262144K, used 1952K [0x00000007f0000000, 0x0000000800000000)
+  region size 1024K, 1 young (1024K), 0 survivors (0K)
+ Metaspace       used 100K, committed 320K, reserved 1114112K
+  class space    used 5K, committed 128K, reserved 1048576K
+threads in the dump: 19`}}
 ];

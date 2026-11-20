@@ -24,7 +24,7 @@
   "debugKey": "debug",
   "leads": {
     "learn": "Fifteen concepts, from complexity and Java collection internals to graphs, dynamic programming and greedy proofs. Each has a plain explanation, an analogy, a complexity table or an Instead-of and Try pair in Java 17, and a pattern-recognition line.",
-    "build": "Build a low-latency order book and route optimiser in pure Java 17 (--release 17) in ten steps: growth rates, a price-time order book, sliding-window VWAP, top-K, a trie, Dijkstra, Kahn, Union-Find, dynamic programming and a micro-benchmark. Every output is copied from a real run on an Apple M4 with JDK 25 compiling for 17; the project is in src/labs/dsa.",
+    "build": "Build a low-latency order book and route optimiser in pure Java 17 (--release 17) in ten steps: growth rates, a price-time order book, sliding-window VWAP, top-K, a trie, Dijkstra, Kahn, Union-Find, dynamic programming and a micro-benchmark. Every output is copied from a real run on an Apple M4 with Temurin JDK 17.0.21; the project is in src/labs/dsa.",
     "quiz": "Twenty questions on complexity, collection internals and the patterns that solve interview problems. Pick an answer to see why.",
     "debug": "Ten bugs, all reproduced in the lab with their real output: overflow, mutated keys, comparator tricks, infinite loops, BFS blow-up, negative edges, TreeMap ties, concurrent modification, deep recursion and unpruned search. Correct answers in a row are worth more."
   },

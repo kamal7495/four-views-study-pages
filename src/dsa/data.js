@@ -3,7 +3,7 @@ var CONCEPTS=[
 {id:'complexity',short:'Complexity',title:`Big-O, amortised cost and cache locality`,
  body:[
   `Big-O describes how the work grows as the input grows, ignoring constant factors. Use it to rule out algorithms before you write them: at 1,000,000 items an O(n log n) sort needs about 20 million steps and an O(n^2) one needs a trillion. Amortised cost averages over a sequence of operations: [[ArrayList.add]] is O(1) amortised because the occasional resize (the array grows by about 1.5 times) is spread over many cheap adds. Space complexity counts extra memory, including the recursion stack.`,
-  `Big-O hides the constant, and memory layout changes the constant a lot. An [[int[]]] is contiguous, so each cache line brings in 16 ints and the prefetcher runs ahead; a [[LinkedList]] scatters nodes, so each hop can stall. In the lab, summing 5,000,000 ints took 1.2 ms from an array and 9.1 ms from a LinkedList, and 1,000 lookups in a 1,000,000-element [[ArrayList.indexOf]] took 247.7 ms against 0.026 ms for a [[HashSet]].`],
+  `Big-O hides the constant, and memory layout changes the constant a lot. An [[int[]]] is contiguous, so each cache line brings in 16 ints and the prefetcher runs ahead; a [[LinkedList]] scatters nodes, so each hop can stall. In the lab, summing 5,000,000 ints took 1.2 ms from an array and 9.3 ms from a LinkedList, and 1,000 lookups in a 1,000,000-element [[ArrayList.indexOf]] took 185 ms against 0.047 ms for a [[HashSet]].`],
  analogy:`Big-O is the shape of a road's gradient; the cache is whether the road is paved. Two routes can climb at the same rate and still differ several-fold in speed.`,
  codes:[
   {file:'Complexity of the structures you use every day',lang:'log',code:`                      access    search    insert        delete       space
@@ -71,7 +71,7 @@ for (int i = 0; i < s.length(); i++)
 
 {id:'stacks',short:'Stacks & queues',title:`Stacks, queues and monotonic structures`,
  body:[
-  `Use [[ArrayDeque]] for both stacks ([[push]], [[pop]]) and queues ([[offer]], [[poll]]). It is a circular array: no per-node allocation, good cache behaviour, and O(1) at both ends, which is why it beat [[LinkedList]] 4.6 times in the lab (34.4 ms against 158.3 ms for 5,000,000 add and poll pairs). Do not use [[Stack]] (a synchronized [[Vector]]), and remember [[ArrayDeque]] rejects null.`,
+  `Use [[ArrayDeque]] for both stacks ([[push]], [[pop]]) and queues ([[offer]], [[poll]]). It is a circular array: no per-node allocation, good cache behaviour, and O(1) at both ends, which is why it beat [[LinkedList]] about 2.8 times in the lab (45.7 ms against 126.3 ms for 5,000,000 add and poll pairs). Do not use [[Stack]] (a synchronized [[Vector]]), and remember [[ArrayDeque]] rejects null.`,
   `A monotonic stack keeps its elements in sorted order by popping those that can never be the answer. "Next greater element": while the top is smaller than the new element, pop it and record the new element as its answer. Each element is pushed and popped once, so it is O(n), not O(n^2). A monotonic deque does the same for the maximum of a sliding window: drop smaller values from the back, drop expired indexes from the front. The lab's rolling VWAP used this for the window maximum.`],
  analogy:`A monotonic stack is a queue of people sorted by height at a concert: when a taller person arrives, everyone shorter in front of them can never see past, so they leave the line of candidates.`,
  codes:[
@@ -97,7 +97,7 @@ for (int i = 0; i < s.length(); i++)
 
 {id:'hash',short:'Hashing',title:`Hash tables, HashMap internals and LRU`,
  body:[
-  `[[HashMap]] stores entries in an array of buckets. The key's [[hashCode]] (with high bits mixed into low ones) picks the bucket; entries that collide form a linked list (chaining). When a bucket's list reaches [[TREEIFY_THRESHOLD = 8]] and the table has at least 64 buckets, that bucket becomes a red-black tree, so a bad hash degrades to O(log n) instead of O(n). The table doubles when entries exceed capacity times the load factor (default 0.75). In the lab, putting 5,000,000 entries took 96.2 ms with default growth and 61.9 ms when presized.`,
+  `[[HashMap]] stores entries in an array of buckets. The key's [[hashCode]] (with high bits mixed into low ones) picks the bucket; entries that collide form a linked list (chaining). When a bucket's list reaches [[TREEIFY_THRESHOLD = 8]] and the table has at least 64 buckets, that bucket becomes a red-black tree, so a bad hash degrades to O(log n) instead of O(n). The table doubles when entries exceed capacity times the load factor (default 0.75). In the lab, putting 5,000,000 entries took 81.9 ms with default growth and 71.7 ms when presized.`,
   `The contract: equal objects must have equal hash codes, and a key must not change in a way that affects [[hashCode]] or [[equals]] while it is in a map. The debug case shows a mutated key: after the id changed, [[contains]] returned false for both the old and new value while [[size]] stayed 1. [[LinkedHashMap]] adds a linked list through the entries; with [[accessOrder = true]] and an overridden [[removeEldestEntry]] it is an LRU cache in a few lines.`],
  analogy:`A coat check with numbered hooks: the ticket (hash) tells you which hook to look at; if two coats share a hook you check them one by one, and a crowded hook gets reorganised.`,
  codes:[
@@ -194,7 +194,7 @@ var bestAsk = levels.firstEntry();         // lowest price, O(log n)
 {id:'heap',short:'Heaps',title:`Heaps, top-K and the two-heaps pattern`,
  body:[
   `[[PriorityQueue]] is a binary min-heap stored in an array: the children of index i are at 2i+1 and 2i+2, and every parent is at most its children, so [[peek]] is O(1) and [[offer]] and [[poll]] are O(log n). Building from a collection (the [[PriorityQueue(Collection)]] constructor) heapifies in O(n); adding n elements one by one costs O(n log n). It is not sorted when iterated, and it has no efficient arbitrary remove.`,
-  `Top-K uses a bounded min-heap of size K: for each item, add it and, when the heap exceeds K, poll the smallest. The root is the weakest of the best K, so each step costs O(log K) and the total is O(n log K) with O(K) memory; in the lab it found the top 5 of 100,000 symbols in 12.0 ms against 31.0 ms for a full sort (one run each, includes warm-up). Two heaps (a max-heap for the lower half, a min-heap for the upper half) give a streaming median. K-way merge keeps one element per sorted list in a heap.`],
+  `Top-K uses a bounded min-heap of size K: for each item, add it and, when the heap exceeds K, poll the smallest. The root is the weakest of the best K, so each step costs O(log K) and the total is O(n log K) with O(K) memory; in the lab it found the top 5 of 100,000 symbols in 11.2 ms against 24.1 ms for a full sort (one run each, includes warm-up). Two heaps (a max-heap for the lower half, a min-heap for the upper half) give a streaming median. K-way merge keeps one element per sorted list in a heap.`],
  analogy:`A leaderboard of the top K: you only need to know the lowest score on the board, because a new score either beats it or is ignored.`,
  codes:[
   {file:'Instead of: sort everything, and subtraction in the comparator',lang:'java',code:`list.sort((a, b) -> b.score() - a.score());          // O(n log n), and subtraction can overflow
@@ -418,15 +418,15 @@ final class Growth {
         System.out.printf("sum of %,d ints, both O(n): int[] %.1f ms, LinkedList<Integer> %.1f ms (%.0fx)%n", n, Bench.median(ta), Bench.median(tl), Bench.median(tl) / Bench.median(ta));
     }
 }`}],
- hood:`The list scan grows ten-fold with n (0.180 ms to 247.7 ms over three decades), binary search barely moves, and the hash set stays flat. The array against linked list line is the cache effect: both are O(n), and the contiguous one was 7 times faster. Timings are medians of five rounds after two warm-up rounds on one laptop (Apple M4, JDK 25 compiling for 17); your numbers will differ, the shape will not.`,
+ hood:`The list scan grows ten-fold with n (0.18 ms to 185 ms over three decades), binary search barely moves, and the hash set stays flat. The array against linked list line is the cache effect: both are O(n), and the contiguous one was 7 times faster. Timings are medians of five rounds after two warm-up rounds on one laptop (Apple M4, Temurin JDK 17.0.21); your numbers will differ, the shape will not.`,
  run:{cmd:`$ java -cp out/classes lab.Main growth
 1,000 lookups of random keys, median of 5 (ms)
            n    ArrayList binarySearch      HashSet
-       1,000        0.189        0.045        0.044
-      10,000        2.776        0.034        0.040
-     100,000       27.248        0.041        0.032
-   1,000,000      254.868        0.211        0.073
-sum of 5,000,000 ints, both O(n): int[] 1.3 ms, LinkedList<Integer> 10.5 ms (8x)`}},
+       1,000        0.181        0.046        0.038
+      10,000        2.781        0.058        0.032
+     100,000       27.697        0.064        0.053
+   1,000,000      184.851        0.217        0.047
+sum of 5,000,000 ints, both O(n): int[] 1.2 ms, LinkedList<Integer> 9.3 ms (7x)`}},
 
 {title:`A price-time priority limit order book`,
  what:`Match orders by price first, then arrival time. Each side is a [[TreeMap<Long, ArrayDeque<Order>>]]: the key is a price level, the queue holds that level's orders oldest first. A [[HashMap<Long, Order>]] finds an order by id for cancellation.`,
@@ -502,7 +502,7 @@ public final class OrderBook {
         return sb.toString();
     }
 }`}],
- hood:`Finding the best price is [[firstKey]] or [[lastKey]], O(log P) for P price levels. Matching walks the best level's queue from the front, so earlier orders fill first. Cancel looks the order up in O(1), then removes it from its level queue, which is O(level size); a production book would also keep a linked node per order to make that O(1). The scale test pushed 1,000,000 orders and about 333,000 cancels through in 141 ms.`,
+ hood:`Finding the best price is [[firstKey]] or [[lastKey]], O(log P) for P price levels. Matching walks the best level's queue from the front, so earlier orders fill first. Cancel looks the order up in O(1), then removes it from its level queue, which is O(level size); a production book would also keep a linked node per order to make that O(1). The scale test pushed 1,000,000 orders and about 333,000 cancels through in about 160 ms.`,
  run:{cmd:`$ java -cp out/classes lab.Main book
 book:
   ASK 10060  500
@@ -512,7 +512,7 @@ book:
 buy #6 450@10055 fills: [Fill[takerId=6, makerId=1, price=10050, qty=300], Fill[takerId=6, makerId=2, price=10050, qty=150]]
 cancel #2 -> true, cancel #2 again -> false
 best bid=10000 best ask=10060 resting=3
-1,000,000 orders + ~333,000 cancels: 812776 fills, 133840 resting, 133 ms`}},
+1,000,000 orders + ~333,000 cancels: 812776 fills, 133840 resting, 161 ms`}},
 
 {title:`Sliding-window VWAP and a rolling maximum`,
  what:`Track the volume-weighted average price over the last N trades, and the highest price in the window, in O(1) amortised per trade. The sums are updated as trades enter and leave; the maximum uses a monotonic deque.`,
@@ -595,7 +595,7 @@ public final class TopK {
  hood:`Each of n items costs O(log K) for an offer and possibly a poll, so the total is O(n log K) with O(K) memory, against O(n log n) for a full sort. The timing is one run each including JIT warm-up, so treat the ratio as indicative; the algorithmic gap grows with n and shrinks with K.`,
  run:{cmd:`$ java -cp out/classes lab.Main topk
 top 5 of 100,000 symbols: [Count[symbol=SYM52720, trades=2770], Count[symbol=SYM82138, trades=2734], Count[symbol=SYM4790, trades=2575], Count[symbol=SYM77253, trades=2570], Count[symbol=SYM77021, trades=2536]]
-bounded heap 12.3 ms vs full sort 31.8 ms (one run each, includes warm-up)`}},
+bounded heap 11.2 ms vs full sort 24.1 ms (one run each, includes warm-up)`}},
 
 {title:`Symbol autocomplete with a trie`,
  what:`Return up to five symbols for a typed prefix. A trie node keeps its children in a [[TreeMap]], so completions come out in alphabetical order.`,
@@ -909,14 +909,14 @@ final class Bench {
         System.out.printf("  default capacity  %7.1f ms%n  presized         %7.1f ms   (%.1fx faster)%n", median(p0), median(p1), median(p0) / median(p1));
     }
 }`}],
- hood:`ArrayDeque was 4.6 times faster than LinkedList for 5,000,000 adds and polls: no node allocation, contiguous memory. Presizing the HashMap was 1.6 times faster because it avoids repeated resizes and rehashing. For serious measurements use JMH, which also handles forking, dead-code elimination and statistical reporting; a handwritten loop can only suggest.`,
+ hood:`ArrayDeque was about 2.8 times faster than LinkedList for 5,000,000 adds and polls: no node allocation, contiguous memory. Presizing the HashMap was about 1.1 times faster in this run, a small gain, because it avoids repeated resizes and rehashing. For serious measurements use JMH, which also handles forking, dead-code elimination and statistical reporting; a handwritten loop can only suggest.`,
  run:{cmd:`$ java -cp out/classes lab.Main bench
 queue of 5,000,000 ints (add all, poll all), median of 7 rounds
-  ArrayDeque     40.7 ms
-  LinkedList    169.6 ms   (4.2x slower)
+  ArrayDeque     45.7 ms
+  LinkedList    126.3 ms   (2.8x slower)
 HashMap put of 5,000,000 entries
-  default capacity     82.6 ms
-  presized            93.2 ms   (0.9x faster)`}}
+  default capacity     81.9 ms
+  presized            71.7 ms   (1.1x faster)`}}
 ];
 /* ---------- QUIZ data ---------- */
 var QUIZ=[
@@ -1053,7 +1053,7 @@ m.put(new Trade("T-2", 1000), "second");`,
  exp:`A TreeMap decides equality by the comparator, not [[equals]]. Two trades with the same [[ts]] compare equal, so the second put replaces the first value. Add a tiebreaker: [[.thenComparing(Trade::id)]].`},
 {id:'dsa-d-08',title:`ConcurrentModificationException while cleaning a map`,
  symptom:`Exception in thread "main" java.util.ConcurrentModificationException
-  at java.base/java.util.HashMap$HashIterator.nextNode(HashMap.java:1606)
+  at java.base/java.util.HashMap$HashIterator.nextNode(HashMap.java:1597)
   at Cleanup.purgeEven(Cleanup.java:9)`,
  file:`Cleanup.java`,lang:`java`,code:`for (var k : m.keySet()) {
     if (m.get(k) % 2 == 0) m.remove(k);      // look here

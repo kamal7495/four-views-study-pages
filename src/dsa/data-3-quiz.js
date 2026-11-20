@@ -133,7 +133,7 @@ m.put(new Trade("T-2", 1000), "second");`,
  exp:`A TreeMap decides equality by the comparator, not [[equals]]. Two trades with the same [[ts]] compare equal, so the second put replaces the first value. Add a tiebreaker: [[.thenComparing(Trade::id)]].`},
 {id:'dsa-d-08',title:`ConcurrentModificationException while cleaning a map`,
  symptom:`Exception in thread "main" java.util.ConcurrentModificationException
-  at java.base/java.util.HashMap$HashIterator.nextNode(HashMap.java:1606)
+  at java.base/java.util.HashMap$HashIterator.nextNode(HashMap.java:1597)
   at Cleanup.purgeEven(Cleanup.java:9)`,
  file:`Cleanup.java`,lang:`java`,code:`for (var k : m.keySet()) {
     if (m.get(k) % 2 == 0) m.remove(k);      // look here

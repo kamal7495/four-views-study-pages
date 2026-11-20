@@ -16,7 +16,7 @@ dijkstra says A->B = 4.0, but A->C->B = 2.0
 ### d07 TreeMap comparator returns 0 for distinct objects
 size = 2 (expected 3); keys = [Trade[id=T-1, ts=1000], Trade[id=T-3, ts=1001]]; values = [second, third]
 ### d08 ConcurrentModificationException
-java.util.ConcurrentModificationException at java.base/java.util.HashMap$HashIterator.nextNode(HashMap.java:1606)
+java.util.ConcurrentModificationException at java.base/java.util.HashMap$HashIterator.nextNode(HashMap.java:1597)
 removeIf result: {a=1, c=3}
 ### d09 StackOverflowError on a deep DFS
 java.lang.StackOverflowError, stack depth about 1024 frames recorded (cap 1024)

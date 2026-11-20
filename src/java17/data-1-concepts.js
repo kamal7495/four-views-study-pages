@@ -124,7 +124,7 @@ CompletableFuture<Rate> rate = start.thenCompose(x -> lookup(x))       // flatte
 {id:'time',short:'java.time',title:`java.time (JSR-310, Java 8)`,
  body:[
   `The old [[Date]] and [[Calendar]] are mutable, confusingly indexed and, for [[SimpleDateFormat]], not thread-safe. [[java.time]] is immutable and clear: [[Instant]] (a point on the timeline), [[LocalDate]] and [[LocalDateTime]] (no zone), [[ZonedDateTime]] and [[OffsetDateTime]], [[Duration]] (time-based amount) and [[Period]] (date-based amount). [[DateTimeFormatter]] is immutable and thread-safe.`,
-  `In the lab, eight threads parsing with one shared [[SimpleDateFormat]] produced 3,768 exceptions and 109,438 wrong dates out of 160,000 parses; the same work with a [[DateTimeFormatter]] produced none. For tests, inject a [[Clock]]: use [[clock.instant()]] instead of [[Instant.now()]], and a fixed clock makes results independent of when the test runs, as the lab's validator test showed.`],
+  `In the lab, eight threads parsing with one shared [[SimpleDateFormat]] produced 29,227 exceptions and 60,644 wrong dates out of 160,000 parses; the same work with a [[DateTimeFormatter]] produced none. For tests, inject a [[Clock]]: use [[clock.instant()]] instead of [[Instant.now()]], and a fixed clock makes results independent of when the test runs, as the lab's validator test showed.`],
  analogy:`Date objects are whiteboards anyone can scribble on; java.time values are printed receipts.`,
  codes:[
   {file:'Instead of: a shared SimpleDateFormat and now() everywhere',lang:'java',code:`static final SimpleDateFormat FMT = new SimpleDateFormat("yyyy-MM-dd");    // corrupts under threads
@@ -140,7 +140,7 @@ var v = new Validator(Clock.fixed(Instant.parse("2026-11-20T09:00:00Z"), ZoneOff
 {id:'jpms',short:'Modules',title:`The Java Platform Module System (Java 9)`,
  body:[
   `A module has a [[module-info.java]] that declares what it [[requires]] and what it [[exports]]. Only exported packages are accessible to other modules, even their public classes: that is strong encapsulation. [[opens]] allows deep reflection into a package at run time (needed by serialization and injection frameworks). In the lab, a second module that imported [[ledger.service.Processor]] failed to compile: [[package ledger.service is not visible (package ledger.service is declared in module ledger.app, which does not export it)]].`,
-  `The JDK itself is modular, which enables [[jlink]]: build a custom runtime image with only the modules you need. The lab's application image held four modules ([[java.base]], [[java.net.http]], [[jdk.httpserver]], [[ledger.app]]) and was 31 MB, against 362 MB for the full JDK on the same machine. Java 16 made strong encapsulation of JDK internals the default and Java 17 removed the [[--illegal-access]] flag, so reflective access to internals now needs [[--add-opens]]. [[sun.misc.Unsafe]] lives in [[jdk.unsupported]] and still works, but it is internal and discouraged.`],
+  `The JDK itself is modular, which enables [[jlink]]: build a custom runtime image with only the modules you need. The lab's application image held four modules ([[java.base]], [[java.net.http]], [[jdk.httpserver]], [[ledger.app]]) and was 28 MB, against 309 MB for the full JDK on the same machine. Java 16 made strong encapsulation of JDK internals the default and Java 17 removed the [[--illegal-access]] flag, so reflective access to internals now needs [[--add-opens]]. [[sun.misc.Unsafe]] lives in [[jdk.unsupported]] and still works, but it is internal and discouraged.`],
  analogy:`A building where each firm has a front desk: only the doors listed in the lobby directory open to visitors, however public the rooms behind them look.`,
  codes:[
   {file:'Instead of: classpath with everything visible',lang:'java',code:`// any class on the classpath can call any public class in any package
@@ -150,7 +150,7 @@ import ledger.service.Processor;     // an internal class, now part of the de fa
     requires jdk.httpserver;
     exports ledger.domain;          // the only public API
 }
-// jlink --module-path out/mods --add-modules ledger.app --output out/runtime --strip-debug --compress zip-6`}],
+// jlink --module-path out/mods --add-modules ledger.app --output out/runtime --strip-debug --compress=2`}],
  say:`Modules make the public API explicit and hide the rest; jlink then ships only the modules the app needs, and reflection into internals requires opens.`},
 
 {id:'factories',short:'var, factories, HTTP',title:`Collection factories, var and the HTTP client (Java 9 to 11)`,
@@ -205,7 +205,7 @@ public record Deposit(String id, Instant at, String account, long cents, String 
 {id:'jvm',short:'JVM & GC',title:`JVM memory, classloading and garbage collectors (Java 8 to 17)`,
  body:[
   `The heap is divided into a young generation (new objects, collected often and cheaply) and an old generation (survivors). Class metadata lives in Metaspace, which replaced PermGen in Java 8 and grows in native memory until [[-XX:MaxMetaspaceSize]]. A classloader and the classes it defined are freed together, so a leaked loader leaks all its classes: in the lab, retaining about 3,900 loaders that each defined a proxy class exhausted a 24 MB Metaspace with [[OutOfMemoryError: Metaspace]]. The JIT's escape analysis can remove an allocation entirely (scalar replacement) when an object never escapes its method.`,
-  `Collectors trade throughput, pause time and footprint. G1 (default since Java 9) works in regions and aims at a pause target. ZGC (production-ready in Java 15) does most work concurrently with sub-millisecond pauses. Shenandoah (production in Java 15 in OpenJDK builds) also compacts concurrently. In the lab, a 4-second allocation churn with [[-Xmx256m]] on JDK 25 had a longest pause of about 4 ms under G1, 14 ms under Serial and 0.01 ms under ZGC (one run each; the numbers vary from run to run), with [[-Xlog:gc*]] showing every cycle; JFR and [[jcmd GC.heap_info]] gave the same story from outside. Pick by the requirement, and measure on your workload.`],
+  `Collectors trade throughput, pause time and footprint. G1 (default since Java 9) works in regions and aims at a pause target. ZGC (production-ready in Java 15) does most work concurrently with sub-millisecond pauses. Shenandoah (production in Java 15 in OpenJDK builds) also compacts concurrently. In the lab, a 4-second allocation churn with [[-Xmx256m]] on JDK 17 had a longest pause of about 4 ms under G1, 11 ms under Serial and 0.03 ms under ZGC (one run each; the numbers vary from run to run), with [[-Xlog:gc*]] showing every cycle; JFR and [[jcmd GC.heap_info]] gave the same story from outside. Pick by the requirement, and measure on your workload.`],
  analogy:`G1 is a housekeeping team that cleans one room at a time on a schedule; ZGC cleans while the guests stay in their rooms and asks only for a quick step aside.`,
  codes:[
   {file:'Instead of: guessing at GC behaviour',lang:'sh',code:`java -Xmx256m -jar app.jar          # no visibility into pauses or heap use`},

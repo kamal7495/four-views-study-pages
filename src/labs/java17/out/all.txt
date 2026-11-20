@@ -1,5 +1,5 @@
 ## jdk
-java version "25.0.2" 2026-01-20 LTS
+openjdk version "17.0.21.1" 2026-11-17
 ## events
 Deposit[id=e1, at=2026-11-20T09:00:00Z, account=ACC-1, cents=10000, currency=EUR]
 Withdrawal[id=e2, at=2026-11-20T09:00:00Z, account=ACC-1, cents=2500, currency=EUR]
@@ -14,10 +14,10 @@ c -> REJECTED: transfer to the same account
 the clock is fixed at 2026-11-20T09:00:00Z, so the result never depends on when the test runs
 ## run
 CallerRunsPolicy: pool core=4 max=8 queue=200: submitted 2000, refused by the pool 0, applied 1770, rejected by validation 230, rate lookups that fell back 1, failed inside the pipeline 0
-ledger accounts 20, net balance 4172132 cents, finished in 266 ms, largest pool size 8
+ledger accounts 20, net balance 4172132 cents, finished in 262 ms, largest pool size 8
 ## saturate
-AbortPolicy: pool core=2 max=2 queue=10: submitted 1558, refused by the pool 442, applied 1066, rejected by validation 180, rate lookups that fell back 1, failed inside the pipeline 312
-ledger accounts 20, net balance 2467794 cents, finished in 267 ms, largest pool size 2
+AbortPolicy: pool core=2 max=2 queue=10: submitted 151, refused by the pool 1849, applied 111, rejected by validation 15, rate lookups that fell back 1, failed inside the pipeline 25
+ledger accounts 20, net balance 268753 cents, finished in 264 ms, largest pool size 2
 ## modules
 module: ledger.app (named: true)
 descriptor requires: [java.base, java.net.http, jdk.httpserver]
@@ -27,11 +27,11 @@ ledger.domain exported to everyone: true; ledger.service exported to everyone: f
 ## sizing
 cores: 10   task = about 2 ms CPU + 20 ms wait   rule of thumb: threads = cores x (1 + wait/CPU) = 110
 threads   tasks/s   wall time for 1,500 tasks
-      4       138   10.9 s
-     10       346   4.3 s
-     32      1097   1.4 s
-    110      3596   0.4 s
-    400      4736   0.3 s
+      4       155   9.7 s
+     10       386   3.9 s
+     32      1232   1.2 s
+    110      4032   0.4 s
+    400      5072   0.3 s
 ## encapsulation
 report.app/report/Report.java:4: error: package ledger.service is not visible
 import ledger.service.Processor;        // not exported by ledger.app
@@ -39,59 +39,61 @@ import ledger.service.Processor;        // not exported by ledger.app
   (package ledger.service is declared in module ledger.app, which does not export it)
 1 error
 ## jlink
-image size:  31M; full JDK: 362M
+image size:  28M; full JDK: 309M
 modules in the image:
-java.base@25.0.2 java.net.http@25.0.2 jdk.httpserver@25.0.2 ledger.app 
+java.base@17.0.21.1 java.net.http@17.0.21.1 jdk.httpserver@17.0.21.1 ledger.app 
 run on the image:
 a -> valid
 b -> REJECTED: timestamp in the future
 c -> REJECTED: transfer to the same account
 ## gc
 == G1GC  (-Xmx256m)
-allocated 92.5 GB in 4 s, retaining about 91 MB at the end
-GC cycles logged: 1016   pause events: 2526
-[0.017s][info][gc,start    ] GC(0) Pause Young (Normal) (G1 Evacuation Pause)
-[0.018s][info][gc,phases   ] GC(0)   Pre Evacuate Collection Set: 0.07ms
-longest pause: 4.418 ms
+allocated 84.0 GB in 4 s, retaining about 91 MB at the end
+GC cycles logged: 924   pause events: 2072
+[0.018s][info][gc,start    ] GC(0) Pause Young (Normal) (G1 Evacuation Pause)
+[0.019s][info][gc,phases   ] GC(0)   Pre Evacuate Collection Set: 0.04ms
+longest pause: 4.020 ms
 == ZGC  (-Xmx256m)
-allocated 104.4 GB in 4 s, retaining about 92 MB at the end
-GC cycles logged: 1682   pause events: 5488
-[0.035s][info][gc          ] GC(0) Major Collection (Warmup)
-[0.036s][info][gc,phases   ] GC(0) Y: Pause Mark Start (Major) 0.008ms
-longest pause: 0.011 ms
+allocated 69.3 GB in 4 s, retaining about 92 MB at the end
+GC cycles logged: 418   pause events: 1254
+[0.059s][info][gc,start    ] GC(0) Garbage Collection (Allocation Stall)
+[0.059s][info][gc,phases   ] GC(0) Pause Mark Start 0.004ms
+longest pause: 0.025 ms
 == SerialGC  (-Xmx256m)
-allocated 93.5 GB in 4 s, retaining about 91 MB at the end
-GC cycles logged: 1313   pause events: 2626
-[0.017s][info][gc,start    ] GC(0) Pause Young (Allocation Failure)
-[0.018s][info][gc          ] GC(0) Pause Young (Allocation Failure) 69M->4M(247M) 0.752ms
-longest pause: 14.499 ms
+allocated 87.6 GB in 4 s, retaining about 92 MB at the end
+GC cycles logged: 1276   pause events: 2552
+[0.021s][info][gc,start    ] GC(0) Pause Young (Allocation Failure)
+[0.022s][info][gc          ] GC(0) Pause Young (Allocation Failure) 68M->3M(247M) 1.002ms
+longest pause: 11.352 ms
 ## jfr
-allocated 89.8 GB in 4 s, retaining about 91 MB at the end
+allocated 83.3 GB in 4 s, retaining about 91 MB at the end
 
  Version: 2.1
  Chunks: 1
- Start: 2026-11-20 05:33:30 (UTC)
+ Start: 2026-11-20 09:52:11 (UTC)
  Duration: 4 s
 
- Event Type                              Count  Size (bytes) 
-=============================================================
- jdk.GCPhaseParallel                    264606       7269757
- jdk.TenuringDistribution                13065        147841
- jdk.GCPhasePauseLevel1                   4737        188500
- jdk.GCReferenceStatistics                4428         48093
- jdk.MetaspaceChunkFreeListSummary        4428         83516
- jdk.GCPhasePauseLevel2                   2360         82541
- jdk.GCPhasePause                         1343         32598
- jdk.GarbageCollection                    1107         23332
- jdk.ObjectAllocationSample                600          8931
+ Event Type                                   Count  Size (bytes) 
+==================================================================
+ jdk.GCPhaseParallel                         324942       8329122
+ jdk.TenuringDistribution                     14055        157729
+ jdk.GCPhasePauseLevel1                        5772        226943
+ jdk.MetaspaceChunkFreeListSummary             4484         84604
+ jdk.GCReferenceStatistics                     4484         48733
+ jdk.GCHeapSummary                             2242         91626
+ jdk.GCPhasePause                              1305         31505
+ jdk.GarbageCollection                         1121         22456
+ jdk.ObjectAllocationSample                     607          9064
 ## jcmd
-13440:
-Java HotSpot(TM) 64-Bit Server VM version 25.0.2+10-LTS-69
-JDK 25.0.2
-13440:
-garbage-first heap   total reserved 262144K, committed 262144K, used 3201K [0x0000000121000000, 0x0000000131000000)
- region size 1024K, 2 young (2048K), 0 survivors (0K)
-threads in the dump: 18
+17165:
+OpenJDK 64-Bit Server VM version 17.0.21.1+2
+JDK 17.0.21.1
+17165:
+ garbage-first heap   total 262144K, used 1952K [0x00000007f0000000, 0x0000000800000000)
+  region size 1024K, 1 young (1024K), 0 survivors (0K)
+ Metaspace       used 100K, committed 320K, reserved 1114112K
+  class space    used 5K, committed 128K, reserved 1048576K
+threads in the dump: 19
 ## debug-pollution
 size = 3, no exception yet
 Exception in thread "main" java.lang.ClassCastException: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
@@ -109,7 +111,7 @@ an unrelated 1 ms task queued behind them took 1.5 s
 ## debug-directbuffer
 after 4 buffers of 16 MB: java.lang.OutOfMemoryError: Cannot reserve 16777216 bytes of direct buffer memory (allocated: 67108864, limit: 67108864)
 ## debug-reflection
-java.lang.reflect.InaccessibleObjectException: Unable to make field private final byte[] java.lang.String.value accessible: module java.base does not "opens java.lang" to unnamed module @2b2fa4f7
+java.lang.reflect.InaccessibleObjectException: Unable to make field private final byte[] java.lang.String.value accessible: module java.base does not "opens java.lang" to unnamed module @2e635be3
 ## debug-reflection-opens
 accessible
 ## debug-listof
@@ -118,7 +120,7 @@ Map.of(...).get(null): java.lang.NullPointerException: Cannot invoke "Object.equ
 toMap duplicate key: Duplicate key a (attempted merging values apple and avocado)
 toMap with a null value: java.lang.NullPointerException
 ## debug-dateformat
-160,000 parses of one shared SimpleDateFormat across 8 threads: 11120 exceptions, 93678 wrong dates
+160,000 parses of one shared SimpleDateFormat across 8 threads: 29227 exceptions, 60644 wrong dates
 the same with an immutable DateTimeFormatter: 0 wrong dates
 ## debug-metaspace
-after 3898 classloaders each holding a generated class: java.lang.OutOfMemoryError: Metaspace
+after 3947 classloaders each holding a generated class: java.lang.OutOfMemoryError: Metaspace

@@ -6,7 +6,7 @@ var LESSON = path.resolve(ROOT, '..', 'spring-and-spring-boot');
 
 var PAGES = [
   { dir: 'spring', group: 'Java and Spring', verified: 'Lab run on Spring Boot 4.1' },
-  { dir: 'java17', group: 'Java and Spring', verified: 'Compiled with --release 17, run on JDK 25' },
+  { dir: 'java17', group: 'Java and Spring', verified: 'Lab run on JDK 17 (Temurin 17.0.21)' },
   { dir: 'cucumber', group: 'Java and Spring', verified: 'Lab run on Cucumber 8.0' },
   { dir: 'angular', group: 'Front end and testing', verified: 'Lab run on Angular 22' },
   { dir: 'playwright', group: 'Front end and testing', verified: 'Lab run on Playwright 1.65' },
@@ -18,7 +18,7 @@ var PAGES = [
   { dir: 'cyber', group: 'Certification and security', verified: null },
   { dir: 'english', group: 'Communication', verified: null },
   { dir: 'langgraph', group: 'AI and agents', verified: 'Lab run on langgraph 1.2.23 and mcp 2.3' },
-  { dir: 'dsa', group: 'Algorithms and data', verified: 'Lab run on JDK 25, compiled with --release 17' },
+  { dir: 'dsa', group: 'Algorithms and data', verified: 'Lab run on JDK 17 (Temurin 17.0.21)' },
   { dir: 'aipdlc', group: 'AI and agents', verified: 'Lab scripts on synthetic data' },
   { dir: 'rag', group: 'AI and agents', verified: 'Lab run in plain Python on a synthetic corpus' },
   { dir: 'sql', group: 'Algorithms and data', verified: 'Lab run on PostgreSQL 17.12' }

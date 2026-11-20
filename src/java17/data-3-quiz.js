@@ -29,7 +29,7 @@ var QUIZ=[
  exp:`It starts threads up to the core size, then queues, and only creates threads beyond core when the queue is full. A large queue can therefore keep the extra threads from ever starting.`},
 {id:'java-q-10',short:`Rejection`,q:`Which rejection policy slows the producer down instead of throwing or dropping work?`,
  opts:["AbortPolicy, which throws RejectedExecutionException to the submitter","CallerRunsPolicy, which runs the task on the submitting thread","DiscardPolicy, which silently drops the new task and moves on","DiscardOldestPolicy, which drops the oldest queued task"],ans:1,
- exp:`CallerRunsPolicy makes the submitter do the work, so it cannot submit more until it finishes: back-pressure. In the lab, 2,000 events were all accepted that way; with AbortPolicy and a small pool, 495 were refused.`},
+ exp:`CallerRunsPolicy makes the submitter do the work, so it cannot submit more until it finishes: back-pressure. In the lab, 2,000 events were all accepted that way; with AbortPolicy and a small pool, most were refused (1,849 of 2,000 in the recorded run).`},
 {id:'java-q-11',short:`Try-with-resources`,q:`The body of a try-with-resources block throws, and then [[close()]] throws too. Which exception propagates?`,
  opts:["The close exception, because it happened last","A new exception that wraps both of them as its cause","The body's exception, with the close exception suppressed","Neither: the runtime reports them only to the logging system"],ans:2,
  exp:`The body's exception is primary; close failures are attached with [[addSuppressed]] and readable through [[getSuppressed()]]. A [[finally]] that throws would replace the original.`},
@@ -140,8 +140,8 @@ and, with a null value: java.lang.NullPointerException at java.util.HashMap.merg
  opts:["The stream was run in parallel, which makes duplicate keys appear","The stream must be sorted before it can be collected into a map","HashMap does not allow strings as keys when they share a prefix","toMap has no merge function, and it rejects null values"],ans:3,
  exp:`Without a merge function, [[toMap]] fails on a repeated key; it also uses [[HashMap.merge]], which rejects null values. Pass a merge function, [[(a, b) -> a]] or similar, or use [[groupingBy]].`},
 {id:'java-d-09',title:`Dates wrong under load`,
- symptom:`160,000 parses of one shared SimpleDateFormat across 8 threads: 3768 exceptions, 109438 wrong dates
-exceptions: NumberFormatException: multiple points; ArrayIndexOutOfBoundsException
+ symptom:`160,000 parses of one shared SimpleDateFormat across 8 threads: 29227 exceptions, 60644 wrong dates
+exceptions: several kinds, thrown from inside the formatter
 single-threaded tests pass`,
  file:`Dates.java`,lang:`java`,code:`private static final SimpleDateFormat FMT = new SimpleDateFormat("yyyy-MM-dd");    // look here
 static Date parse(String s) throws ParseException { return FMT.parse(s); }         // called from 8 threads`,
@@ -149,7 +149,7 @@ static Date parse(String s) throws ParseException { return FMT.parse(s); }      
  exp:`[[SimpleDateFormat]] stores intermediate state (a shared [[Calendar]]) in the object, so concurrent parses corrupt each other. Use the immutable, thread-safe [[DateTimeFormatter]]; the lab's same workload produced 0 wrong dates.`},
 {id:'java-d-10',title:`Metaspace keeps growing`,
  symptom:`java.lang.OutOfMemoryError: Metaspace
-after 3898 classloaders each holding a generated class (lab, -XX:MaxMetaspaceSize=24m)
+after 3947 classloaders each holding a generated class (lab, -XX:MaxMetaspaceSize=24m)
 heap usage normal; the problem appeared after a plugin reload feature shipped`,
  file:`PluginHost.java`,lang:`java`,code:`private final List<Object> loaded = new ArrayList<>();
 void reload() {

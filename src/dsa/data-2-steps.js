@@ -52,15 +52,15 @@ final class Growth {
         System.out.printf("sum of %,d ints, both O(n): int[] %.1f ms, LinkedList<Integer> %.1f ms (%.0fx)%n", n, Bench.median(ta), Bench.median(tl), Bench.median(tl) / Bench.median(ta));
     }
 }`}],
- hood:`The list scan grows ten-fold with n (0.180 ms to 247.7 ms over three decades), binary search barely moves, and the hash set stays flat. The array against linked list line is the cache effect: both are O(n), and the contiguous one was 7 times faster. Timings are medians of five rounds after two warm-up rounds on one laptop (Apple M4, JDK 25 compiling for 17); your numbers will differ, the shape will not.`,
+ hood:`The list scan grows ten-fold with n (0.18 ms to 185 ms over three decades), binary search barely moves, and the hash set stays flat. The array against linked list line is the cache effect: both are O(n), and the contiguous one was 7 times faster. Timings are medians of five rounds after two warm-up rounds on one laptop (Apple M4, Temurin JDK 17.0.21); your numbers will differ, the shape will not.`,
  run:{cmd:`$ java -cp out/classes lab.Main growth
 1,000 lookups of random keys, median of 5 (ms)
            n    ArrayList binarySearch      HashSet
-       1,000        0.189        0.045        0.044
-      10,000        2.776        0.034        0.040
-     100,000       27.248        0.041        0.032
-   1,000,000      254.868        0.211        0.073
-sum of 5,000,000 ints, both O(n): int[] 1.3 ms, LinkedList<Integer> 10.5 ms (8x)`}},
+       1,000        0.181        0.046        0.038
+      10,000        2.781        0.058        0.032
+     100,000       27.697        0.064        0.053
+   1,000,000      184.851        0.217        0.047
+sum of 5,000,000 ints, both O(n): int[] 1.2 ms, LinkedList<Integer> 9.3 ms (7x)`}},
 
 {title:`A price-time priority limit order book`,
  what:`Match orders by price first, then arrival time. Each side is a [[TreeMap<Long, ArrayDeque<Order>>]]: the key is a price level, the queue holds that level's orders oldest first. A [[HashMap<Long, Order>]] finds an order by id for cancellation.`,
@@ -136,7 +136,7 @@ public final class OrderBook {
         return sb.toString();
     }
 }`}],
- hood:`Finding the best price is [[firstKey]] or [[lastKey]], O(log P) for P price levels. Matching walks the best level's queue from the front, so earlier orders fill first. Cancel looks the order up in O(1), then removes it from its level queue, which is O(level size); a production book would also keep a linked node per order to make that O(1). The scale test pushed 1,000,000 orders and about 333,000 cancels through in 141 ms.`,
+ hood:`Finding the best price is [[firstKey]] or [[lastKey]], O(log P) for P price levels. Matching walks the best level's queue from the front, so earlier orders fill first. Cancel looks the order up in O(1), then removes it from its level queue, which is O(level size); a production book would also keep a linked node per order to make that O(1). The scale test pushed 1,000,000 orders and about 333,000 cancels through in about 160 ms.`,
  run:{cmd:`$ java -cp out/classes lab.Main book
 book:
   ASK 10060  500
@@ -146,7 +146,7 @@ book:
 buy #6 450@10055 fills: [Fill[takerId=6, makerId=1, price=10050, qty=300], Fill[takerId=6, makerId=2, price=10050, qty=150]]
 cancel #2 -> true, cancel #2 again -> false
 best bid=10000 best ask=10060 resting=3
-1,000,000 orders + ~333,000 cancels: 812776 fills, 133840 resting, 133 ms`}},
+1,000,000 orders + ~333,000 cancels: 812776 fills, 133840 resting, 161 ms`}},
 
 {title:`Sliding-window VWAP and a rolling maximum`,
  what:`Track the volume-weighted average price over the last N trades, and the highest price in the window, in O(1) amortised per trade. The sums are updated as trades enter and leave; the maximum uses a monotonic deque.`,
@@ -229,7 +229,7 @@ public final class TopK {
  hood:`Each of n items costs O(log K) for an offer and possibly a poll, so the total is O(n log K) with O(K) memory, against O(n log n) for a full sort. The timing is one run each including JIT warm-up, so treat the ratio as indicative; the algorithmic gap grows with n and shrinks with K.`,
  run:{cmd:`$ java -cp out/classes lab.Main topk
 top 5 of 100,000 symbols: [Count[symbol=SYM52720, trades=2770], Count[symbol=SYM82138, trades=2734], Count[symbol=SYM4790, trades=2575], Count[symbol=SYM77253, trades=2570], Count[symbol=SYM77021, trades=2536]]
-bounded heap 12.3 ms vs full sort 31.8 ms (one run each, includes warm-up)`}},
+bounded heap 11.2 ms vs full sort 24.1 ms (one run each, includes warm-up)`}},
 
 {title:`Symbol autocomplete with a trie`,
  what:`Return up to five symbols for a typed prefix. A trie node keeps its children in a [[TreeMap]], so completions come out in alphabetical order.`,
@@ -543,12 +543,12 @@ final class Bench {
         System.out.printf("  default capacity  %7.1f ms%n  presized         %7.1f ms   (%.1fx faster)%n", median(p0), median(p1), median(p0) / median(p1));
     }
 }`}],
- hood:`ArrayDeque was 4.6 times faster than LinkedList for 5,000,000 adds and polls: no node allocation, contiguous memory. Presizing the HashMap was 1.6 times faster because it avoids repeated resizes and rehashing. For serious measurements use JMH, which also handles forking, dead-code elimination and statistical reporting; a handwritten loop can only suggest.`,
+ hood:`ArrayDeque was about 2.8 times faster than LinkedList for 5,000,000 adds and polls: no node allocation, contiguous memory. Presizing the HashMap was about 1.1 times faster in this run, a small gain, because it avoids repeated resizes and rehashing. For serious measurements use JMH, which also handles forking, dead-code elimination and statistical reporting; a handwritten loop can only suggest.`,
  run:{cmd:`$ java -cp out/classes lab.Main bench
 queue of 5,000,000 ints (add all, poll all), median of 7 rounds
-  ArrayDeque     40.7 ms
-  LinkedList    169.6 ms   (4.2x slower)
+  ArrayDeque     45.7 ms
+  LinkedList    126.3 ms   (2.8x slower)
 HashMap put of 5,000,000 entries
-  default capacity     82.6 ms
-  presized            93.2 ms   (0.9x faster)`}}
+  default capacity     81.9 ms
+  presized            71.7 ms   (1.1x faster)`}}
 ];

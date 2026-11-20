@@ -1,7 +1,7 @@
 {
   "name": "Java 5 to 17",
   "slug": "java-5-to-17",
-  "sub": "Java 5 to 17 LTS for senior backend engineers: generics and erasure, the memory model, java.util.concurrent, lambdas and streams, CompletableFuture, java.time, modules, records and sealed types, and the JVM and its collectors. Fourteen concepts, a ten-step lab that builds a concurrent ledger processor (every output from a real run, compiled with --release 17 and run on JDK 25), a thread-pool explorable, a CompletableFuture trace, a 20-question quiz and ten real failures.",
+  "sub": "Java 5 to 17 LTS for senior backend engineers: generics and erasure, the memory model, java.util.concurrent, lambdas and streams, CompletableFuture, java.time, modules, records and sealed types, and the JVM and its collectors. Fourteen concepts, a ten-step lab that builds a concurrent ledger processor (every output from a real run, compiled with --release 17 and run on JDK 17), a thread-pool explorable, a CompletableFuture trace, a 20-question quiz and ten real failures.",
   "palette": {
     "light": [
       "--bg:#F6F3EE; --surface:#FFFFFF; --ink:#1F1A14; --muted:#645B50; --line:#E1D9CD;",
@@ -24,7 +24,7 @@
   "debugKey": "debug",
   "leads": {
     "learn": "Fourteen concepts in the order Java introduced them, from generics and the memory model to records, sealed types and the garbage collectors. Each has a plain explanation, an analogy, an Instead-of and Try pair in Java, and a line for interviews. Only Java 5 to 17 features appear.",
-    "build": "Build a concurrent order and ledger processor in pure Java in ten steps: records and sealed events, Optional and Clock, a bounded pool with CompletableFuture, HttpClient with timeouts, the memory model, pool sizing, a JPMS module, jlink, GC logs, JFR and jcmd. The code is compiled with --release 17; this machine has only JDK 25, so it runs there and the page says so. Every output is copied from a real run in src/labs/java17.",
+    "build": "Build a concurrent order and ledger processor in pure Java in ten steps: records and sealed events, Optional and Clock, a bounded pool with CompletableFuture, HttpClient with timeouts, the memory model, pool sizing, a JPMS module, jlink, GC logs, JFR and jcmd. The code is compiled with --release 17 and run on a real JDK 17 (Temurin 17.0.21). Every output is copied from a real run in src/labs/java17.",
     "quiz": "Twenty questions across Java 5 to 17. Pick an answer to see why.",
     "debug": "Ten failures, all reproduced in the lab with the exact messages the JVM prints: heap pollution, an invisible write, fixed-size lists, common-pool starvation, direct-buffer and Metaspace exhaustion, strong encapsulation, immutable-collection nulls, toMap and SimpleDateFormat. Correct answers in a row are worth more."
   },

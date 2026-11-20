@@ -12,12 +12,12 @@ const steps = [
  { title: 'Set up the project and feel the growth rates',
    what: 'Build a low-latency order book and route optimiser in pure Java 17 with no dependencies. The project is in [[src/labs/dsa]]; compile with [[--release 17]] so nothing newer slips in. Start by measuring what Big-O means: 1,000 lookups in a list, a sorted array and a hash set at four sizes, then the same O(n) sum over an array and a linked list.',
    files: [sh('build and run', 'cd src/labs/dsa\nmkdir -p out/classes\njavac --release 17 -Xlint:all -d out/classes src/lab/*.java\njava -cp out/classes lab.Main growth'), j('Growth.java', 'src/lab/Growth.java')],
-   hood: 'The list scan grows ten-fold with n (0.180 ms to 247.7 ms over three decades), binary search barely moves, and the hash set stays flat. The array against linked list line is the cache effect: both are O(n), and the contiguous one was 7 times faster. Timings are medians of five rounds after two warm-up rounds on one laptop (Apple M4, JDK 25 compiling for 17); your numbers will differ, the shape will not.',
+   hood: 'The list scan grows ten-fold with n (0.18 ms to 185 ms over three decades), binary search barely moves, and the hash set stays flat. The array against linked list line is the cache effect: both are O(n), and the contiguous one was 7 times faster. Timings are medians of five rounds after two warm-up rounds on one laptop (Apple M4, Temurin JDK 17.0.21); your numbers will differ, the shape will not.',
    run: { cmd: run('Main', 'growth') } },
  { title: 'A price-time priority limit order book',
    what: 'Match orders by price first, then arrival time. Each side is a [[TreeMap<Long, ArrayDeque<Order>>]]: the key is a price level, the queue holds that level\'s orders oldest first. A [[HashMap<Long, Order>]] finds an order by id for cancellation.',
    files: [j('OrderBook.java', 'src/lab/OrderBook.java')],
-   hood: 'Finding the best price is [[firstKey]] or [[lastKey]], O(log P) for P price levels. Matching walks the best level\'s queue from the front, so earlier orders fill first. Cancel looks the order up in O(1), then removes it from its level queue, which is O(level size); a production book would also keep a linked node per order to make that O(1). The scale test pushed 1,000,000 orders and about 333,000 cancels through in 141 ms.',
+   hood: 'Finding the best price is [[firstKey]] or [[lastKey]], O(log P) for P price levels. Matching walks the best level\'s queue from the front, so earlier orders fill first. Cancel looks the order up in O(1), then removes it from its level queue, which is O(level size); a production book would also keep a linked node per order to make that O(1). The scale test pushed 1,000,000 orders and about 333,000 cancels through in about 160 ms.',
    run: { cmd: run('Main', 'book') } },
  { title: 'Sliding-window VWAP and a rolling maximum',
    what: 'Track the volume-weighted average price over the last N trades, and the highest price in the window, in O(1) amortised per trade. The sums are updated as trades enter and leave; the maximum uses a monotonic deque.',
@@ -57,7 +57,7 @@ const steps = [
  { title: 'Micro-benchmark ArrayDeque, LinkedList and HashMap presizing',
    what: 'Measure the choices made earlier. The harness warms up the JIT, runs several rounds, reports the median, and stores results in a volatile field so the JIT cannot delete the work. It is not JMH, but it avoids the common traps.',
    files: [j('Bench.java', 'src/lab/Bench.java')],
-   hood: 'ArrayDeque was 4.6 times faster than LinkedList for 5,000,000 adds and polls: no node allocation, contiguous memory. Presizing the HashMap was 1.6 times faster because it avoids repeated resizes and rehashing. For serious measurements use JMH, which also handles forking, dead-code elimination and statistical reporting; a handwritten loop can only suggest.',
+   hood: 'ArrayDeque was about 2.8 times faster than LinkedList for 5,000,000 adds and polls: no node allocation, contiguous memory. Presizing the HashMap was about 1.1 times faster in this run, a small gain, because it avoids repeated resizes and rehashing. For serious measurements use JMH, which also handles forking, dead-code elimination and statistical reporting; a handwritten loop can only suggest.',
    run: { cmd: run('Main', 'bench') } }
 ];
 let js = '/* ---------- BUILD data ---------- */\nvar STEPS=[\n';

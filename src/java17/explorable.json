@@ -75,7 +75,7 @@
         "prompt": "Tasks are 2 ms CPU and 20 ms wait on 10 cores. You size the pool at the number of cores (10). How does throughput compare with the best the machine can do?",
         "options": [
           { "text": "About the same: the pool uses all 10 cores", "why": "A thread is idle while it waits, so ten threads keep the cores busy only a small share of the time." },
-          { "text": "Around a tenth: the threads spend most of their time waiting", "correct": true, "why": "10 threads give about 450 tasks a second against a CPU ceiling of 5,000. The lab measured about 350 per second at 10 threads and 3,600 at 110." },
+          { "text": "Around a tenth: the threads spend most of their time waiting", "correct": true, "why": "10 threads give about 450 tasks a second against a CPU ceiling of 5,000. The lab measured about 390 per second at 10 threads and 4,000 at 110." },
           { "text": "Higher, because fewer threads means less overhead", "why": "Overhead is small compared with the idle time while tasks wait." }
         ],
         "set": { "core": "10" },
@@ -134,7 +134,7 @@
       "kicker": "Saturation",
       "body": [
         "When the pool has [[maxT]] threads and a full queue, the rejection policy runs. At the maximum the pool serves {thrMax} tasks per second, and with {rate} arriving it rejects {rejected} each second.",
-        "AbortPolicy throws RejectedExecutionException; CallerRunsPolicy makes the submitting thread do the work, which slows the producer down and so applies ((back-pressure)). The lab ran 2,000 events through a pool of 2 with a queue of 10: 495 were refused at submit and 301 more failed inside the pipeline."
+        "AbortPolicy throws RejectedExecutionException; CallerRunsPolicy makes the submitting thread do the work, which slows the producer down and so applies ((back-pressure)). The lab ran 2,000 events through a pool of 2 with a queue of 10: 1,849 were refused at submit and 25 more failed inside the pipeline (the split depends on timing)."
       ],
       "start": { "core": 10, "maxT": 40, "queue": 100, "rate": 3000, "waitMs": 20, "cpuMs": 2 },
       "visuals": [
