@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: which stream carries the server's log line, which carries JSON-RPC, and what must a 2026-07-28 request contain in params._meta? Then: can you send initialize after a modern request on the same connection?",
+  "a": "Logs go to stderr; stdout is JSON-RPC only. A modern request carries protocolVersion, clientInfo and clientCapabilities in _meta, and server/discover answers with supportedVersions [\"2026-07-28\"]. initialize afterwards is refused with -32022 (the connection serves one era). The legacy era does initialize, then the notifications/initialized notification."
+ },
+ "1": {
+  "q": "Predict: the three method names for listing resources, listing templates and reading one, the field that holds the URI in a read, and what the client receives for an unknown table.",
+  "a": "resources/list, resources/templates/list (uriTemplate db://schemas/{table}) and resources/read with params.uri. For db://schemas/nope the lab's SDK returned -32603 \"Error creating resource from template\" (the spec says -32602), so the server's hint about valid tables was lost."
+ },
+ "2": {
+  "q": "Predict: which annotations does query_database carry, which does rollback_service, and what happens to a call with limit 500 when the schema allows 1 to 100?",
+  "a": "query_database: readOnlyHint true, openWorldHint false. rollback_service: destructiveHint true, idempotentHint true. The limit violation returns an ordinary result with isError true and the validation message; the query never runs."
+ },
+ "3": {
+  "q": "Predict which of these produce a JSON-RPC error object and which an isError result: unknown method, tools/call without a name, a request without _meta, a misspelled column, a DELETE statement.",
+  "a": "JSON-RPC errors: the unknown method (-32601), the missing name (-32602) and the missing _meta (-32602). isError results: the misspelled column (with the table columns in the message) and the DELETE (with a rewrite hint)."
+ },
+ "4": {
+  "q": "Predict: the roles in the messages that prompts/get returns for triage_incident, and the content type of the second message.",
+  "a": "Three user messages: the recent errors as text, then content of type \"resource\" (an embedded resource db://schemas/error_logs), then the instruction. The user, not the model, chooses a prompt."
+ },
+ "5": {
+  "q": "Predict how many requests and messages the confirmation needs on protocol 2026-07-28 and on 2025-11-25, and what a client-edited requestState returns.",
+  "a": "2026-07-28: two POSTs (tools/call returning input_required, then the retry with inputResponses and the exact requestState). 2025-11-25: the server sends elicitation/create as its own request mid-call, the client answers it on the same connection, then the final result arrives. An edited requestState returns -32602 \"Invalid or expired requestState\"."
+ },
+ "6": {
+  "q": "Predict what summarize_trace returns when the client has not declared the sampling capability, and what the server holds in order to summarise.",
+  "a": "-32021 \"Client did not declare the sampling capability\". The server holds no model key: with the capability it returns input_required with a sampling/createMessage request, and the host answers with a completion from its own model."
+ },
+ "7": {
+  "q": "Predict the HTTP status for each: no token, a validly signed token for another audience, an expired token, a valid token without the required scope, a valid token, and a token in the query string. Does a 2026-07-28 response carry Mcp-Session-Id?",
+  "a": "401, 401, 401, 403 (insufficient_scope), 200, 401. No: the current transport has no sessions. For legacy clients: initialize returns an Mcp-Session-Id, another replica returns 404, an Accept without text/event-stream returns 406, a missing session id returns 400."
+ },
+ "8": {
+  "q": "Predict what a Streamable HTTP probe with a token lists for this server, and what it prints without a token.",
+  "a": "The server name and supportedVersions, three tools with their annotation hints, the template db://schemas/{table} and the triage_incident prompt. Without a token every request returns HTTP 401. The MCP Inspector was not run in this lab."
+ },
+ "9": {
+  "q": "Predict how many tools the LangGraph agent discovers and which call triggers the elicitation callback.",
+  "a": "Three tools (query_database, rollback_service, summarize_trace). rollback_service triggers the callback; the host answers accept with environment prod and a reason, and the tool then reports the rollback."
+ }
+}

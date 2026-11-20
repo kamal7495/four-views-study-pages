@@ -1,0 +1,22 @@
+{
+"mcp-q-03":{"2":"stdout carries the JSON-RPC stream, so a stray line breaks it","0":"Python buffers stdout, so the protocol messages arrive much later","1":"The host kills any subprocess that writes more than one line there"},
+"mcp-q-05":{"0":"A normal result with isError true and the valid columns","1":"A JSON-RPC error -32602 carrying the exception text of the failed query","2":"Nothing at all, so that the client retries after its own timeout"},
+"mcp-q-07":{"2":"Tools: model; resources: application; prompts: user","0":"Tools are user-controlled while prompts are model-controlled ones","1":"Tools are application-controlled while resources are model-controlled","3":"All three primitives are controlled only by the server that exposes them"},
+"mcp-q-08":{"3":"A family of resources, one per table (RFC 6570)","0":"A single resource whose body happens to contain the word table in it"},
+"mcp-q-10":{"1":"Per-request _meta with version and capabilities, plus server/discover","0":"A shared secret exchanged when the transport is first opened by the client","2":"A session id that the client generates and the server then keeps stored"},
+"mcp-q-11":{"2":"Returns an InputRequiredResult and the client retries with answers","0":"Opens a second connection to the client and sends elicitation/create there"},
+"mcp-q-13":{"0":"The host's model runs it: no server key, and the host approves","1":"The server can call any model it likes without ever telling the host about it"},
+"mcp-q-14":{"1":"For secrets or third-party sign-in that must bypass the client","0":"Whenever the form has more than three fields in its requested schema","2":"When the answer is a boolean, which form mode cannot represent at all"},
+"mcp-q-15":{"2":"403 insufficient_scope, naming the scope required","0":"401 invalid_token, so that the client starts over with a brand new login","1":"200 with an empty result, to avoid leaking which objects actually exist"},
+"mcp-q-16":{"3":"It names the MCP server, so the token is issued for that audience","0":"It selects the transport that the client will use for the rest of the session"},
+"mcp-q-17":{"0":"The token was issued for the server; forwarding it is passthrough","1":"The upstream API would then be unable to rate-limit the user correctly"},
+"mcp-q-18":{"1":"Hidden instructions in a tool description that the model follows","0":"A tool that returns malformed JSON on the very first call it receives","2":"Calling a tool many times so that the server finally runs out of memory"},
+"mcp-q-20":{"3":"Roots, sampling and logging; HTTP+SSE; DCR as registration","0":"Tools, resources and prompts, which are all of the server primitives","1":"JSON-RPC framing and the stdio transport used for local subprocess servers"},
+"mcp-d-02":{"1":"The client never sent notifications/initialized, so the server never started","0":"The server crashed right after initialize, so no process reads the input","2":"tools/list must be sent as a notification, with no id attached to it","3":"The server needs a protocol version header on every single request it gets"},
+"mcp-d-03":{"2":"The handler throws, so the model sees a generic error with no hint","0":"The model has a limit on retries, so it stops reading the error text"},
+"mcp-d-04":{"3":"The server passes through a token issued for itself, so trust is lost","0":"The billing URL is hard-coded, so it cannot differ between the tenants","1":"The RestClient does not support HTTPS connections to the billing hosts"},
+"mcp-d-05":{"0":"The session lives in one replica's memory; the other never saw it","1":"The balancer strips the Mcp-Session-Id header from the server response"},
+"mcp-d-06":{"1":"The host approved a name, so a changed definition was trusted","0":"The model began ignoring the system prompt after the tool update arrived"},
+"mcp-d-08":{"3":"The description hides instructions the dialog never shows (poisoning)","1":"The tool schema is invalid, so the client fills in a default value for it","2":"The user denied the request, but the host went ahead and sent the call"},
+"mcp-d-10":{"1":"The host sends every connected server's tools, not the relevant few","0":"The servers send duplicate definitions because of a bug in their caching"}
+}

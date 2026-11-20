@@ -22,7 +22,8 @@ var PAGES = [
   { dir: 'aipdlc', group: 'AI and agents', verified: 'Lab scripts on synthetic data' },
   { dir: 'rag', group: 'AI and agents', verified: 'Lab run in plain Python on a synthetic corpus' },
   { dir: 'sql', group: 'Algorithms and data', verified: 'Lab run on PostgreSQL 17.12' },
-  { dir: 'karpathy', group: 'AI and agents', verified: 'Lab run on PyTorch (CPU), all outputs recorded' }
+  { dir: 'karpathy', group: 'AI and agents', verified: 'Lab run on PyTorch (CPU), all outputs recorded' },
+  { dir: 'mcp', group: 'AI and agents', verified: 'Lab run on the Python MCP SDK 2.3 (protocols 2026-07-28 and 2025-11-25)' }
 ].map(function (p) {
   var cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', p.dir, 'page.json'), 'utf8'));
   return { slug: cfg.slug, dir: p.dir, file: cfg.slug + '.html', name: cfg.name, group: p.group, verified: p.verified, cfg: cfg };

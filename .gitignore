@@ -32,3 +32,6 @@ src/labs/sql/**/__pycache__/
 src/labs/karpathy/.venv/
 src/labs/karpathy/data/
 src/labs/karpathy/**/__pycache__/
+src/labs/mcp/.venv/
+src/labs/mcp/.venv-agent/
+src/labs/mcp/**/__pycache__/

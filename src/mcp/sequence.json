@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 1,
+  "title": "One MCP session over Streamable HTTP",
+  "subtitle": "A client authorises, lists tools, calls a destructive tool that asks the user to confirm, and recovers from a dropped connection. Protocol 2026-07-28; each step notes how the 2025-11-25 handshake did it. Messages match the lab; ids and timings are illustrative.",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "client",
+      "name": "Host side"
+    },
+    {
+      "id": "remote",
+      "name": "Remote"
+    }
+  ],
+  "participants": [
+    {
+      "id": "user",
+      "name": "User",
+      "role": "confirms actions",
+      "kind": "person",
+      "zone": "client"
+    },
+    {
+      "id": "client",
+      "name": "MCP client",
+      "role": "one per server",
+      "kind": "app",
+      "zone": "client"
+    },
+    {
+      "id": "server",
+      "name": "MCP server",
+      "role": "resource server, /mcp",
+      "kind": "server",
+      "zone": "remote"
+    },
+    {
+      "id": "authz",
+      "name": "Authorization server",
+      "role": "issues audience-bound tokens",
+      "kind": "service",
+      "zone": "remote"
+    }
+  ],
+  "channels": [
+    {
+      "id": "mcp",
+      "name": "MCP request",
+      "color": "blue"
+    },
+    {
+      "id": "oauth",
+      "name": "OAuth",
+      "color": "amber"
+    },
+    {
+      "id": "ui",
+      "name": "User interface",
+      "color": "green"
+    }
+  ],
+  "steps": [
+    {
+      "from": "client",
+      "to": "server",
+      "channel": "mcp",
+      "payload": "POST tools/call",
+      "title": "The first request has no token",
+      "wire": "POST /mcp\nAccept: application/json, text/event-stream\nMCP-Protocol-Version: 2026-07-28\nMcp-Method: tools/call\nMcp-Name: rollback_service\n\n-> 401 Unauthorized\nWWW-Authenticate: Bearer error=\"invalid_token\", resource_metadata=\"https://mcp.example.com/.well-known/oauth-protected-resource/mcp\"",
+      "why": "The server is an OAuth resource server. An unauthenticated request gets 401 with a pointer to its protected resource metadata (RFC 9728), which tells the client how to obtain a token.",
+      "compare": {
+        "label": "In 2025-11-25",
+        "text": "Authorization worked the same way; what differed is that an initialize request, and the Mcp-Session-Id it produced, came first and would also have been unauthenticated at this point."
+      }
+    },
+    {
+      "from": "client",
+      "to": "authz",
+      "channel": "oauth",
+      "payload": "code + PKCE + resource",
+      "title": "The client obtains a token bound to this server",
+      "wire": "GET /.well-known/oauth-protected-resource/mcp -> authorization_servers: [\"https://auth.example.com\"]\nauthorization request: code_challenge (S256), resource=https://mcp.example.com/mcp, scope=runbook:read\ntoken response: access_token with aud = https://mcp.example.com/mcp",
+      "why": "The client uses PKCE (S256) and the RFC 8707 resource parameter, so the token's audience is this MCP server. The server will reject a token issued for anything else.",
+      "holds": {
+        "client": {
+          "add": [
+            "access token (aud: this server)"
+          ]
+        }
+      },
+      "check": {
+        "type": "choice",
+        "prompt": "The access token is valid but its audience is another API. What does the MCP server do?",
+        "options": [
+          {
+            "text": "Rejects it with 401: it only accepts tokens issued for itself",
+            "correct": true,
+            "why": "Right. In the lab a validly signed token for billing.example.com got 401."
+          },
+          {
+            "text": "Accepts it, since the signature is valid",
+            "why": "That is the confused-deputy hole: a token for one resource must not work on another."
+          },
+          {
+            "text": "Forwards it to the billing API, which was the intended audience",
+            "why": "Passing a received token upstream is forbidden (token passthrough)."
+          }
+        ]
+      }
+    },
+    {
+      "from": "client",
+      "to": "server",
+      "channel": "mcp",
+      "payload": "POST server/discover",
+      "title": "Optionally ask what the server supports",
+      "wire": "POST /mcp   Authorization: Bearer <token>   Mcp-Method: server/discover\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",...}}}\n<- {\"result\":{\"supportedVersions\":[\"2026-07-28\"],\"capabilities\":{\"tools\":{...},\"resources\":{...},\"prompts\":{...}},...}}",
+      "why": "There is no initialize handshake. Every request carries its protocol version and capabilities in _meta, and discover is an optional first call to learn the server's versions and capabilities.",
+      "compare": {
+        "label": "In 2025-11-25",
+        "text": "The client sent initialize with its capabilities, the server answered with its own and, over HTTP, an Mcp-Session-Id, and the client then sent notifications/initialized before anything else."
+      },
+      "check": {
+        "type": "who",
+        "prompt": "Who sends the capabilities this request carries?",
+        "answer": "client",
+        "why": "The client states its protocol version, identity and capabilities on every request; the server answers each independently."
+      }
+    },
+    {
+      "from": "client",
+      "to": "server",
+      "channel": "mcp",
+      "payload": "POST tools/list",
+      "title": "List the tools",
+      "wire": "POST /mcp   Mcp-Method: tools/list   (no Mcp-Session-Id)\n<- {\"result\":{\"resultType\":\"complete\",\"tools\":[query_database, rollback_service{destructiveHint:true}, summarize_trace],\"ttlMs\":0,\"cacheScope\":\"private\"}}",
+      "why": "The list must not vary per connection (there is none), only by the credentials on the request. Results carry ttlMs and cacheScope so a client can cache them, and tools should come back in a stable order."
+    },
+    {
+      "from": "client",
+      "to": "server",
+      "channel": "mcp",
+      "payload": "POST tools/call",
+      "title": "The model asks for a rollback",
+      "wire": "{\"method\":\"tools/call\",\"id\":3,\"params\":{\"name\":\"rollback_service\",\"arguments\":{\"service\":\"checkout\"},\"_meta\":{\"io.modelcontextprotocol/clientCapabilities\":{\"elicitation\":{\"form\":{}}}}}}",
+      "why": "The host has shown the call and the user allowed it. The client declares the elicitation capability, so the server may ask for more input."
+    },
+    {
+      "from": "server",
+      "to": "client",
+      "channel": "mcp",
+      "payload": "input_required",
+      "title": "The server needs a confirmation, so it returns an InputRequiredResult",
+      "wire": "<- {\"id\":3,\"result\":{\"resultType\":\"input_required\",\"inputRequests\":{\"confirm\":{\"method\":\"elicitation/create\",\"params\":{\"mode\":\"form\",\"message\":\"Roll back checkout in prod? Confirm the environment and give a reason.\",\"requestedSchema\":{...}}}},\"requestState\":\"v1.<sealed>\"}}",
+      "why": "The server ends this request and asks the client to gather the answer, and puts what it needs to continue inside a sealed ((requestState)) instead of keeping memory of the call.",
+      "compare": {
+        "label": "In 2025-11-25",
+        "text": "The server sent elicitation/create as its own request on the open stream while tools/call was still running, and waited for the client's reply on that connection."
+      },
+      "holds": {
+        "client": {
+          "add": [
+            "requestState (opaque, sealed)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "client",
+      "to": "user",
+      "channel": "ui",
+      "payload": "confirm?",
+      "title": "The client asks the user, who confirms",
+      "wire": "form: environment [prod]   reason [FX rate missing after v1.42.0]    [Accept] [Decline] [Cancel]",
+      "why": "The client shows which server is asking and what for, lets the user review and edit, and offers decline and cancel. Form mode must never collect secrets."
+    },
+    {
+      "from": "client",
+      "to": "server",
+      "channel": "mcp",
+      "payload": "retry with answers",
+      "title": "The client retries with a new id, the answers and the same requestState",
+      "wire": "{\"method\":\"tools/call\",\"id\":4,\"params\":{\"name\":\"rollback_service\",\"arguments\":{...},\"inputResponses\":{\"confirm\":{\"action\":\"accept\",\"content\":{\"environment\":\"prod\",\"reason\":\"FX rate missing after v1.42.0\"}}},\"requestState\":\"v1.<sealed>\"}}",
+      "why": "The id must differ from the first request, and the client must echo requestState exactly. Any replica can serve this request, because nothing was kept between the two.",
+      "note": {
+        "severity": "warning",
+        "text": "A client that edits requestState is rejected: the lab returned -32602 \"Invalid or expired requestState\"."
+      },
+      "check": {
+        "type": "choice",
+        "prompt": "Why must requestState be integrity-protected?",
+        "options": [
+          {
+            "text": "It passes through the client, which could alter or replay it",
+            "correct": true,
+            "why": "Right: treat it as attacker-controlled; use HMAC or AEAD and bind it to the principal, an expiry and the request."
+          },
+          {
+            "text": "The model reads it, so it has to be hidden",
+            "why": "The client and model never need to read it; the point is tamper-resistance."
+          },
+          {
+            "text": "HTTP caches would otherwise store it",
+            "why": "Caching is not the concern; tampering is."
+          }
+        ]
+      }
+    },
+    {
+      "from": "server",
+      "to": "client",
+      "channel": "mcp",
+      "payload": "result",
+      "title": "The rollback runs and the result comes back",
+      "wire": "<- {\"id\":4,\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"checkout rolled back in prod. Reason recorded: FX rate missing after v1.42.0\"}],\"isError\":false}}",
+      "why": "Only now does the destructive action execute, after the environment and the reason were confirmed. A wrong environment would have produced isError: true and changed nothing."
+    },
+    {
+      "from": "client",
+      "to": "server",
+      "channel": "mcp",
+      "payload": "stream breaks",
+      "title": "The network drops while a long call is streaming",
+      "wire": "POST /mcp ... Content-Type: text/event-stream ... (connection reset mid-stream)",
+      "why": "Each request has its own response stream, and closing that stream cancels the request on the server. The in-flight result is lost.",
+      "note": {
+        "severity": "warning",
+        "text": "There is no resumption in 2026-07-28: no Last-Event-ID, no event replay."
+      },
+      "compare": {
+        "label": "In 2025-11-25",
+        "text": "A client could reconnect with Mcp-Session-Id and the Last-Event-ID header, and a server with an event store would replay the messages it had missed."
+      }
+    },
+    {
+      "from": "client",
+      "to": "server",
+      "channel": "mcp",
+      "payload": "re-issue, new id",
+      "title": "The client re-issues the request as a new request",
+      "wire": "POST /mcp ...  {\"method\":\"tools/call\",\"id\":5,\"params\":{\"name\":\"rollback_service\",\"arguments\":{...}, ...}}",
+      "why": "The client must send a new request with a new id. If the first attempt reached the server and ran, a repeat could run again, so mutating tools should be idempotent: the rollback in the lab is marked idempotentHint and restores a fixed previous version.",
+      "check": {
+        "type": "choice",
+        "prompt": "What makes it safe to re-issue a mutating call after a dropped stream?",
+        "options": [
+          {
+            "text": "The tool is idempotent, or the call carries an idempotency key",
+            "correct": true,
+            "why": "Right: a retry must not apply the change twice."
+          },
+          {
+            "text": "The client reuses the same JSON-RPC id",
+            "why": "The id must differ; reusing it does not make the server skip the work."
+          },
+          {
+            "text": "The server resumes the stream from the last event",
+            "why": "Resumption was removed in 2026-07-28."
+          }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    {
+      "term": "requestState",
+      "definition": "An opaque, sealed string the server returns in an input_required result and the client echoes on the retry, so the server needs no memory between the two requests."
+    }
+  ],
+  "closing": [
+    "A current MCP exchange is a series of self-describing POSTs: authorise with an audience-bound token, list, call, and when the server needs the user it returns input_required and the client retries with the answers and the sealed state.",
+    "There are no sessions to lose and no streams to resume: a broken request is re-issued, so design mutating tools to be idempotent."
+  ]
+}

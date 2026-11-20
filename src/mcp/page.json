@@ -1,0 +1,80 @@
+{
+  "name": "Model Context Protocol (MCP)",
+  "slug": "model-context-protocol",
+  "sub": "The Model Context Protocol for senior backend and AI engineers: JSON-RPC framing, the 2026-07-28 stateless revision and the 2025 handshake era, stdio and Streamable HTTP, tools, resources and prompts, multi round-trip requests and elicitation, sampling and roots, OAuth 2.1 authorisation, security threats, context bloat and operations. Fifteen concepts, a ten-step lab on an incident-runbook server (every message from a real run on the Python SDK), a session trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F2F4F8; --surface:#FFFFFF; --ink:#141A24; --muted:#556073; --line:#D6DCE6;",
+      "--accent:#1F5FBF; --on-accent:#FFFFFF; --tint:#E2ECFA; --tag:#194D9C;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#10151F; --code-head:#192030; --code-ink:#E2E8F2; --code-dim:#9FAAC0;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151B25; --ink:#E8EDF5; --muted:#9AA6B8; --line:#273040;",
+      "--accent:#7FB0FF; --on-accent:#08224D; --tint:#17284A; --tag:#A9C9FF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B11; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fifteen concepts from the wire protocol to production security: topology, JSON-RPC and the two lifecycle eras, transports, the three server primitives, multi round-trip requests, sampling and roots, OAuth, threats, context bloat, comparisons, versioning, state and operations. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Build an incident-runbook MCP server in ten steps and predict the JSON-RPC exchange before you run it: stdio and logging, resources and templates, tools and annotations, protocol versus tool errors, a prompt, elicitation, sampling, Streamable HTTP with OAuth bearer validation, a probe of the live server, and a LangGraph agent. Everything is printed by the scripts in src/labs/mcp (Python SDK mcp 2.3 and langchain-mcp-adapters); the MCP Inspector was not run.",
+    "quiz": "Twenty questions on roles, JSON-RPC, transports, tools, resources, prompts, elicitation, sampling, OAuth and security. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: a banner on stdout, a missing initialized notification, an unhandled exception, token passthrough, sessions across replicas, a rug pull, a 406, tool poisoning, a header mismatch and 120 tools in context."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the server",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to design, secure and debug an MCP server.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "MCP architect",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One current-spec session over Streamable HTTP: a 401 and the token, server/discover, a tool call that returns input_required for a confirmation, the retry, and recovery from a dropped stream, with notes on how the 2025 handshake and sessions differed. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as principal AI platform engineer: transport, token passthrough, 120 tools, rug pulls, destructive tools, MCP versus A2A, scaling and where model keys live. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

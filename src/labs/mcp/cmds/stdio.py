@@ -1,0 +1,23 @@
+# Step 1: a stdio MCP server. stdout carries the protocol and nothing else; logs go to stderr.
+from wire import Stdio, meta
+print("# modern connection (protocol 2026-07-28): no handshake, every request carries its own _meta")
+s = Stdio(); s.full_responses = True
+s.call({"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": meta()}}, full=True)
+err = s.close()
+print("\n# legacy connection (protocol 2025-11-25): initialize, then notifications/initialized, then requests")
+s = Stdio()
+s.call({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "lab-client", "version": "1.0"}}})
+s.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+print("-> {\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
+m = s.call({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, show=False)
+print("<- tools/list result with %d tools: %s" % (len(m["result"]["tools"]), [t["name"] for t in m["result"]["tools"]]))
+err = s.close()
+print("\nlines on stdout that were not JSON-RPC: %d" % s.nonjson)
+print("stderr (not parsed by the client):")
+for line in err.strip().splitlines(): print("  " + line[24:])
+print("\n# one connection serves one era: a modern request fixes the era, so initialize afterwards is refused")
+s = Stdio()
+s.call({"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": meta()}}, show=False)
+print("-> server/discover (modern) answered; now sending initialize on the same connection")
+s.call({"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "x", "version": "1"}}})
+s.close()
