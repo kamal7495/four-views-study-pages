@@ -145,7 +145,7 @@ footer p{max-width:70ch}
   </section>
 
   <footer>
-    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question sits in a box from 1 to 7. A correct answer moves it up one box and schedules it 1, 3, 7, 14, 30, 90 or 180 days later, except that a right answer you marked Not sure keeps its box, because a lucky guess has not shown you know it; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or higher counts as mastered. The retention figure counts only first tries on cards that had reached the 30-day box. A <em>closed-book audit</em> takes eight cards from one subject that you last answered 30+ days ago, asks you to write an answer before showing the options, and records the score without changing your schedule. Sessions are ordered so neighbouring questions differ in subject and type, which practises telling topics apart. Each session takes everything that is due, plus up to 10 new questions.</p>
+    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question sits in a box from 1 to 7. A correct answer moves it up one box and schedules it 1, 3, 7, 14, 30, 90 or 180 days later, except that a right answer you marked Not sure keeps its box, because a lucky guess has not shown you know it; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or higher counts as mastered. The retention figure counts only first tries on cards that had reached the 30-day box. A <em>closed-book audit</em> takes eight cards from one subject that you last answered 30+ days ago, asks you to write an answer before showing the options, and records the score without changing your schedule. Sessions are ordered so neighbouring questions differ in subject and type, which practises telling topics apart. Each day offers at most 8 new questions and about 25 minutes of review: when the questions due would take longer than that, new ones pause until you have caught up, and a session is sized to the minutes you have left (the time per question is learned from your own pace). <em>Recall first</em> is on by default; turn it off if you want to see the options at once.</p>
     <p><span id="sync-note">Progress is saved in this browser only.</span> <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
   </footer>
 </div>
@@ -156,7 +156,7 @@ footer p{max-width:70ch}
 "use strict";
 var D=JSON.parse(document.getElementById('data').textContent);
 var SUBJ={};D.subjects.forEach(function(s){SUBJ[s.slug]=s;});
-var KEY='four-views-review-v1',INTERVALS=[0,1,3,7,14,30,90,180],MAXBOX=7,MATURE_BOX=5,MIN_N=10,NEW_PER_SESSION=10,MAX_DUE=40;
+var KEY='four-views-review-v1',INTERVALS=[0,1,3,7,14,30,90,180],MAXBOX=7,MATURE_BOX=5,MIN_N=10,NEW_PER_DAY=8,TIME_CAP=25*60,MAX_DUE=40;
 var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
 function $(s){return document.querySelector(s);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -165,7 +165,22 @@ function color(slug){var s=SUBJ[slug];var t=document.documentElement.getAttribut
 function today(){var d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);}
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
-var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=!!ST.recall; ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
+var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=(ST.recall===undefined?true:!!ST.recall);ST.avg=Math.min(120,Math.max(5,+ST.avg||20));ST.day=normDay(ST.day); ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
+function normDay(x){x=x||{};return {d:+x.d||0,newN:Math.max(0,+x.newN||0),secs:Math.max(0,+x.secs||0)};}
+function dayNow(){var t=today();if(!ST.day||ST.day.d!==t)ST.day={d:t,newN:0,secs:0};return ST.day;}
+function mergeDay(a,b){a=normDay(a);b=normDay(b);if(a.d!==b.d)return a.d>b.d?a:b;return {d:a.d,newN:Math.max(a.newN,b.newN),secs:Math.max(a.secs,b.secs)};}
+/* the day's plan: due questions capped by time, new questions capped at 8 a day and paused while the due queue is long */
+function plan(pool,t){
+  var d=dayNow(),dueAll=pool.filter(function(c){return isDue(c,t);}),left=Math.max(0,TIME_CAP-d.secs),byTime=Math.floor(left/ST.avg);
+  var dueN=Math.min(dueAll.length,MAX_DUE,byTime),estMin=Math.round(dueAll.length*ST.avg/60),note='';
+  var nwN=Math.min(pool.filter(isNew).length,Math.max(0,NEW_PER_DAY-d.newN));
+  nwN=Math.min(nwN,Math.max(0,byTime-dueN));
+  if(d.secs>=TIME_CAP){nwN=0;dueN=0;note='Today\'s 25 minutes of review are done. What is left waits for tomorrow.';}
+  else if(dueAll.length*ST.avg>TIME_CAP){nwN=0;note='New questions are paused: about '+estMin+' minutes of reviews are due, more than the 25-minute limit.';}
+  else if(nwN===0&&d.newN>=NEW_PER_DAY)note='You have started '+NEW_PER_DAY+' new questions today, which is the daily limit.';
+  else if(dueN<Math.min(dueAll.length,MAX_DUE))note='This session is sized to the minutes you have left today.';
+  return {due:dueN,dueAll:dueAll.length,nw:nwN,note:note,newToday:d.newN};
+}
 function normStats(x){x=x||{};var o={all:{n:0,ok:0},mature:{n:0,ok:0},cal:{sr:0,sw:0,ur:0,uw:0}};Object.keys(o).forEach(function(g){Object.keys(o[g]).forEach(function(k){o[g][k]=Math.max(0,+((x[g]||{})[k])||0);});});return o;}
 function mergeAudits(a,b){var m={};(a||[]).concat(b||[]).forEach(function(x){if(x&&x.d&&x.s)m[x.d+'|'+x.s]=x;});return Object.keys(m).map(function(k){return m[k];}).sort(function(x,y){return x.d-y.d;}).slice(-24);}
 function mergeStats(a,b){var o=normStats(a);b=normStats(b);Object.keys(o).forEach(function(g){Object.keys(o[g]).forEach(function(k){o[g][k]=Math.max(o[g][k],b[g][k]);});});return o;}
@@ -178,7 +193,7 @@ function push(){
   if(!R.ref)return;
   if(R.writing){R.pending=true;return;}
   R.writing=true;R.pending=false;
-  R.ref.set({v:2,cards:ST.cards,filter:ST.filter||null,stats:ST.stats,audits:ST.audits}).then(function(){
+  R.ref.set({v:2,cards:ST.cards,filter:ST.filter||null,stats:ST.stats,audits:ST.audits,day:ST.day}).then(function(){
     R.writing=false;if(R.pending)push();
   },function(e){
     R.writing=false;
@@ -207,6 +222,7 @@ function connect(){
         if(!ST.filter&&remote.filter)ST.filter=remote.filter;
         var au0=JSON.stringify(ST.audits);ST.audits=mergeAudits(ST.audits,remote.audits);if(JSON.stringify(ST.audits)!==au0||JSON.stringify(mergeAudits([],remote.audits))!==JSON.stringify(ST.audits))changed=true;
         var ms0=JSON.stringify(ST.stats);ST.stats=mergeStats(ST.stats,remote.stats);if(JSON.stringify(ST.stats)!==ms0||JSON.stringify(normStats(remote.stats))!==JSON.stringify(ST.stats))changed=true;
+        var dy0=JSON.stringify(ST.day);ST.day=mergeDay(ST.day,remote.day);if(JSON.stringify(ST.day)!==dy0||JSON.stringify(normDay(remote.day))!==JSON.stringify(ST.day))changed=true;
         R.ref=ref;saveLocal();
         if(changed)push();
         note('Progress syncs to your claude.ai account, so it follows you to any device where you open this page.');
@@ -255,12 +271,12 @@ function renderHome(){
   $('#filters').innerHTML='<button class="chip" data-f="all" aria-pressed="'+all+'">All subjects</button>'+
     D.subjects.map(function(s){var on=!all&&sel.indexOf(s.slug)>=0;
       return '<button class="chip" data-f="'+s.slug+'" aria-pressed="'+on+'" style="--sc:'+color(s.slug)+'"><span class="dot"></span>'+esc(s.name)+'</button>';}).join('');
-  var n=Math.min(due,MAX_DUE)+Math.min(nw,NEW_PER_SESSION);
+  var P=plan(pool,t),n=P.due+P.nw;
   var apool=auditPool();$('#audit').disabled=!apool;$('#audit').title=apool?'Eight cards from '+SUBJ[apool.s].name+' you last saw 30+ days ago; answers are written first, and the result does not change your schedule.':'Needs at least '+AUDIT_MIN+' cards from one subject that you last answered 30+ days ago.';
   $('#recall').setAttribute('aria-pressed',ST.recall?'true':'false');
   $('#start').disabled=n===0;
   $('#start').textContent=n?'Start review ('+plural(n,'question')+')':'Nothing to review';
-  $('#start-hint').textContent=n?(Math.min(due,MAX_DUE)+' due, '+Math.min(nw,NEW_PER_SESSION)+' new'):(pool.length?'All caught up. Come back tomorrow.':'');
+  $('#start-hint').textContent=(n?(P.due+' due, '+P.nw+' new'+(P.dueAll>P.due?' ('+P.dueAll+' due in all)':'')):(P.note?'':(pool.length?'All caught up. Come back tomorrow.':'')))+(P.note?(n?'. ':'')+P.note:'');
   renderShelf();
 }
 $('#audit').addEventListener('click',startAudit);
@@ -344,16 +360,17 @@ function lastAudit(){return ST.audits.length?ST.audits[ST.audits.length-1]:null;
 function startAudit(){
   var a=auditPool();if(!a)return;
   var queue=shuffle(a.cards).slice(0,AUDIT_N);
-  S={queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0,audit:a.s,miss:[]};
+  S={t0:Date.now(),queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0,audit:a.s,miss:[]};
   $('#desk-home').hidden=true;$('#session').hidden=false;renderCard();
 }
 function startSession(){
   var t=today(),pool=D.cards.filter(inFilter);
-  var due=shuffle(pool.filter(function(c){return isDue(c,t);})).sort(function(a,b){return rec(a.id).due-rec(b.id).due;}).slice(0,MAX_DUE);
-  var nw=shuffle(pool.filter(isNew)).slice(0,NEW_PER_SESSION);
+  var P=plan(pool,t);
+  var due=shuffle(pool.filter(function(c){return isDue(c,t);})).sort(function(a,b){return rec(a.id).due-rec(b.id).due;}).slice(0,P.due);
+  var nw=shuffle(pool.filter(isNew)).slice(0,P.nw);
   var queue=interleave(due.concat(nw));
   if(!queue.length)return;
-  S={queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0};
+  S={t0:Date.now(),queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0};
   $('#desk-home').hidden=true;$('#session').hidden=false;renderCard();
 }
 function renderCard(){
@@ -394,7 +411,8 @@ function renderCard(){
 }
 function answer(k){
   var c=S.queue[S.i];if(S.picked!==null)return;
-  S.picked=k;var ok=k===c.a,t=today(),r=rec(c.id)||{box:0,due:t,seen:0,lapses:0};
+  S.picked=k;var ok=k===c.a,t=today(),wasNew=!rec(c.id),r=rec(c.id)||{box:0,due:t,seen:0,lapses:0};
+  if(!S.audit){var dd=dayNow(),el=Math.min(120,Math.max(1,(Date.now()-(S.t0||Date.now()))/1000));dd.secs+=el;if(!S.retry[c.id]){ST.avg=Math.min(120,Math.max(5,ST.avg*0.9+el*0.1));if(wasNew)dd.newN++;}}
   if(S.audit){if(ok)S.right++;else{S.wrong++;S.miss.push(c);}S.lastConf=S.conf;S.lastHeld=false;renderCard();return;}
   if(S.retry[c.id]){ /* second try in the same session: count it, but do not schedule twice */
     if(ok)S.right++;
@@ -430,7 +448,7 @@ $('#session').addEventListener('click',function(e){
   var o=e.target.closest('[data-k]');if(o&&!o.disabled){answer(parseInt(o.getAttribute('data-k'),10));return;}
   var cf=e.target.closest('[data-conf]');if(cf&&S.picked===null){S.conf=S.conf===cf.getAttribute('data-conf')?null:cf.getAttribute('data-conf');renderCard();return;}
   if(e.target.closest('#reveal')){var rn=$('#recall-note');if(S.audit&&rn&&!rn.value.trim()){rn.placeholder='Write something first, even a guess, so the audit measures recall.';rn.focus();return;}S.revealed=true;renderCard();return;}
-  if(e.target.closest('#next')){S.i++;S.picked=null;S.order=null;S.revealed=false;S.conf=null;renderCard();$('#desk').scrollIntoView({block:'start'});return;}
+  if(e.target.closest('#next')){S.i++;S.t0=Date.now();S.picked=null;S.order=null;S.revealed=false;S.conf=null;renderCard();$('#desk').scrollIntoView({block:'start'});return;}
   if(e.target.closest('#stop')||e.target.closest('#home'))stop();
 });
 document.addEventListener('keydown',function(e){
@@ -446,7 +464,7 @@ document.addEventListener('keydown',function(e){
 /* ---------- reset ---------- */
 $('#reset-area').addEventListener('click',function(e){
   if(e.target.id==='reset'){$('#reset-area').innerHTML='<span>Erase all review progress in this browser?</span><button class="btn" id="reset-yes">Erase</button><button class="btn" id="reset-no">Keep it</button>';return;}
-  if(e.target.id==='reset-yes'){ST={cards:{},filter:null,stats:normStats()};save();}
+  if(e.target.id==='reset-yes'){ST={cards:{},filter:null,stats:normStats(),audits:[],recall:ST.recall,avg:ST.avg||20,day:normDay(null)};save();}
   if(e.target.id==='reset-yes'||e.target.id==='reset-no'){$('#reset-area').innerHTML='<button class="btn" id="reset">Reset progress</button>';renderHome();}
 });
 
