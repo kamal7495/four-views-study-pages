@@ -1,0 +1,114 @@
+## chunking
+75 documents, 1975 words; 20 single-hop, 5 exact-lookup and 16 multi-hop questions
+chunking               chunks  dense recall (single)  dense recall (multi)
+1 sentence               170                   10%                    0%
+2 sentences              115                   10%                    0%
+whole doc (4)             75                   95%                    0%
+2 sentences + context    115                  100%                    0%
+
+why: in the plain 2-sentence chunks the regulator sentence starts with 'Its principal regulator is...':
+   It is the parent company of its group. Its principal regulator is the 
+## hybrid
+system                          lookup recall@3   lookup precision@1   multi-hop recall@3
+dense only (top 3)                         100%                  80%                   0%
+BM25 only (top 3)                          100%                 100%                   0%
+hybrid RRF k=60 (top 3)                    100%                  80%                   0%
+hybrid RRF k=1 (top 3)                     100%                  80%                   0%
+hybrid RRF + rerank (top 3)                100%                 100%                   0%
+
+example: Who is the principal regulator of Northbridge Capital?
+  dense: D001#1 (0.59), D013#1 (0.49), D001#2 (0.49)
+  bm25: D001#1 (7.99), D013#1 (7.51), D001#2 (7.26)
+  raw scores are not comparable (cosine 0-1 vs BM25 unbounded), which is why RRF fuses ranks, not scores
+## fusion
+dense cosine scores:  0.07 .. 0.48     BM25 scores: 1.77 .. 18.17
+sum of raw scores lets BM25 move the total about 40 times more than dense does; RRF uses only the ranks (1/(60+rank)), so both lists count the same
+example: Which firm was fined 20 million pounds for market conduct?
+  rank  dense id (score)         bm25 id (score)
+     1  D043#0     (0.40)        D041#0     (17.03)
+     2  D044#0     (0.35)        D044#0     (13.50)
+     3  D041#0     (0.31)        D043#0     (12.59)
+## hnsw
+6,000 vectors, 32 dimensions, M=12, efConstruction=64: built in 8.2 s, 4 layers
+efSearch  recall@10   ms/query
+      10        82%       0.28
+      20        91%       0.38
+      40        96%       0.57
+      80        99%       0.98
+     160       100%       1.71
+brute force exact: 100% recall, 6.06 ms/query
+## hnswfilter
+filter selectivity  results returned (of 10)  recall of the true filtered top 10   [top 10 from the graph, then filter]
+              50%                     5.1                                 51%
+              10%                     1.1                                 11%
+               2%                     0.2                                  2%
+asking the graph for 1,200 candidates (efSearch 1200) before filtering to the 2% subset: recall 100% (filtered search has to widen the candidate list or filter during traversal)
+after tombstoning 50% of the vectors (marked deleted, graph unchanged): 5.2 results per query, recall 52%; rebuild or repair the graph
+## graph
+relations extracted: 99  (Counter({'has_risk': 40, 'regulated_by': 20, 'relies_on': 20, 'subsidiary_of': 14, 'fined_by': 5}))
+distinct company mentions before resolution: 40
+distinct company nodes after resolution:    20  (true companies: 20)
+example mentions of one entity: ['Northbridge Capital', 'Northbridge Capital Ltd']
+without resolution the graph would hold 40 company nodes for 20 real companies: each firm appears under about 2.0 names, so its edges are split across duplicates
+graph traversal (child -> parent -> fined_by) answers 10 of 10 parent-fine questions correctly
+## global
+communities: 3  sizes [14, 4, 2]
+question: Which risk themes dominate across the firms?   truth: [('model risk', 8), ('credit risk', 7), ('conduct risk', 6)]
+naive RAG (top 5 chunks) sees only: [('conduct risk', 4), ('climate risk', 1)] from 5 documents
+GraphRAG global search: map step wrote 3 community summaries; reduce step -> [('model risk', 8), ('credit risk', 7), ('operational risk', 6)]
+local question (one entity) uses entity neighbourhoods instead; global questions use community summaries
+## agent
+single  questions (20): naive single-pass 20/20 correct, agentic 20/20 correct, avg retrieval calls 1.0
+multi   questions (10): naive single-pass 0/10 correct, agentic 10/10 correct, avg retrieval calls 3.0
+
+trace for: Which regulator fined the parent company of Verity Payments?
+   route=multi
+   hop 1: parent of Verity Payments = Northbridge Capital
+   hop 2: fine of Northbridge Capital
+   answer: ECB (expected ECB), 3 retrieval calls
+
+unanswerable question: route=single; grader: unsupported -> corrective retrieval (top 6); grader: unsupported -> corrective retrieval (top 9) -> answer None, stopped after 3 calls (cap 3)
+## cache
+pair type                         similarity (min .. max)
+true paraphrase (should hit)      0.91 .. 0.92   n=5
+different meaning (must miss)     0.38 .. 0.90   n=15
+
+threshold  hits on paraphrases  false hits on different meanings
+     0.50         5 of 5                10 of 15
+     0.60         5 of 5                10 of 15
+     0.70         5 of 5                10 of 15
+     0.80         5 of 5                 5 of 15
+     0.90         5 of 5                 1 of 15
+     0.95         0 of 5                 0 of 15
+closest wrong match (0.90): Who was the principal regulator of Orion Data Services in 2019?
+
+permission scope: two users ask the same question; one may read restricted documents
+cache keyed by question only: user B received analyst A's restricted answer: yes; cache keyed by (question, permission scope): no
+
+prefix cache (provider caches the longest identical prefix, in blocks of 128 tokens):
+prompt = 1800 system + 900 tools + 1200 context + 30 question = 3930 tokens
+  system + tools first, context last           shared prefix  2700 -> cached  2688 tokens, input cost saved  62%
+  timestamp at the top of the system prompt    shared prefix     0 -> cached     0 tokens, input cost saved   0%
+  version string edited at token 1,790         shared prefix  1790 -> cached  1664 tokens, input cost saved  38%
+  tools reordered between requests             shared prefix  1800 -> cached  1792 tokens, input cost saved  41%
+  same prompt, new retrieved context only      shared prefix  2700 -> cached  2688 tokens, input cost saved  62%
+## ragas
+30 questions: 20 single-hop, 10 multi-hop
+pipeline               ctx prec.  ctx recall  faithfulness  answer ok
+naive hybrid, 1 pass         0.67       0.83         1.00       0.67
+agentic loop                 0.61       1.00         1.00       1.00
+naive + guessing reader       0.67       0.83         0.77       0.67
+faithfulness counts an answer as supported only if the regulator appears in the retrieved context; a reader that guesses when evidence is missing is caught by it
+## mismatch
+documents embedded with model A; queries embedded with model A: recall@3 100%
+documents embedded with model A; queries embedded with model B: recall@3 0%
+both models return unit vectors of the same dimension, so nothing raises an error
+## bench
+index: 4,075 documents, 8,115 chunks, 256-dimension vectors (plain Python on one core, so absolute times are far slower than a production engine)
+pipeline                         p50 ms    p99 ms
+dense only                         47.6      52.9
+BM25 only                           0.3       0.8
+hybrid RRF (top 20)                48.2      58.7
+hybrid + rerank (top 3)            48.3      56.0
++ cache (threshold 0.97)            0.0      49.3   hit rate 88% on a stream with 60 distinct questions out of 300
+p99 stays high with a cache because a miss still pays the full path; the cache lowers the median and the cost, not the tail

@@ -1,0 +1,80 @@
+{
+  "name": "RAG Systems",
+  "slug": "rag-systems",
+  "sub": "RAG, GraphRAG and agentic RAG for senior backend and AI engineers: vector indexes, chunking, hybrid search, reranking, knowledge graphs, agent loops, caching, evaluation and permissions. Sixteen concepts, a ten-step lab on a synthetic financial corpus (every number from a real run in plain Python), a latency and cost explorable, an agentic GraphRAG trace, a 20-question quiz and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F2F4F8; --surface:#FFFFFF; --ink:#141A24; --muted:#556073; --line:#D6DCE6;",
+      "--accent:#1F5FBF; --on-accent:#FFFFFF; --tint:#E2ECFA; --tag:#194D9C;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#10151F; --code-head:#192030; --code-ink:#E2E8F2; --code-dim:#9FAAC0;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151B25; --ink:#E8EDF5; --muted:#9AA6B8; --line:#273040;",
+      "--accent:#7FB0FF; --on-accent:#08224D; --tint:#17284A; --tag:#A9C9FF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B11; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Sixteen concepts, from embeddings and HNSW to GraphRAG, agent loops, caching, evaluation and permissions. Each has a plain explanation, an analogy, an Instead-of and Try pair in Python, and a rule of thumb.",
+    "build": "Build a financial and regulatory document pipeline in ten steps: chunking, dense and BM25 with an HNSW index, hybrid RRF with a reranker, a GraphRAG index, community summaries, an agentic loop, semantic and prefix caching, RAGAS-style evaluation and a latency benchmark. The corpus is synthetic and every output is printed by the scripts in src/labs/rag (plain Python, standard library only); the dense model and reranker are lexical stand-ins.",
+    "quiz": "Twenty questions on index parameters, fusion, GraphRAG, agent loops, caching, evaluation and permissions. Pick an answer to see why.",
+    "debug": "Ten failures, eight reproduced in the lab with their real numbers: a cache that leaks, a negation that matches, filtered search that returns nothing, a graph with duplicate nodes, a loop that never stops, an embedding mismatch, a score scale that drowns a retriever and a prompt that never caches. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the app",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the incidents",
+  "verdicts": [
+    "Ready to design and debug a RAG system.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "RAG architect",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "explorable",
+      "key": "explore",
+      "label": "Explore",
+      "after": "build",
+      "json": "explorable.json",
+      "heading": "Explore",
+      "lead": "A latency and cost model for a RAG pipeline: top_k, chunk size, reranker candidates, graph hops and cache hit ratios, against time to first token, p99 and cost per 1,000 queries. Built with the NthView Explorable view."
+    },
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "explore",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One agentic GraphRAG query end to end: cache miss, routing, parallel retrieval, RRF, reranking, a grading loop with one corrective retry, streaming and cache write-back. Built with the NthView Sequence view."
+    }
+  ]
+}

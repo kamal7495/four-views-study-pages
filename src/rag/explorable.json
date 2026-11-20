@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "title": "Latency and cost of a RAG pipeline",
+  "subtitle": "top_k, chunk size, reranker candidates, graph hops and cache hit ratio, as a live model of time to first token, tail latency and cost.",
+  "theme": "lab",
+  "seed": 9,
+  "intro": {
+    "kicker": "RAG explorable",
+    "question": "Which knobs buy accuracy, and what do they cost in latency and tokens?",
+    "body": [
+      "Four short experiments. In each one you **predict** first, then watch the model, then change the inputs yourself.",
+      "The numbers are illustrative (a prefill speed of 20,000 tokens a second, a batched reranker, a graph lookup of 35 ms per hop, $3 per million input tokens and $15 per million output tokens). Replace them with your own measurements; the shape of the trade-offs is what to take away. This model counts time and money, not accuracy: accuracy needs the evals."
+    ]
+  },
+  "model": {
+    "variables": [
+      { "id": "topK", "label": "Chunks sent to the model (top_k)", "min": 1, "max": 20, "default": 5, "step": 1, "format": "int" },
+      { "id": "chunkTok", "label": "Chunk size (tokens)", "min": 100, "max": 1200, "default": 400, "step": 50, "format": "int" },
+      { "id": "rerankN", "label": "Reranker candidates", "min": 0, "max": 100, "default": 30, "step": 5, "format": "int" },
+      { "id": "hops", "label": "Graph hop depth", "min": 0, "max": 3, "default": 1, "step": 1, "format": "int" },
+      { "id": "cacheHit", "label": "Semantic cache hit ratio", "min": 0, "max": 0.9, "default": 0.2, "step": 0.05, "format": "pct" },
+      { "id": "prefixHit", "label": "Prefix cache hit (2,700 tokens)", "min": 0, "max": 1, "default": 0.5, "step": 0.1, "format": "pct" }
+    ],
+    "formulas": [
+      { "id": "cands", "expr": "max(topK, rerankN)" },
+      { "id": "retrieveMs", "expr": "20 + 0.15 * cands" },
+      { "id": "graphMs", "expr": "hops * 35" },
+      { "id": "rerankMs", "expr": "rerankN * (0.8 + chunkTok / 500)", "label": "Rerank time", "format": "int", "unit": "ms" },
+      { "id": "ctxTok", "expr": "topK * chunkTok + hops * 300 + 600", "label": "Context tokens", "format": "compact" },
+      { "id": "promptTok", "expr": "2700 + ctxTok" },
+      { "id": "uncachedTok", "expr": "promptTok - prefixHit * 2700" },
+      { "id": "prefillMs", "expr": "150 + uncachedTok * 0.05" },
+      { "id": "missMs", "expr": "25 + retrieveMs + graphMs + rerankMs + prefillMs", "label": "TTFT on a cache miss", "format": "int", "unit": "ms" },
+      { "id": "ttft", "expr": "cacheHit * 15 + (1 - cacheHit) * missMs", "label": "Average TTFT", "format": "int", "unit": "ms" },
+      { "id": "p99", "expr": "if(cacheHit < 0.99, missMs * 1.6, 15)", "label": "p99 latency", "format": "int", "unit": "ms" },
+      { "id": "inCost", "expr": "(2700 * (1 - prefixHit) + 2700 * prefixHit * 0.1 + ctxTok) * 3 / 1000000" },
+      { "id": "missCost", "expr": "inCost + 250 * 15 / 1000000 + rerankN * 0.00002" },
+      { "id": "cost1k", "expr": "(1 - cacheHit) * 1000 * missCost", "label": "Cost per 1,000 queries", "format": "dp2", "prefix": "$" }
+    ]
+  },
+  "steps": [
+    {
+      "id": "context",
+      "title": "More chunks, bigger chunks: tokens and cost",
+      "kicker": "top_k and chunk size",
+      "body": [
+        "Sending [[topK]] chunks of [[chunkTok]] tokens each gives a context of {ctxTok} tokens. Prefill time grows with every token the model must read before it can start answering, so the average ((TTFT)) is {ttft}, and 1,000 queries cost {cost1k}.",
+        "Context size is the first lever on both latency and cost. More chunks raise the chance the evidence is present, but a long context is slower, dearer and, in the middle, read less reliably."
+      ],
+      "start": { "topK": 5, "chunkTok": 400 },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Time to first token by top_k (miss path)",
+          "x": { "id": "m", "from": "1", "to": "20", "label": "Chunks sent", "format": "int" },
+          "series": [
+            { "label": "TTFT on a miss (ms)", "y": "25 + 20 + 0.15 * max(m, rerankN) + hops * 35 + rerankMs + 150 + (2700 + m * chunkTok + hops * 300 + 600 - prefixHit * 2700) * 0.05", "color": "accent" }
+          ],
+          "marker": "topK",
+          "markerLabel": "now",
+          "yLabel": "ms"
+        },
+        {
+          "kind": "number",
+          "items": [
+            { "label": "Context", "value": "ctxTok", "format": "compact", "unit": "tokens" },
+            { "label": "Cost / 1,000 queries", "value": "cost1k", "format": "dp2", "prefix": "$" }
+          ]
+        }
+      ],
+      "controls": [
+        { "kind": "slider", "var": "topK" },
+        { "kind": "slider", "var": "chunkTok" }
+      ],
+      "predict": {
+        "prompt": "You double top_k from 5 to 10 (chunks stay 400 tokens). The input-token part of the cost per query…",
+        "options": [
+          { "text": "Stays about the same, since the system prompt is fixed", "why": "Only the cached prefix is fixed. The context tokens are new on every query and are billed in full." },
+          { "text": "Rises noticeably, by roughly 35 to 40%", "correct": true, "why": "Context grows from 2,600 to 4,600 tokens and the prompt from about 5,300 to 7,300, so input cost rises by about a third." },
+          { "text": "Doubles exactly", "why": "Only the retrieved context doubles; the system prompt and tools do not." }
+        ],
+        "set": { "topK": "10" },
+        "expect": "ctxTok > 4000",
+        "notice": "With top_k {topK} the context is {ctxTok} tokens, TTFT {ttft} and cost {cost1k} per 1,000 queries. A reranker lets you keep top_k small without losing the evidence."
+      },
+      "takeaway": "Context length drives both latency and cost; send fewer, better chunks."
+    },
+    {
+      "id": "rerank",
+      "title": "Reranker candidates: precision for a price",
+      "kicker": "Reranking",
+      "body": [
+        "The reranker scores [[rerankN]] candidates against the question before the top {topK} go to the model. Each pair costs time that grows with chunk size, so reranking takes {rerankMs} here.",
+        "Reranking 30 candidates costs a few tens of milliseconds and lets you send a short, precise context. Reranking 100 buys little extra recall and costs several times as much."
+      ],
+      "start": { "rerankN": 30, "topK": 5 },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Where the time goes (cache miss)",
+          "format": "int",
+          "horizontal": true,
+          "bars": [
+            { "label": "Retrieve", "value": "retrieveMs", "color": "blue" },
+            { "label": "Rerank", "value": "rerankMs", "color": "violet" },
+            { "label": "Prefill (read prompt)", "value": "prefillMs", "color": "amber" }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            { "label": "Rerank time", "value": "rerankMs", "format": "int", "unit": "ms" },
+            { "label": "TTFT on a miss", "value": "missMs", "format": "int", "unit": "ms" }
+          ]
+        }
+      ],
+      "controls": [
+        { "kind": "slider", "var": "rerankN" },
+        { "kind": "slider", "var": "chunkTok" }
+      ],
+      "predict": {
+        "prompt": "You raise the reranker from 30 to 100 candidates (400-token chunks). The time to first token on a miss rises by about…",
+        "options": [
+          { "text": "A few milliseconds", "why": "Each candidate costs about 1.6 ms here, so 70 more candidates add far more than that." },
+          { "text": "110 ms", "correct": true, "why": "70 more candidates at about 1.6 ms each is about 110 ms, on top of the other stages." },
+          { "text": "It falls, because the context gets better", "why": "A better context can shorten the prompt, but the reranker itself adds time before generation starts." }
+        ],
+        "set": { "rerankN": "100" },
+        "expect": "rerankMs > 150",
+        "notice": "At {rerankN} candidates the reranker takes {rerankMs} and TTFT on a miss is {missMs}. Check the evals before paying for more candidates."
+      },
+      "takeaway": "Rerank enough candidates to find the evidence, then stop; extra candidates cost latency with diminishing recall."
+    },
+    {
+      "id": "hops",
+      "title": "Graph hop depth",
+      "kicker": "GraphRAG",
+      "body": [
+        "Each graph hop is another lookup and brings more facts into the context. At [[hops]] hops the graph adds {graphMs} to the time to first token and about {hops} x 300 tokens of facts to the prompt.",
+        "Multi-hop questions need the second hop, but a hub node with a large fan-out can add many tokens per hop. Bound the depth and the number of nodes per hop."
+      ],
+      "start": { "hops": 1 },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "TTFT on a miss by hop depth",
+          "x": { "id": "h", "from": "0", "to": "3", "label": "Hops", "format": "int" },
+          "series": [
+            { "label": "TTFT on a miss (ms)", "y": "25 + retrieveMs + h * 35 + rerankMs + 150 + (2700 + topK * chunkTok + h * 300 + 600 - prefixHit * 2700) * 0.05", "color": "accent" }
+          ],
+          "marker": "hops",
+          "markerLabel": "now",
+          "yLabel": "ms"
+        },
+        {
+          "kind": "number",
+          "items": [
+            { "label": "Graph time", "value": "graphMs", "format": "int", "unit": "ms" },
+            { "label": "TTFT on a miss", "value": "missMs", "format": "int", "unit": "ms" }
+          ]
+        }
+      ],
+      "controls": [
+        { "kind": "slider", "var": "hops" },
+        { "kind": "slider", "var": "topK" }
+      ],
+      "predict": {
+        "prompt": "You allow three hops instead of one. Roughly how much does the miss-path time to first token grow in this model?",
+        "options": [
+          { "text": "It doubles", "why": "Hops add lookup time and a few hundred tokens each, but the rest of the pipeline stays the same." },
+          { "text": "By about 100 ms", "correct": true, "why": "Two extra hops add 70 ms of lookups plus about 600 tokens of facts to read (30 ms of prefill)." },
+          { "text": "Not at all, since the graph is precomputed", "why": "The index is precomputed, but each query still traverses it and the extra facts must be read by the model." }
+        ],
+        "set": { "hops": "3" },
+        "expect": "graphMs > 90",
+        "notice": "At {hops} hops, graph lookups take {graphMs} and the prompt reaches {promptTok} tokens. Keep the depth to what the questions need."
+      },
+      "takeaway": "Hop depth is a latency and context budget: use the second hop where questions need it, and bound the fan-out."
+    },
+    {
+      "id": "caches",
+      "title": "Caches move the median, not the tail",
+      "kicker": "Semantic and prefix caches",
+      "body": [
+        "A semantic cache with a hit ratio of [[cacheHit]] answers those queries in about 15 ms, so the average time to first token is {ttft} and 1,000 queries cost {cost1k}. A prefix cache hit of [[prefixHit]] on the 2,700-token prefix cuts the prefill and input cost of the misses.",
+        "The p99 is {p99}. A cache miss still pays the whole pipeline, so the tail stays where it was until the hit ratio is almost total. This matches the lab: the median fell to about zero, and p99 did not move."
+      ],
+      "start": { "cacheHit": 0.2, "prefixHit": 0.5 },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Latency by percentile (ms)",
+          "format": "int",
+          "bars": [
+            { "label": "Average TTFT", "value": "ttft", "color": "teal" },
+            { "label": "p99", "value": "p99", "color": "red" }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            { "label": "Average TTFT", "value": "ttft", "format": "int", "unit": "ms" },
+            { "label": "Cost / 1,000 queries", "value": "cost1k", "format": "dp2", "prefix": "$" }
+          ]
+        }
+      ],
+      "controls": [
+        { "kind": "slider", "var": "cacheHit" },
+        { "kind": "slider", "var": "prefixHit" }
+      ],
+      "predict": {
+        "prompt": "The semantic cache hit ratio rises from 20% to 80%. What happens to the p99 latency?",
+        "options": [
+          { "text": "It falls to about a fifth of its value", "why": "That is what happens to the average cost, but p99 is set by the misses, which are unchanged." },
+          { "text": "It barely changes, because the misses still pay the full path", "correct": true, "why": "Four in five queries are now fast, but the slowest 1% are still misses that run the entire pipeline." },
+          { "text": "It rises, since the cache adds a lookup step", "why": "The lookup is milliseconds. The tail does not rise, but it does not fall either." }
+        ],
+        "set": { "cacheHit": "0.8" },
+        "expect": "p99 > 700",
+        "notice": "With a {cacheHit} hit ratio the average TTFT is {ttft} but the p99 is still {p99}. To improve the tail, shrink the miss path: fewer candidates, a shorter context, an ANN index, streaming."
+      },
+      "takeaway": "Caches cut the median and the bill; the tail is set by the miss path."
+    }
+  ],
+  "glossary": [
+    { "term": "TTFT", "definition": "Time to first token: how long the user waits before the answer starts to appear." }
+  ],
+  "wrapUp": {
+    "heading": "What the numbers say",
+    "body": [
+      "Context size drives prefill time and cost, reranking buys precision at a per-candidate price, each graph hop adds a lookup and tokens, and caches lower the median and cost while the tail depends on the miss path.",
+      "Measure each stage on your own stack, then use a model like this to choose what to tune first; use the evals to check that accuracy holds."
+    ],
+    "next": [
+      "In step 1, find the top_k at which the miss-path TTFT passes 600 ms with 400-token chunks.",
+      "In step 2, find the reranker size where rerank time equals prefill time.",
+      "In step 4, find the cache hit ratio at which the cost per 1,000 queries halves."
+    ]
+  }
+}

@@ -18,7 +18,8 @@ var PAGES = [
   { dir: 'english', group: 'Communication', verified: null },
   { dir: 'langgraph', group: 'AI and agents', verified: 'Lab run on langgraph 1.2.23 and mcp 2.3' },
   { dir: 'dsa', group: 'Algorithms and data', verified: 'Lab run on JDK 25, compiled with --release 17' },
-  { dir: 'aipdlc', group: 'AI and agents', verified: 'Lab scripts on synthetic data' }
+  { dir: 'aipdlc', group: 'AI and agents', verified: 'Lab scripts on synthetic data' },
+  { dir: 'rag', group: 'AI and agents', verified: 'Lab run in plain Python on a synthetic corpus' }
 ].map(function (p) {
   var cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', p.dir, 'page.json'), 'utf8'));
   return { slug: cfg.slug, dir: p.dir, file: cfg.slug + '.html', name: cfg.name, group: p.group, verified: p.verified, cfg: cfg };

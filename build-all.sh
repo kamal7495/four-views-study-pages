@@ -7,7 +7,8 @@ NODE="${NODE:-.tools/node/bin/node}"
 src/langgraph/build-data.sh          # data.js for these pages comes from their lab files
 src/dsa/build-data.sh
 src/aipdlc/build-data.sh
-for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa aipdlc; do
+src/rag/build-data.sh
+for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa aipdlc rag; do
   "$NODE" src/engine/build-page.js "$d"
 done
 "$NODE" src/hub/build.js            # index.html + src/hub/out/four-views-library.html (run last: it reads the pages)

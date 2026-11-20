@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "title": "One agentic GraphRAG query",
+  "subtitle": "A question that needs a hop and a corpus-wide view: cache miss, routing and decomposition, parallel vector and graph retrieval, RRF, reranking, a grading loop with one corrective retry, streaming, and cache write-back. Facts match the lab corpus; timings are illustrative.",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "client",
+      "name": "Client"
+    },
+    {
+      "id": "agent",
+      "name": "Agent service"
+    },
+    {
+      "id": "data",
+      "name": "Retrieval stores"
+    },
+    {
+      "id": "models",
+      "name": "Models"
+    }
+  ],
+  "participants": [
+    {
+      "id": "user",
+      "name": "Analyst",
+      "role": "asks in the UI",
+      "kind": "person",
+      "zone": "client"
+    },
+    {
+      "id": "agent",
+      "name": "Orchestrator",
+      "role": "router, planner, grader loop",
+      "kind": "service",
+      "zone": "agent"
+    },
+    {
+      "id": "cache",
+      "name": "Semantic cache",
+      "role": "scoped by user and index version",
+      "kind": "database",
+      "zone": "agent"
+    },
+    {
+      "id": "vec",
+      "name": "Hybrid index",
+      "role": "dense + BM25 over chunks",
+      "kind": "database",
+      "zone": "data"
+    },
+    {
+      "id": "graph",
+      "name": "Knowledge graph",
+      "role": "entities, relations, community summaries",
+      "kind": "database",
+      "zone": "data"
+    },
+    {
+      "id": "rerank",
+      "name": "Reranker",
+      "role": "cross-encoder",
+      "kind": "service",
+      "zone": "models"
+    },
+    {
+      "id": "llm",
+      "name": "LLM",
+      "role": "writes and grades",
+      "kind": "service",
+      "zone": "models"
+    }
+  ],
+  "channels": [
+    {
+      "id": "ui",
+      "name": "User interface",
+      "color": "blue"
+    },
+    {
+      "id": "search",
+      "name": "Retrieval call",
+      "color": "teal"
+    },
+    {
+      "id": "model",
+      "name": "Model call",
+      "color": "violet"
+    },
+    {
+      "id": "cachech",
+      "name": "Cache read or write",
+      "color": "pink"
+    }
+  ],
+  "steps": [
+    {
+      "from": "user",
+      "to": "agent",
+      "channel": "ui",
+      "payload": "question",
+      "title": "The analyst asks a two-part question",
+      "wire": "\"Which regulator fined the parent of Verity Payments, and which risk themes dominate across the group's firms?\"\nuser: analyst-A   scope: restricted-read   index_version: 2026-11-01",
+      "why": "Part one is a two-hop lookup (child, parent, fine). Part two is a corpus-wide aggregation. One retrieval pass cannot serve both.",
+      "holds": {
+        "user": {
+          "add": [
+            "question"
+          ]
+        }
+      }
+    },
+    {
+      "from": "agent",
+      "to": "cache",
+      "channel": "cachech",
+      "payload": "lookup",
+      "title": "Look in the semantic cache",
+      "wire": "key = (embed(question), scope_hash(restricted-read), index_version 2026-11-01)\nnearest stored question: similarity 0.62  (threshold 0.92)  ->  MISS",
+      "why": "The key includes the permission scope and the index version, so one user's answer is never replayed to another and an index rebuild invalidates old answers.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is the permission scope part of the cache key?",
+        "options": [
+          {
+            "text": "A key made only of the question would replay one user's answer to another who may not see it",
+            "correct": true,
+            "why": "Right. In the lab a question-only key gave analyst A's restricted answer to user B."
+          },
+          {
+            "text": "It makes the embedding more accurate for that user",
+            "why": "The scope does not change the embedding. It changes which cached answers are eligible."
+          },
+          {
+            "text": "It speeds up the similarity search",
+            "why": "It may narrow the search slightly, but the reason is correctness, not speed."
+          }
+        ]
+      }
+    },
+    {
+      "from": "agent",
+      "to": "llm",
+      "channel": "model",
+      "payload": "classify + decompose",
+      "title": "Route and decompose the question",
+      "wire": "router -> multi_hop + global\nplan:\n  Q1  parent of \"Verity Payments\"            (graph hop)\n  Q2  \"fined by which regulator\" for Q1.answer (hybrid retrieval)\n  Q3  dominant risk themes across the group     (global search)",
+      "why": "A small, cheap model classifies and plans. The plan is logged, because a wrong route looks like a wrong answer.",
+      "holds": {
+        "agent": {
+          "add": [
+            "plan: Q1, Q2, Q3"
+          ]
+        }
+      }
+    },
+    {
+      "from": "agent",
+      "to": "graph",
+      "channel": "search",
+      "payload": "hop: parent of Verity",
+      "title": "Hop 1: find the parent in the graph",
+      "wire": "MATCH (v {name: \"Verity Payments\"})-[:SUBSIDIARY_OF]->(p) RETURN p.name, p.source_doc\n->  Northbridge Capital   (source D013)",
+      "why": "Entity resolution made \"Verity Payments\", \"Verity Payments Ltd\" and \"VERITY PAYMENTS\" one node, so the traversal finds the edge.",
+      "holds": {
+        "agent": {
+          "add": [
+            "Q1 = Northbridge Capital"
+          ]
+        }
+      }
+    },
+    {
+      "from": "agent",
+      "to": "vec",
+      "channel": "search",
+      "payload": "dense + BM25 (parallel)",
+      "title": "Hop 2 and a global view, in parallel",
+      "wire": "dense:  \"Northbridge Capital was fined by which regulator in 2025\"  top 20  (ef_search 80)\nbm25:   same query                                                      top 20\n(parallel) graph global search: map over 3 community summaries",
+      "why": "The branches are independent, so latency is the slowest one, not the sum. The dense search is filtered by the caller's entitlements inside the search.",
+      "holds": {
+        "vec": {
+          "add": [
+            "20 dense + 20 BM25 candidates"
+          ]
+        }
+      }
+    },
+    {
+      "from": "graph",
+      "to": "agent",
+      "kind": "return",
+      "channel": "search",
+      "payload": "community partials",
+      "title": "The global branch returns partial answers",
+      "wire": "map: community 1 (14 firms) -> model risk 5, credit risk 4 ...\n     community 2 (4 firms)  -> conduct risk 2 ...\n     community 3 (2 firms)  -> ...\nreduce: model 8, credit 7, conduct 6",
+      "why": "Each community summary produced a partial count; the reduce step combined them. Top-5 chunk retrieval would have seen only a handful of documents.",
+      "holds": {
+        "agent": {
+          "add": [
+            "Q3 = model 8, credit 7, conduct 6"
+          ]
+        }
+      }
+    },
+    {
+      "from": "vec",
+      "to": "agent",
+      "kind": "return",
+      "channel": "search",
+      "payload": "RRF fused top 20",
+      "title": "Fuse the two lists with RRF",
+      "wire": "score(chunk) = sum over lists of 1 / (60 + rank)\nfused top 20: D041#0, D044#0, D043#0, ...\nraw scores were not compared: BM25 spans about 40 times the range of cosine",
+      "why": "RRF uses ranks, so the two retrievers count equally without score calibration.",
+      "holds": {
+        "agent": {
+          "add": [
+            "20 fused candidates"
+          ]
+        }
+      }
+    },
+    {
+      "from": "agent",
+      "to": "rerank",
+      "channel": "search",
+      "payload": "20 pairs",
+      "title": "Rerank the candidates",
+      "wire": "cross_encoder([(question, chunk_1) ... (question, chunk_20)])\n-> keep 3: D041#0 \"[Northbridge Capital] In 2025 the ECB fined ...\", D044#0, D043#0",
+      "why": "The cross-encoder reads the question and each chunk together and puts the precise evidence first. Only 3 chunks go forward, keeping the context short."
+    },
+    {
+      "from": "agent",
+      "to": "llm",
+      "channel": "model",
+      "payload": "grade evidence",
+      "title": "Grade the evidence before answering",
+      "wire": "grader prompt: \"Does the context support an answer to Q2? yes / no\"\ncontext holds: a 2025 notice naming a regulator, but for a different company  ->  NO",
+      "why": "The first retrieval returned a similar notice for another firm. The grader rejects it instead of letting the generator guess.",
+      "check": {
+        "type": "who",
+        "answer": "agent",
+        "why": "The orchestrator sends the grading request; the model only returns a verdict, and the orchestrator decides whether to retry."
+      }
+    },
+    {
+      "from": "agent",
+      "to": "vec",
+      "channel": "search",
+      "payload": "corrective retry",
+      "title": "Corrective retrieval: rewrite and widen",
+      "wire": "attempt 2 of max 3:  query = \"enforcement notice fine Northbridge Capital ECB 2025\",  k = 6\n-> D041#0 \"[Northbridge Capital] In 2025 the ECB fined Northbridge Capital 8 million pounds ...\"",
+      "why": "One corrective attempt found the right notice. The loop is capped (a question with no answer must stop and abstain) and the attempt is logged.",
+      "holds": {
+        "agent": {
+          "add": [
+            "Q2 evidence: D041#0"
+          ]
+        }
+      }
+    },
+    {
+      "from": "agent",
+      "to": "llm",
+      "channel": "model",
+      "payload": "grade again: yes",
+      "title": "The grader accepts the evidence",
+      "wire": "grader: context supports \"ECB fined Northbridge Capital\"  ->  YES\nfaithfulness check queued for the final answer",
+      "why": "The loop exits on a supported answer or on the cap. Both exits are explicit."
+    },
+    {
+      "from": "agent",
+      "to": "llm",
+      "channel": "model",
+      "payload": "generate (stream)",
+      "title": "Generate the answer, streaming",
+      "wire": "prompt = [system + tools (cached prefix, 2,700 tokens)] [Q1, Q2 evidence, Q3 counts] [question]\nstream: \"The ECB fined Northbridge Capital, the parent of Verity Payments. Across the firms, the dominant risk themes are ...\"",
+      "why": "The stable prefix comes first so the provider's prefix cache applies. The first tokens reach the user before the whole answer is done."
+    },
+    {
+      "from": "agent",
+      "to": "user",
+      "kind": "return",
+      "channel": "ui",
+      "payload": "answer + citations",
+      "title": "Stream the answer with citations",
+      "wire": "\"The ECB fined Northbridge Capital [D041#0], the parent of Verity Payments [D013#1]. Dominant risk themes: model risk (8 firms), credit risk (7), conduct risk (6) [community summaries 1-3].\"",
+      "why": "Every claim carries its source id, so the analyst can verify it in one click. The faithfulness check verifies each cited claim is in the context.",
+      "holds": {
+        "user": {
+          "add": [
+            "answer with citations"
+          ]
+        }
+      }
+    },
+    {
+      "from": "agent",
+      "to": "cache",
+      "channel": "cachech",
+      "payload": "write-back",
+      "title": "Write the answer back to the cache",
+      "wire": "put(key = (embed(question), scope_hash, index_version), value = answer, ttl = 24 h, sources = [D041#0, D013#1, communities 1-3])\nonly cached because: faithfulness passed, no negation or date in the question",
+      "why": "The write is scoped, has a time limit and a source list so it can be invalidated when a source document changes. Risky questions (negations, dates) are skipped."
+    }
+  ],
+  "fragments": [
+    {
+      "kind": "group",
+      "label": "The grading loop",
+      "summary": "The grader rejects the first evidence, one corrective retry finds the right notice, and the grader accepts it.",
+      "start": 8,
+      "end": 10,
+      "collapsed": false
+    }
+  ],
+  "closing": [
+    "One question used five techniques: a scoped semantic cache, routing and decomposition, graph hops and community summaries, hybrid search with RRF and a reranker, and a capped grading loop. Streaming and a prefix-cached prompt kept the wait short.",
+    "In an interview, say the order: cache check, route, retrieve in parallel, fuse and rerank, grade with a cap, stream with citations, write back with scope."
+  ]
+}
