@@ -41,16 +41,18 @@
     var p2=playMCQ('v-quiz',function(opts,n){return opts.filter(function(o){return o.querySelector('.txt').textContent===p1.correct[n];})[0]||opts[0];});
     out.quizScoreAllCorrect=p2.score;
     // Debug
-    go('debug');out.debugVisible=visibleView();
-    var d1=playMCQ('v-debug');out.debugCount=d1.count;out.debugScoreFirstPass=d1.score;
-    q('#v-debug [data-restart]').click();
-    var d2=playMCQ('v-debug',function(opts,n){return opts.filter(function(o){return o.querySelector('.txt').textContent===d1.correct[n];})[0]||opts[0];});
+    var DK=['debug','game','cases'].filter(function(k){return q('#v-'+k);})[0]||'debug';   // the debug view's key differs on some pages (cyber: game)
+    go(DK);out.debugVisible=visibleView();
+    var d1=playMCQ('v-'+DK);out.debugCount=d1.count;out.debugScoreFirstPass=d1.score;
+    q('#v-'+DK+' [data-restart]').click();
+    var d2=playMCQ('v-'+DK,function(opts,n){return opts.filter(function(o){return o.querySelector('.txt').textContent===d1.correct[n];})[0]||opts[0];});
     out.debugScoreAllCorrect=d2.score;
-    out.debugRank=(q('#v-debug .score + p')||{}).textContent;
+    out.debugRank=(q('#v-'+DK+' .score + p')||{}).textContent;
     // Stray markup scan over all rendered text (re-render every build step for coverage)
     function prose(el){var c=el.cloneNode(true);[].slice.call(c.querySelectorAll('pre')).forEach(function(p){p.remove();});return c.textContent;} /* code blocks may legitimately contain ]] or ${ */
     go('build');var all='';qa('#v-build [data-step]').forEach(function(b,k){q('#v-build [data-step="'+k+'"]').click();all+=prose(q('#v-build'));});
     all+=prose(q('#v-learn'));
+    all=all.replace(/undefined steps/g,'');   /* Cucumber's own term for steps without a definition is not leaked JavaScript */
     var bad=[];[/\[\[/, /\]\]/, /\bundefined\b/, /\bNaN\b/, /\$\{/, /<\/?(span|code|mark)/].forEach(function(re){var m=all.match(re);if(m)bad.push(re+': ...'+all.substr(Math.max(0,m.index-40),90).replace(/\n/g,' ')+'...');});
     out.strayMarkup=bad;
     out.errors=R.errors;out.notes=R.notes;
