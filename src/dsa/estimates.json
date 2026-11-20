@@ -1,0 +1,10 @@
+{
+ "0": {
+  "q": "1,000 lookups with ArrayList.indexOf in a 1,000,000-element list: each scans about half the list. How many comparisons in total, and how long at about 1 ns each?",
+  "a": "1,000 x 500,000 = 5 x 10^8 comparisons, about 0.5 s at 1 ns. The lab measured about 185 ms, roughly 0.4 ns per element: the order of magnitude is right, and the constant is what a tight loop over contiguous memory changes."
+ },
+ "3": {
+  "q": "Top 5 of 100,000 symbols: roughly how many steps does a bounded heap need, against a full sort?",
+  "a": "About 100,000 x log2(5) = 230,000 heap steps against 100,000 x log2(100,000) = 1.7 million comparisons for a sort: about 7 times fewer. The lab measured 11 ms against 24 ms, only about 2x, because one-run timings include JIT warm-up."
+ }
+}

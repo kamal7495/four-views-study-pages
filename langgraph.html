@@ -136,12 +136,21 @@ a{color:var(--tag)}
 .nv-host .nthview-dtools{top:calc(env(safe-area-inset-top,0px) + 49px)!important}
 
 @media (prefers-reduced-motion:no-preference){.meter i{transition:width .25s ease}}
+.level{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.level .lvl-h{font:13px var(--font-body);color:var(--muted)}
+.gate{border:1px dashed var(--line);border-radius:8px;padding:12px 14px;margin:14px 0;max-width:66ch}
+.gate textarea{width:100%;min-height:84px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical;margin:8px 0}
+.gate .res{margin-top:8px;font-size:14px}
+details.codewrap>summary,details.analogy-d>summary{cursor:pointer;font:600 14px var(--font-body);margin:10px 0}
+.mine-note{background:var(--tint);border-radius:8px;padding:10px 12px;margin:10px 0;max-width:66ch}
+.parsons{padding:0;margin:8px 0}.parsons li{list-style:none;display:flex;gap:8px;align-items:center;margin:4px 0}.parsons pre{margin:0;flex:1;white-space:pre-wrap;font:13px/1.45 var(--font-mono);background:var(--code-bg);color:var(--code-ink);padding:6px 10px;border-radius:6px}
+.parsons .mv{flex:0 0 auto;min-height:32px;padding:2px 9px;font-size:13px}
 </style>
 
 <a class="skip" href="#main">Skip to content</a>
 <header class="hero wrap">
   <h1>LangGraph in Six Views</h1>
   <p class="sub">LangGraph 1.2 for senior backend and AI engineers: stateful graphs, reducers, Command and Send, checkpoints, interrupts, memory, streaming and multi-agent design. Fifteen concepts, a ten-step lab that builds an incident-triage agent (every output from a real run), a flow of one interrupt, eight design decisions, a 20-question quiz and ten production bugs.</p>
+  <div class="level" role="group" aria-label="Level"><span class="lvl-h">Level</span><button class="chip" data-lv="x" aria-pressed="true">Experienced</button><button class="chip" data-lv="l" aria-pressed="false">Learning</button><span class="lvl-h" id="level-hint"></span></div>
 </header>
 <div id="sentinel"></div>
 <div class="top">
@@ -4914,6 +4923,10 @@ g.add_node("inc", inc)`,
  exp:`A [[goto]] that matches no node is not an exception: the runtime logs a warning and ignores it, so the run just ends. Type the return as [[Command[Literal["inc", "__end__"]]]] and pass [[destinations=]] so a typo is caught when you draw or test the graph.`}
 ];
 
+/* ---------- level: scaffolds help novices and hurt experts (expertise reversal) ---------- */
+var LV='x';try{LV=localStorage.getItem('sv-level')==='l'?'l':'x';}catch(e){}
+function paintLevel(){document.querySelectorAll('[data-lv]').forEach(function(b){var on=b.getAttribute('data-lv')===LV;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});var h=document.getElementById('level-hint');if(h)h.textContent=LV==='x'?'Analogies fold away. In the Lab you predict first, explain in your own words, and can write each file from memory.':'Everything is shown up front, with an optional line-ordering exercise in each Lab step.';}
+
 /* ---------- LEARN view ---------- */
 function conceptHTML(c,i){
   var h='<article class="concept" id="c-'+c.id+'"><div class="eyebrow">Concept '+(i+1)+' of '+CONCEPTS.length+(c.domain?' · '+esc(c.domain):'')+'</div><h3>'+esc(c.title)+'</h3>';
@@ -4922,7 +4935,7 @@ function conceptHTML(c,i){
   if(c.steps)h+='<ol class="steps">'+c.steps.map(function(t){return '<li>'+inl(t)+'</li>';}).join('')+'</ol>';
   (c.after||[]).forEach(function(p){h+='<p>'+inl(p)+'</p>';});
   if(c.pairs)h+='<div class="pairs">'+c.pairs.map(function(p){return '<div class="pair"><div class="row2"><span class="lab">Instead of</span><span class="bad">'+tx(p[0])+'</span></div><div class="row2"><span class="lab">Try</span><span class="good">'+tx(p[1])+'</span></div><p class="why">'+inl(p[2])+'</p></div>';}).join('')+'</div>';
-  if(c.analogy)h+='<div class="analogy"><span class="tag">'+esc(CFG.tags.analogy)+'</span>'+inl(c.analogy)+'</div>';
+  if(c.analogy)h+=LV==='x'?'<details class="analogy-d"><summary>'+esc(CFG.tags.analogy)+'</summary><div class="analogy">'+inl(c.analogy)+'</div></details>':'<div class="analogy"><span class="tag">'+esc(CFG.tags.analogy)+'</span>'+inl(c.analogy)+'</div>';
   (c.codes||[]).forEach(function(x){h+=codeBlock(x.file,x.code,x.lang);});
   if(c.fin)h+='<div class="fin"><span class="tag">'+esc(CFG.tags.fin)+'</span>'+inl(c.fin)+'</div>';
   if(c.say)h+='<div class="say"><span class="tag">'+esc(CFG.tags.say)+'</span>'+inl(c.say)+'</div>';
@@ -4934,6 +4947,7 @@ function renderLearn(){
    '<nav class="chips" aria-label="Jump to a concept">'+CONCEPTS.map(function(c){return '<button class="chip" data-jump="'+c.id+'">'+esc(c.short)+'</button>';}).join('')+'</nav>'+
    CONCEPTS.map(conceptHTML).join('')+
    '<div class="row"><a class="btn primary" href="#build">'+esc(CFG.learnButton)+'</a></div>';
+  if(el._b)return;el._b=1;
   el.addEventListener('click',function(e){
     var b=e.target.closest('[data-jump]');if(!b)return;
     var t=document.getElementById('c-'+b.getAttribute('data-jump'));
@@ -4942,7 +4956,11 @@ function renderLearn(){
 }
 
 /* ---------- BUILD view ---------- */
-var B={i:0,seen:{0:true}};
+var B={i:0,seen:{0:true},p:{}};
+function nlines(t){return String(t).split('\n').map(function(x){return x.replace(/\s+/g,' ').trim();}).filter(function(x){return x.length>3&&!/^(\/\/|#|\*|\/\*|--)/.test(x);});}
+function memFile(s){return (s.files||[]).filter(function(x){return nlines(x.code).length>=4&&x.lang!=='sh';})[0]||null;}
+function parsonsOf(s){var f=memFile(s);if(!f)return null;var ls=f.code.split('\n').filter(function(l){return l.trim();}),st=0;while(st<ls.length-6&&/^\s*(\/\/|#|\/\*|\*|import |package |--)/.test(ls[st]))st++;var blk=ls.slice(st,st+7);return blk.length>=5?{name:f.name,lines:blk}:null;}
+function scramble(n,seed){var a=[],i;for(i=0;i<n;i++)a.push(i);var x=seed*2654435761>>>0,tries=0;do{for(i=n-1;i>0;i--){x=(x*1664525+1013904223)>>>0;var j=x%(i+1),t=a[i];a[i]=a[j];a[j]=t;}tries++;}while(a.every(function(v,k){return v===k;})&&tries<5);return a;}
 function renderBuild(){
   var el=$('#v-build'),s=STEPS[B.i],last=B.i===STEPS.length-1;
   var h='<header class="sec-head"><h2>'+esc(CFG.buildHeading)+'</h2><p class="lead">'+esc(CFG.leads.build)+'</p></header>';
@@ -4951,16 +4969,46 @@ function renderBuild(){
     return '<button class="'+cls+'" data-step="'+k+'" aria-label="Step '+(k+1)+': '+esc(x.title)+'"'+(k===B.i?' aria-current="step"':'')+'>'+(k+1)+'</button>';
   }).join('')+'</nav>';
   h+='<article id="b-panel" class="scroll-anchor"><div class="eyebrow">Step '+(B.i+1)+' of '+STEPS.length+'</div><h3>'+esc(s.title)+'</h3><p>'+inl(s.what)+'</p>';
-  (s.files||[]).forEach(function(f){h+=codeBlock(f.name,f.code,f.lang);});
-  (s.versions||[]).forEach(function(f){h+=textFig(f.label,f.text);});
-  h+='<div class="analogy"><span class="tag">'+esc(CFG.hoodTag||'Under the hood')+'</span>'+inl(s.hood)+'</div>';
-  if(s.run)h+=s.run.label?textFig(s.run.label,s.run.cmd):codeBlock(CFG.terminalCaption,s.run.cmd,'sh');
+  var P=B.p[B.i]=B.p[B.i]||{},fh='',own=function(t){return '<div class="mine-note"><span class="tag">Your words</span> '+esc(t)+'</div>';};
+  (s.files||[]).forEach(function(f){fh+=codeBlock(f.name,f.code,f.lang);});
+  var runH=s.run?(s.run.label?textFig(s.run.label,s.run.cmd):codeBlock(CFG.terminalCaption,s.run.cmd,'sh')):'',hoodH='<div class="analogy"><span class="tag">'+esc(CFG.hoodTag||'Under the hood')+'</span>'+inl(s.hood)+'</div>';
+  if(LV==='x'){
+    var mf=memFile(s);
+    if(mf){h+='<div class="gate"><span class="tag">Closed-book build</span><p style="margin:6px 0 0">Optional: write <code>'+esc(mf.name)+'</code> from memory, then compare it with the real code. Producing it first is what makes it stick.</p><textarea id="mem-in" placeholder="Your version">'+esc(P.memDraft||'')+'</textarea><button class="btn" data-act="mem">Compare with the real code</button>'+(P.memRes?'<div class="res">'+P.memRes+'</div>':'')+'</div>';}
+    if(s.files&&s.files.length)h+='<details class="codewrap"'+(P.codeOpen||P.memRes?' open':'')+'><summary>Code for this step ('+s.files.length+' file'+(s.files.length===1?'':'s')+')</summary>'+fh+'</details>';
+    (s.versions||[]).forEach(function(f){h+=textFig(f.label,f.text);});
+    var est=s.estimate;
+    if(s.run&&!P.predDone){h+='<div class="gate"><span class="tag">'+(est?'Back-of-envelope':'Predict')+'</span><p style="margin:6px 0 0">'+(est?inl(est.q):'Before you look at the output: what will it show, and why? One or two lines is enough.')+'</p><textarea id="pred-in" placeholder="Your answer">'+esc(P.predDraft||'')+'</textarea><button class="btn primary" data-act="pred">Reveal the output</button></div>';}
+    else{
+      if(s.run){if(P.pred)h+=own(P.pred);if(est)h+='<div class="analogy"><span class="tag">Worked estimate</span>'+inl(est.a)+'</div>';h+=runH;}
+      if(!P.exDone){h+='<div class="gate"><span class="tag">Explain it</span><p style="margin:6px 0 0">In your own words: what is happening in this step, and why does it matter? Then compare with the explanation.</p><textarea id="ex-in" placeholder="Your explanation">'+esc(P.exDraft||'')+'</textarea><button class="btn primary" data-act="ex">Show the explanation</button></div>';}
+      else{h+=own(P.ex)+hoodH;}
+    }
+  }else{
+    h+=fh;(s.versions||[]).forEach(function(f){h+=textFig(f.label,f.text);});
+    if(s.estimate)h+='<div class="analogy"><span class="tag">Worked estimate</span>'+inl(s.estimate.q)+' '+inl(s.estimate.a)+'</div>';
+    h+=hoodH+runH;
+    var pz=parsonsOf(s);
+    if(pz){if(!P.par)P.par={o:scramble(pz.lines.length,B.i+1),done:false};
+      h+='<div class="gate"><span class="tag">Put the lines in order</span><p style="margin:6px 0 0">Optional: these lines of <code>'+esc(pz.name)+'</code> are shuffled. Move them into the order the step uses. The original order is the answer here, though another order can also work.</p><ol class="parsons">'+P.par.o.map(function(li,k){return '<li><button class="btn mv" data-act="up" data-k="'+k+'" aria-label="Move up"'+(k===0?' disabled':'')+'>&#9650;</button><button class="btn mv" data-act="down" data-k="'+k+'" aria-label="Move down"'+(k===P.par.o.length-1?' disabled':'')+'>&#9660;</button><pre>'+esc(pz.lines[li])+'</pre></li>';}).join('')+'</ol><button class="btn" data-act="parcheck">Check the order</button> <button class="btn" data-act="parshow">Show the original</button>'+(P.par.msg?'<div class="res">'+P.par.msg+'</div>':'')+'</div>';}
+  }
   h+='</article><div class="pager"><button class="btn" data-dir="-1"'+(B.i===0?' disabled':'')+'>Back</button>'+
      (last?'<a class="btn primary" href="#quiz">Take the quiz</a>':'<button class="btn primary" data-dir="1">Next step</button>')+'</div>';
   el.innerHTML=h;
 }
 function bindBuild(){
   $('#v-build').addEventListener('click',function(e){
+    var ac=e.target.closest('[data-act]');
+    if(ac){var P=B.p[B.i]=B.p[B.i]||{},a=ac.getAttribute('data-act'),s=STEPS[B.i];
+      ['pred','ex','mem'].forEach(function(k){var t=$('#'+k+'-in');if(t)P[k+'Draft']=t.value;});
+      if(a==='pred'){if((P.predDraft||'').trim().length<5){$('#pred-in').placeholder='Write something first, even a guess.';$('#pred-in').focus();return;}P.pred=P.predDraft.trim();P.predDone=true;}
+      else if(a==='ex'){if((P.exDraft||'').trim().length<10){$('#ex-in').placeholder='Write a sentence or two first.';$('#ex-in').focus();return;}P.ex=P.exDraft.trim();P.exDone=true;}
+      else if(a==='mem'){var mf=memFile(s),mine=nlines(P.memDraft||''),real=nlines(mf.code),rs={};real.forEach(function(x){rs[x]=1;});var hit=mine.filter(function(x){return rs[x];}),got={};hit.forEach(function(x){got[x]=1;});var miss=real.filter(function(x){return !got[x];});
+        P.memRes=mine.length<2?'Write a few lines first.':'You wrote <strong>'+Object.keys(got).length+' of '+real.length+'</strong> of the real lines exactly (spacing ignored); '+(mine.length-hit.length)+' of yours differ, and may still be valid. '+(miss.length?'Missing: <code>'+miss.slice(0,6).map(esc).join('</code>, <code>')+'</code>'+(miss.length>6?' and '+(miss.length-6)+' more':'')+'.':'Nothing missing.');P.codeOpen=true;}
+      else if(a==='up'||a==='down'){var k=parseInt(ac.getAttribute('data-k'),10),o=P.par.o,j=a==='up'?k-1:k+1;if(j>=0&&j<o.length){var t=o[k];o[k]=o[j];o[j]=t;}P.par.msg='';}
+      else if(a==='parcheck'){var ok=P.par.o.filter(function(v,k){return v===k;}).length;P.par.msg=ok===P.par.o.length?'In the original order.':ok+' of '+P.par.o.length+' lines are where the step puts them. Another order can be valid; compare with the code above.';}
+      else if(a==='parshow'){P.par.o=P.par.o.map(function(v,k){return k;});P.par.msg='This is the order the step uses.';}
+      renderBuild();return;}
     var st=e.target.closest('[data-step]'),dr=e.target.closest('[data-dir]'),n=null;
     if(st)n=parseInt(st.getAttribute('data-step'),10);
     else if(dr)n=B.i+parseInt(dr.getAttribute('data-dir'),10);
@@ -5089,6 +5137,7 @@ $('.tabs').addEventListener('keydown',function(e){
 });
 
 startQuiz();startDebug();
+paintLevel();document.addEventListener('click',function(e){var b=e.target.closest('[data-lv]');if(!b)return;LV=b.getAttribute('data-lv');try{localStorage.setItem('sv-level',LV);}catch(x){}paintLevel();renderLearn();renderBuild();});
 renderLearn();renderBuild();renderQuiz();renderDebug();
 bindBuild();bindQuiz();bindDebug();
 window.addEventListener('hashchange',route);

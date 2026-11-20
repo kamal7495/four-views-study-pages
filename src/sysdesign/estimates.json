@@ -1,0 +1,10 @@
+{
+ "3": {
+  "q": "2,000 reads, 90% of them from 100 hot agreements. With a cache-aside cache that starts empty, what hit ratio can you expect at best?",
+  "a": "1,800 hot reads, of which the first read of each of 100 agreements misses, so 1,700 hits out of 2,000 = 85%. The lab got 85% and 302 database queries (100 hot misses plus about 200 cold reads)."
+ },
+ "9": {
+  "q": "5 connections, 50 concurrent requests, each holding a connection for a 300 ms remote call. If nobody gave up, how long would all 50 take? What happens with a 1-second pool timeout?",
+  "a": "50 / 5 = 10 rounds x 300 ms = 3 seconds. With a 1-second timeout only about the first 3 rounds get a connection in time: the lab served 16 and timed out 34 (1,306 ms). Making the call before taking the connection took about 314 ms."
+ }
+}

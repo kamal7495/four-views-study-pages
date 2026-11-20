@@ -1,0 +1,6 @@
+{
+ "7": {
+  "q": "A 3,930-token prompt starts with 2,700 tokens that never change. The provider caches the longest identical prefix in blocks of 128 tokens and bills cached tokens at a tenth. What share of the input cost is saved?",
+  "a": "2,700 / 128 = 21 whole blocks = 2,688 cached tokens. Saving 90% of those: 2,688 x 0.9 / 3,930 = about 62% of the input cost, which is what the lab measured."
+ }
+}

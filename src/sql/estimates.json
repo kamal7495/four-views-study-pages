@@ -1,0 +1,18 @@
+{
+ "1": {
+  "q": "The trade table has 300,000 rows on about 4,000 pages. A week of trades is 1.3% of the rows and they are stored next to each other. About how many pages must an index scan read, against a full scan?",
+  "a": "1.3% of 300,000 is about 3,900 rows; at about 75 rows a page that is roughly 52 pages plus a few index pages, against 4,000 for a full scan: about 70 times fewer. The lab read 57 buffers."
+ },
+ "2": {
+  "q": "ledger_entry is 48 MB. With no index on trade_id, deleting one trade makes Postgres scan it to check the foreign key. At about 4 GB/s from memory, how long does that delete take?",
+  "a": "48 MB divided by 4 GB/s is about 12 ms. The lab measured about 13 ms, and 0.12 ms once the column was indexed."
+ },
+ "8": {
+  "q": "The ledger holds about 31,600 entries a month. Removing three months: how many rows does a DELETE touch, and what does dropping three partitions touch?",
+  "a": "A DELETE touches about 95,000 rows, each marked dead and written to the WAL, and the cost grows with the row count; dropping partitions removes three files and the cost does not depend on the rows. At this size the lab saw about 14 ms against 5 ms."
+ },
+ "9": {
+  "q": "2,000 rows are updated 20 times each with no cleanup. How many row versions exist, and roughly how large would the table be at about 75 versions a page?",
+  "a": "2,000 + 40,000 = 42,000 versions, about 560 pages or 4.4 MB if nothing were reclaimed. The lab ended at 1.9 MB because page pruning and HOT updates reclaimed much of it, which is why bloat shows up when cleanup is blocked."
+ }
+}

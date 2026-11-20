@@ -1,0 +1,6 @@
+{
+ "6": {
+  "q": "One claim takes about 11,000 input tokens and 380 output tokens per round, with 2.4 rounds on average. At $3 per million input tokens and $15 per million output tokens (the lab's illustrative large-model prices), what does a claim cost, and what do 50,000 claims a month cost?",
+  "a": "Input: 26,400 tokens x $3/M = $0.079. Output: 912 tokens x $15/M = $0.014. About $0.093 a claim and $4,644 a month, matching the lab's first line."
+ }
+}

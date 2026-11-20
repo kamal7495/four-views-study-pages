@@ -1,0 +1,10 @@
+{
+ "5": {
+  "q": "A task uses about 2 ms of CPU and then waits 20 ms on I/O. The machine has 10 cores. How many threads keep the cores busy, and what is the CPU-bound ceiling in tasks per second?",
+  "a": "Threads = cores x (1 + wait/CPU) = 10 x (1 + 20/2) = 110. The ceiling is 10 cores / 2 ms = 5,000 tasks a second. The lab measured about 4,000 at 110 threads and about 5,100 at 400."
+ },
+ "8": {
+  "q": "The workload allocates about 80 GB in 4 seconds, and each young collection frees roughly 65 MB. About how many young collections a second?",
+  "a": "80,000 MB / 4 s = 20,000 MB a second, divided by 65 MB is about 300 a second. The G1 log showed about 920 cycles in 4 s, roughly 230 a second: the right order of magnitude, which is why you tune pause time rather than frequency."
+ }
+}

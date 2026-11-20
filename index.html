@@ -209,7 +209,7 @@ function color(slug){var s=SUBJ[slug];var t=document.documentElement.getAttribut
 function today(){var d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);}
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
-var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=(ST.recall===undefined?true:!!ST.recall);ST.free=!!ST.free;ST.transfers=normTransfers(ST.transfers);ST.ret=[0.85,0.88,0.9,0.92,0.95].indexOf(+ST.ret)>=0?+ST.ret:0.9;ST.days=normDays(ST.days);ST.susp=normSusp(ST.susp);ST.hist=normHist(ST.hist);ST.week=normWeek(ST.week);ST.weeks=normWeeks(ST.weeks);ST.b2=normDays(ST.b2);ST.first=+ST.first||0;ST.mine=normMine(ST.mine);ST.mineDel=Array.isArray(ST.mineDel)?ST.mineDel.slice(-300):[];ST.avg=Math.min(120,Math.max(5,+ST.avg||20));ST.day=normDay(ST.day); ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
+var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=(ST.recall===undefined?true:!!ST.recall);ST.free=!!ST.free;ST.cue=/^\d\d:\d\d$/.test(ST.cue||'')?ST.cue:'07:30';ST.transfers=normTransfers(ST.transfers);ST.ret=[0.85,0.88,0.9,0.92,0.95].indexOf(+ST.ret)>=0?+ST.ret:0.9;ST.days=normDays(ST.days);ST.susp=normSusp(ST.susp);ST.hist=normHist(ST.hist);ST.week=normWeek(ST.week);ST.weeks=normWeeks(ST.weeks);ST.b2=normDays(ST.b2);ST.first=+ST.first||0;ST.mine=normMine(ST.mine);ST.mineDel=Array.isArray(ST.mineDel)?ST.mineDel.slice(-300):[];ST.avg=Math.min(120,Math.max(5,+ST.avg||20));ST.day=normDay(ST.day); ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
 function normSusp(x){var o={};Object.keys(x||{}).forEach(function(k){var v=x[k];if(v&&typeof v==='object')o[k]={on:!!v.on,t:+v.t||0};});return o;}
 function isSusp(id){return !!(ST.susp&&ST.susp[id]&&ST.susp[id].on);}
 function setSusp(id,on){ST.susp[id]={on:on,t:Date.now()};}
@@ -667,6 +667,15 @@ var DAYPLAN={
  6:{n:'Saturday',t:'Optional synthesis',d:'Delayed retrieval across the last two weeks with no new input: review what is due, then write a closed-book summary from memory.',tabs:[],act:'note',b3:'Draft one closed-book summary note below.'},
  0:{n:'Sunday',t:'Rest',d:'Off. Sleep and downtime consolidate what you learned; an optional 10-minute review is enough.',tabs:[],b3:''}
 };
+var LIB_URL='https://claude.ai/artifact/T7BsVFcgcoBpcrfvRKpWhh';
+function cueHref(){
+  var tm=ST.cue.split(':'),d=new Date();d.setDate(d.getDate()+1);
+  var p=function(n){return (n<10?'0':'')+n;},day=d.getFullYear()+p(d.getMonth()+1)+p(d.getDate());
+  var st=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+tm[0],+tm[1]),en=new Date(st.getTime()+90*60000);
+  var fmt=function(x){return x.getFullYear()+p(x.getMonth()+1)+p(x.getDate())+'T'+p(x.getHours())+p(x.getMinutes())+'00';};
+  var det='Same time, same cue, before opening work chat. Block 1: review what is due (20 min). Block 2: the day\'s deep practice (45 to 55 min). Block 3: write 3 to 6 cards from today (10 to 15 min). Sunday off. Library: '+LIB_URL;
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Study block')+'&dates='+fmt(st)+'/'+fmt(en)+'&details='+encodeURIComponent(det)+'&recur='+encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA');
+}
 function weekStart(){var t=today();return t-(((t+4)%7)+6)%7;}
 function focusSlug(){var wk=weekStart();if(ST.week&&ST.week.start===wk&&SUBJ[ST.week.s])return ST.week.s;var best=null,bv=2;D.subjects.forEach(function(x){var cs=cards().filter(function(c){return c.s===x.slug;});if(!cs.length)return;var v=cs.filter(mastered).length/cs.length;if(v<bv){bv=v;best=x.slug;}});return best||D.subjects[0].slug;}
 function renderWeek(){
@@ -685,12 +694,14 @@ function renderWeek(){
   h+='</div>';
   if(pl.b3)h+='<div class="fb" style="margin-top:10px"><div class="label">Block 3 today: distil</div><p style="margin:6px 0 0">'+esc(pl.b3)+' <button class="btn" data-wk="cards" style="margin-left:6px">Write cards</button></p></div>';
   if(pl.act==='note'){var nt=(ST.weeks[wk]||{}).note||'';h+='<textarea id="wk-note" rows="4" placeholder="Closed-book summary: what you can say about this week\'s subject with nothing open" style="width:100%;margin-top:10px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical">'+esc(nt)+'</textarea>';}
+  var tms=[];for(var hh=5;hh<=21;hh++){['00','30'].forEach(function(mm){tms.push((hh<10?'0':'')+hh+':'+mm);});}
+  h+='<div class="row" style="margin-top:12px"><span class="hint">Daily cue: study at the same time, right after the same trigger.</span><select id="cue-t" aria-label="Study time" style="font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">'+tms.map(function(x){return '<option value="'+x+'"'+(x===ST.cue?' selected':'')+'>'+x+'</option>';}).join('')+'</select><a class="btn" id="cue-a" href="'+esc(cueHref())+'" target="_blank" rel="noopener noreferrer">Add a daily 90-minute reminder to Google Calendar</a></div><div class="hint">It opens Google Calendar with the event filled in (Monday to Saturday); nothing is created until you press Save there.</div>';
   h+='<div class="hint" style="margin-top:8px">'+done+' of 6 Block 2 sessions marked this week. Block 1 is the review above: due cards first, within 25 minutes.</div>';
   var wb=$('#week-body'),keep=document.activeElement&&document.activeElement.id==='wk-note';
   if(keep)return;
   wb.innerHTML=h;
 }
-$('#week-body').addEventListener('change',function(e){if(e.target.id==='wk-s'){ST.week={start:weekStart(),s:e.target.value,t:Date.now()};save();renderHome();}});
+$('#week-body').addEventListener('change',function(e){if(e.target.id==='cue-t'){ST.cue=e.target.value;save();var ca=$('#cue-a');if(ca)ca.href=cueHref();return;}if(e.target.id==='wk-s'){ST.week={start:weekStart(),s:e.target.value,t:Date.now()};save();renderHome();}});
 $('#week-body').addEventListener('input',function(e){if(e.target.id==='wk-note'){var wk=weekStart();ST.weeks[wk]={note:e.target.value,t:Date.now()};ST.weeks=normWeeks(ST.weeks);saveLocal();}});
 $('#week-body').addEventListener('focusout',function(e){if(e.target.id==='wk-note')save();});
 $('#week-body').addEventListener('click',function(e){

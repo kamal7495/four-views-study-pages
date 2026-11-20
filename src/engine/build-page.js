@@ -11,6 +11,12 @@ function build(dir) {
   var D = path.join(ROOT, 'src', dir);
   var cfg = JSON.parse(fs.readFileSync(path.join(D, 'page.json'), 'utf8'));
   var data = fs.readFileSync(path.join(D, 'data.js'), 'utf8').trim();
+  // optional back-of-envelope prompts per Lab step: src/<dir>/estimates.json = { "<step index>": { q, a } }
+  var estFile = path.join(D, 'estimates.json');
+  if (fs.existsSync(estFile)) {
+    var est = JSON.parse(fs.readFileSync(estFile, 'utf8'));
+    Object.keys(est).forEach(function (i) { data += '\nSTEPS[' + (+i) + '].estimate = ' + JSON.stringify(est[i]).replace(/</g, '\\u003c') + ';'; });
+  }
   var tpl = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8');
   var debugKey = cfg.debugKey || 'debug';
 
