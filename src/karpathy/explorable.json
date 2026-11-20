@@ -1,0 +1,536 @@
+{
+  "schemaVersion": 1,
+  "title": "A transformer on the back of an envelope",
+  "subtitle": "Parameters, attention-score variance, KV-cache and activation memory, and decode speed for a GPT-style model. The defaults are the lab's model (211,777 parameters).",
+  "theme": "lab",
+  "seed": 11,
+  "intro": {
+    "kicker": "Transformer explorable",
+    "question": "Where do the parameters and the memory go, and what limits generation speed?",
+    "body": [
+      "Four short experiments. In each one you **predict** first, then watch the model, then change the inputs yourself.",
+      "The parameter formula is exact for the lab's GPT (untied output head, biases and LayerNorms included) and reproduces its 211,777. The memory and speed figures are rough envelopes in 16-bit numbers: a KV cache for full multi-head attention (grouped-query attention shrinks it), the Megatron-style activation estimate without recomputation, and an illustrative accelerator with 1 TB/s of memory bandwidth. They show the shape of the trade-offs, not your hardware."
+    ]
+  },
+  "model": {
+    "variables": [
+      {
+        "id": "vocab",
+        "label": "Vocabulary size",
+        "min": 65,
+        "max": 200000,
+        "default": 65,
+        "step": 1,
+        "format": "compact"
+      },
+      {
+        "id": "block",
+        "label": "Context length (block_size)",
+        "min": 16,
+        "max": 32768,
+        "default": 64,
+        "step": 16,
+        "format": "compact"
+      },
+      {
+        "id": "nEmb",
+        "label": "Embedding width (n_embd)",
+        "min": 16,
+        "max": 8192,
+        "default": 64,
+        "step": 16,
+        "format": "compact"
+      },
+      {
+        "id": "nHead",
+        "label": "Attention heads (n_head)",
+        "min": 1,
+        "max": 64,
+        "default": 4,
+        "step": 1,
+        "format": "int"
+      },
+      {
+        "id": "nLayer",
+        "label": "Layers (n_layer)",
+        "min": 1,
+        "max": 96,
+        "default": 4,
+        "step": 1,
+        "format": "int"
+      },
+      {
+        "id": "batch",
+        "label": "Batch size",
+        "min": 1,
+        "max": 256,
+        "default": 32,
+        "step": 1,
+        "format": "int"
+      }
+    ],
+    "formulas": [
+      {
+        "id": "perLayer",
+        "expr": "12 * nEmb * nEmb + 10 * nEmb"
+      },
+      {
+        "id": "pEmb",
+        "expr": "vocab * nEmb + block * nEmb",
+        "label": "Embeddings",
+        "format": "compact"
+      },
+      {
+        "id": "pBlocks",
+        "expr": "nLayer * perLayer",
+        "label": "Transformer blocks",
+        "format": "compact"
+      },
+      {
+        "id": "pHead",
+        "expr": "nEmb * vocab + vocab + 2 * nEmb",
+        "label": "Final norm and output head",
+        "format": "compact"
+      },
+      {
+        "id": "params",
+        "expr": "pEmb + pBlocks + pHead",
+        "label": "Total parameters",
+        "format": "compact"
+      },
+      {
+        "id": "headSize",
+        "expr": "nEmb / nHead",
+        "label": "Head size",
+        "format": "dp1"
+      },
+      {
+        "id": "varRaw",
+        "expr": "headSize",
+        "label": "Score variance, unscaled",
+        "format": "dp1"
+      },
+      {
+        "id": "kvSeq",
+        "expr": "2 * nLayer * nEmb * block * 2 / 1000000",
+        "label": "KV cache per sequence",
+        "format": "dp1",
+        "unit": "MB"
+      },
+      {
+        "id": "kvBatch",
+        "expr": "kvSeq * batch",
+        "label": "KV cache for the batch",
+        "format": "compact",
+        "unit": "MB"
+      },
+      {
+        "id": "actMB",
+        "expr": "nLayer * batch * block * nEmb * (34 + 5 * nHead * block / nEmb) / 1000000",
+        "label": "Training activations (approx.)",
+        "format": "compact",
+        "unit": "MB"
+      },
+      {
+        "id": "wMB",
+        "expr": "params * 2 / 1000000",
+        "label": "Weights in 16-bit",
+        "format": "compact",
+        "unit": "MB"
+      },
+      {
+        "id": "stepMs",
+        "expr": "(wMB + kvBatch) / 1000",
+        "label": "Time per decode step (1 TB/s)",
+        "format": "dp1",
+        "unit": "ms"
+      },
+      {
+        "id": "tokS",
+        "expr": "batch / stepMs * 1000",
+        "label": "Generated tokens per second",
+        "format": "compact"
+      },
+      {
+        "id": "cmpMs",
+        "expr": "batch * 2 * params / 200000000000",
+        "label": "Compute time per step (200 TFLOP/s)",
+        "format": "dp2",
+        "unit": "ms"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "params",
+      "title": "Where the parameters live",
+      "kicker": "Parameter count",
+      "body": [
+        "With [[nLayer]] layers of width [[nEmb]] the model has {params} parameters: {pEmb} in the embeddings, {pBlocks} in the blocks and {pHead} in the output head. Each block costs 12 * n_embd^2 + 10 * n_embd (attention 4 n^2, feed-forward 8 n^2, plus biases and LayerNorms).",
+        "The defaults are the lab's model: 4 layers, width 64, vocabulary 65, which gives exactly 211,777. Width enters squared, depth only linearly, and the vocabulary matters mainly through the embedding table and the output head."
+      ],
+      "start": {
+        "nEmb": 64,
+        "nLayer": 4,
+        "vocab": 65
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Parameters by part",
+          "format": "compact",
+          "horizontal": true,
+          "bars": [
+            {
+              "label": "Embeddings",
+              "value": "pEmb",
+              "color": "blue"
+            },
+            {
+              "label": "Blocks",
+              "value": "pBlocks",
+              "color": "violet"
+            },
+            {
+              "label": "Output head",
+              "value": "pHead",
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Total parameters",
+              "value": "params",
+              "format": "compact"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "nEmb"
+        },
+        {
+          "kind": "slider",
+          "var": "nLayer"
+        },
+        {
+          "kind": "slider",
+          "var": "vocab"
+        }
+      ],
+      "predict": {
+        "prompt": "You double n_embd from 64 to 128 and leave everything else at the lab's values. The parameter count becomes about...",
+        "options": [
+          {
+            "text": "Twice as large",
+            "why": "Only the embedding tables and the output head grow linearly with width. The blocks, which dominate here, grow with its square."
+          },
+          {
+            "text": "Four times as large",
+            "correct": true,
+            "why": "Each block has about 12 n_embd^2 weights, so doubling the width multiplies them by 4: the total goes from 211,777 to about 817,000."
+          },
+          {
+            "text": "Eight times as large",
+            "why": "Eight would need the cube of the width; a block's weight matrices are n x n or n x 4n, so the growth is quadratic."
+          }
+        ],
+        "set": {
+          "nEmb": "128"
+        },
+        "expect": "if(params > 800000, if(params < 830000, 1, 0), 0) == 1",
+        "notice": "At width {nEmb} the model has {params} parameters. Doubling the number of layers instead would roughly double the block parameters, not quadruple them."
+      },
+      "takeaway": "Parameters grow with the square of the width and linearly with depth; vocabulary and context sit in the embeddings."
+    },
+    {
+      "id": "variance",
+      "title": "Why the scores are divided by sqrt(d_k)",
+      "kicker": "Attention scores",
+      "body": [
+        "With [[nHead]] heads of width [[nEmb]] the ((head size)) is {headSize}. If q and k have unit variance, q . k has variance equal to the head size, so the unscaled scores have variance {varRaw}; dividing by the square root of the head size brings it back to 1.",
+        "Large score variance pushes the softmax towards one-hot, where its gradient p(1 - p) vanishes. In the lab, a head size of 16 gave a variance of 17.5 unscaled and 1.09 scaled; at 256 the unscaled variance was about 255."
+      ],
+      "start": {
+        "nEmb": 64,
+        "nHead": 4
+      },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Unscaled score variance by head size",
+          "x": {
+            "id": "s",
+            "from": "8",
+            "to": "256",
+            "label": "Head size",
+            "format": "int"
+          },
+          "series": [
+            {
+              "label": "Unscaled variance",
+              "y": "s",
+              "color": "red"
+            },
+            {
+              "label": "Scaled by 1/sqrt(d_k)",
+              "y": "1",
+              "color": "teal"
+            }
+          ],
+          "marker": "headSize",
+          "markerLabel": "now",
+          "yLabel": "variance"
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Head size",
+              "value": "headSize",
+              "format": "dp1"
+            },
+            {
+              "label": "Variance without scaling",
+              "value": "varRaw",
+              "format": "dp1"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "nEmb"
+        },
+        {
+          "kind": "slider",
+          "var": "nHead"
+        }
+      ],
+      "predict": {
+        "prompt": "At n_embd 64 you go from 4 heads to 16. The unscaled score variance changes from 16 to...",
+        "options": [
+          {
+            "text": "4",
+            "correct": true,
+            "why": "The head size falls from 64/4 = 16 to 64/16 = 4, and the variance of q . k for unit-variance vectors equals the head size."
+          },
+          {
+            "text": "64",
+            "why": "That would be the variance for one head of width 64; more heads make each head narrower."
+          },
+          {
+            "text": "It stays at 16",
+            "why": "The total width is fixed, but each head gets a smaller slice of it, and the variance follows the slice."
+          }
+        ],
+        "set": {
+          "nHead": "16"
+        },
+        "expect": "varRaw < 5",
+        "notice": "With {nHead} heads the head size is {headSize} and the unscaled variance {varRaw}. More heads make the scaling less critical per head, but it is still required."
+      },
+      "takeaway": "The variance of a dot product equals the vector size, so divide by its square root."
+    },
+    {
+      "id": "memory",
+      "title": "KV cache and training activations",
+      "kicker": "Memory",
+      "body": [
+        "Each sequence needs a ((KV cache)) of {kvSeq}, and a batch of [[batch]] needs {kvBatch}. Training activations come to roughly {actMB} at this context length, because the score matrix grows with the square of the context.",
+        "The cache is 2 (K and V) x layers x width x tokens x 2 bytes for full multi-head attention; grouped-query attention shares keys and values across heads and cuts it several-fold. Try a long context: the cache scales linearly, the attention part of the activations quadratically."
+      ],
+      "start": {
+        "nEmb": 4096,
+        "nLayer": 32,
+        "block": 8192,
+        "batch": 1,
+        "vocab": 128000,
+        "nHead": 32
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Memory at this setting",
+          "format": "compact",
+          "horizontal": true,
+          "bars": [
+            {
+              "label": "Weights (16-bit)",
+              "value": "wMB",
+              "color": "blue"
+            },
+            {
+              "label": "KV cache, whole batch",
+              "value": "kvBatch",
+              "color": "amber"
+            },
+            {
+              "label": "Training activations",
+              "value": "actMB",
+              "color": "violet"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "KV cache per sequence",
+              "value": "kvSeq",
+              "format": "dp1",
+              "unit": "MB"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "block"
+        },
+        {
+          "kind": "slider",
+          "var": "batch"
+        },
+        {
+          "kind": "slider",
+          "var": "nLayer"
+        }
+      ],
+      "predict": {
+        "prompt": "You double the context length from 8,192 to 16,384 tokens (everything else fixed). The KV cache per sequence...",
+        "options": [
+          {
+            "text": "Doubles",
+            "correct": true,
+            "why": "The cache holds keys and values per token, so it is linear in the context length."
+          },
+          {
+            "text": "Quadruples",
+            "why": "The score matrix is quadratic in the context, but the cache stores per-token keys and values, not scores."
+          },
+          {
+            "text": "Stays the same",
+            "why": "More tokens means more keys and values to keep."
+          }
+        ],
+        "set": {
+          "block": "16384"
+        },
+        "expect": "kvSeq > 8000",
+        "notice": "At {block} tokens the cache is {kvSeq} per sequence, {kvBatch} for the batch. A full-attention 4096-wide, 32-layer model needs over 4 GB per 8,192-token sequence."
+      },
+      "takeaway": "The KV cache grows linearly with context and batch; activations also grow with the square of the context."
+    },
+    {
+      "id": "decode",
+      "title": "Decoding is limited by memory, not FLOPs",
+      "kicker": "Inference economics",
+      "body": [
+        "At a batch of [[batch]] one decode step must stream {wMB} of weights plus the KV cache, about {stepMs} at 1 TB/s, producing {tokS} tokens a second in total. The arithmetic alone would take {cmpMs}.",
+        "Because the weights are read once per step whatever the batch, serving more sequences together raises throughput until the KV cache, which grows with the batch, dominates the traffic."
+      ],
+      "start": {
+        "nEmb": 4096,
+        "nLayer": 32,
+        "block": 2048,
+        "batch": 1,
+        "vocab": 128000,
+        "nHead": 32
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Time per decode step",
+          "format": "dp2",
+          "horizontal": true,
+          "bars": [
+            {
+              "label": "Memory traffic (ms)",
+              "value": "stepMs",
+              "color": "amber"
+            },
+            {
+              "label": "Arithmetic (ms)",
+              "value": "cmpMs",
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Tokens/s, all sequences",
+              "value": "tokS",
+              "format": "compact"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "batch"
+        },
+        {
+          "kind": "slider",
+          "var": "block"
+        }
+      ],
+      "predict": {
+        "prompt": "With a 2,048-token context you raise the batch from 1 to 16. Total generated tokens per second...",
+        "options": [
+          {
+            "text": "Stays the same, since the GPU is already busy",
+            "why": "At batch 1 the arithmetic units are mostly idle waiting for memory, so there is headroom."
+          },
+          {
+            "text": "Rises about 8 times",
+            "correct": true,
+            "why": "The weights are read once per step and shared by all sequences; only the KV cache grows with the batch. The step goes from about 16 ms to 32 ms while serving 16 times as many sequences, so throughput rises about 8x, not 16x."
+          },
+          {
+            "text": "Falls, because the cache grows",
+            "why": "The cache grows, but much more slowly than the work you add."
+          }
+        ],
+        "set": {
+          "batch": "16"
+        },
+        "expect": "tokS > 400",
+        "notice": "At batch {batch} the step takes {stepMs} and yields {tokS} tokens a second. Push the context up and the cache starts to dominate: that is the long-context serving cost."
+      },
+      "takeaway": "Single-stream decoding is memory-bound; batching amortises the weight reads until the KV cache takes over."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "KV cache",
+      "definition": "The stored keys and values of every earlier token in every layer, kept so they need not be recomputed for each new token."
+    },
+    {
+      "term": "head size",
+      "definition": "The width of one attention head: n_embd divided by the number of heads."
+    }
+  ],
+  "wrapUp": {
+    "heading": "What the numbers say",
+    "body": [
+      "Parameters live mostly in the blocks and grow with the square of the width; attention scores need 1/sqrt(d_k) to keep their variance at 1; the KV cache is linear in context and batch; and one-token-at-a-time decoding is limited by memory traffic, not arithmetic.",
+      "The memory and speed figures are envelopes, not benchmarks. Measure on your own stack."
+    ],
+    "next": [
+      "In step 1, find the width at which the blocks hold over 90% of the parameters at 12 layers.",
+      "In step 3, find the context length at which the KV cache of a 32-layer, 4096-wide model passes 20 GB.",
+      "In step 4, find the batch size beyond which throughput stops growing much at a 2,048-token context."
+    ]
+  }
+}

@@ -29,3 +29,6 @@ src/labs/java17/out/*.jfr
 src/labs/sql/.venv/
 src/labs/sql/.pgdata/
 src/labs/sql/**/__pycache__/
+src/labs/karpathy/.venv/
+src/labs/karpathy/data/
+src/labs/karpathy/**/__pycache__/

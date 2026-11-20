@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 1,
+  "title": "One nanoGPT training step",
+  "subtitle": "A batch goes forward through the embeddings, pre-norm attention and MLP blocks, and the loss; backward through the graph in reverse topological order; then the optimiser updates the weights. Shapes match the lab (B = 32, T = 64, C = 64, 4 heads, 65 characters).",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "data",
+      "name": "Data"
+    },
+    {
+      "id": "model",
+      "name": "Model (forward)"
+    },
+    {
+      "id": "train",
+      "name": "Training (backward and update)"
+    }
+  ],
+  "participants": [
+    {
+      "id": "loader",
+      "name": "Data loader",
+      "role": "get_batch",
+      "kind": "service",
+      "zone": "data"
+    },
+    {
+      "id": "embed",
+      "name": "Embeddings",
+      "role": "token + position",
+      "kind": "service",
+      "zone": "model"
+    },
+    {
+      "id": "attn",
+      "name": "Attention",
+      "role": "pre-LN, QKV, causal mask",
+      "kind": "service",
+      "zone": "model"
+    },
+    {
+      "id": "mlp",
+      "name": "MLP",
+      "role": "C -> 4C -> C",
+      "kind": "service",
+      "zone": "model"
+    },
+    {
+      "id": "loss",
+      "name": "Loss",
+      "role": "cross_entropy",
+      "kind": "service",
+      "zone": "model"
+    },
+    {
+      "id": "auto",
+      "name": "Autograd",
+      "role": "topological backward",
+      "kind": "service",
+      "zone": "train"
+    },
+    {
+      "id": "opt",
+      "name": "AdamW",
+      "role": "clip, step, zero_grad",
+      "kind": "service",
+      "zone": "train"
+    }
+  ],
+  "channels": [
+    {
+      "id": "tensor",
+      "name": "Activations",
+      "color": "blue"
+    },
+    {
+      "id": "grad",
+      "name": "Gradients",
+      "color": "red"
+    },
+    {
+      "id": "param",
+      "name": "Parameter update",
+      "color": "green"
+    }
+  ],
+  "steps": [
+    {
+      "from": "loader",
+      "to": "embed",
+      "channel": "tensor",
+      "payload": "xb, yb (32, 64)",
+      "title": "A batch of 32 sequences of 64 characters, and the targets shifted by one",
+      "wire": "xb = stack(train[i : i+64])        shape (32, 64)   int64 ids\nyb = stack(train[i+1 : i+65])      shape (32, 64)   the next character at every position",
+      "why": "Every position is a training example: at position t the target is the character at t + 1. One batch gives 32 x 64 = 2,048 predictions."
+    },
+    {
+      "from": "embed",
+      "to": "attn",
+      "channel": "tensor",
+      "payload": "x (32, 64, 64)",
+      "title": "Token embedding plus position embedding",
+      "wire": "x = tok(xb) + pos(arange(64))      (32, 64, 64) + (64, 64) -> (32, 64, 64)",
+      "why": "Attention itself ignores order, so a learned position vector is added to each token vector. The (64, 64) position table broadcasts over the batch.",
+      "holds": {
+        "embed": {
+          "add": [
+            "tok table (65, 64)",
+            "pos table (64, 64)"
+          ]
+        },
+        "attn": {
+          "add": [
+            "x (32, 64, 64)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "attn",
+      "to": "attn",
+      "channel": "tensor",
+      "kind": "self",
+      "payload": "LN, q, k, v",
+      "title": "Pre-norm, then queries, keys and values for each of 4 heads",
+      "wire": "h = ln1(x)                         (32, 64, 64)\nq, k, v = h @ Wq, h @ Wk, h @ Wv   each (32, 64, 16) per head, 4 heads",
+      "why": "The block normalises its input before attention (pre-norm). Each head projects to 16 dimensions, so four heads together cover 64.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is LayerNorm applied to the input of the sub-layer, with the residual added afterwards (pre-norm)?",
+        "options": [
+          {
+            "text": "It keeps the residual path an identity so gradients flow straight to early layers",
+            "correct": true,
+            "why": "Right. The skip connection stays clean, which is what makes deep stacks train stably."
+          },
+          {
+            "text": "It makes the attention scores sum to one",
+            "why": "Softmax does that; LayerNorm acts on features, not attention weights."
+          },
+          {
+            "text": "It removes the need for the causal mask",
+            "why": "Normalisation does not stop a position from looking at the future; the mask does."
+          }
+        ]
+      }
+    },
+    {
+      "from": "attn",
+      "to": "attn",
+      "channel": "tensor",
+      "kind": "self",
+      "payload": "scores, mask, softmax",
+      "title": "Scaled scores, causal mask, softmax, weighted sum of values",
+      "wire": "wei = q @ k.T / sqrt(16)            (32, 4, 64, 64)   variance 1 instead of 16\nwei = wei.masked_fill(tril == 0, -inf)    # before the softmax\nwei = softmax(wei, -1)             rows sum to 1\nout = wei @ v                      (32, 4, 64, 16) -> concat (32, 64, 64) -> proj",
+      "why": "Dividing by sqrt(d_k) keeps the softmax out of saturation; filling future positions with -inf before the softmax gives them exactly zero weight and keeps rows summing to 1.",
+      "note": {
+        "severity": "warning",
+        "text": "Masking after the softmax leaks future tokens through the normaliser (debug case 7)."
+      },
+      "check": {
+        "type": "who",
+        "prompt": "Which component computes the causal mask and softmax?",
+        "answer": "attn",
+        "why": "The attention module owns the q, k, v projections, the mask and the weighted sum."
+      }
+    },
+    {
+      "from": "attn",
+      "to": "mlp",
+      "channel": "tensor",
+      "payload": "x + sa(ln(x))",
+      "title": "First residual add",
+      "wire": "x = x + sa(ln1(x))                 (32, 64, 64) + (32, 64, 64)",
+      "why": "The attention output is added to the stream, not substituted for it. The stream keeps everything earlier layers wrote."
+    },
+    {
+      "from": "mlp",
+      "to": "mlp",
+      "channel": "tensor",
+      "kind": "self",
+      "payload": "4C expand, GELU, project",
+      "title": "Feed-forward network and second residual add",
+      "wire": "h = gelu(ln2(x) @ W1 + b1)         (32, 64, 256)   4 * n_embd\nx = x + (h @ W2 + b2)              (32, 64, 64)",
+      "why": "The MLP processes each position independently, expanding to 4 x n_embd and projecting back. Four such blocks repeat the attention and MLP pair; each reads from and adds to the same ((residual stream)).",
+      "holds": {
+        "mlp": {
+          "add": [
+            "block 1 of 4 done"
+          ]
+        }
+      }
+    },
+    {
+      "from": "mlp",
+      "to": "loss",
+      "channel": "tensor",
+      "payload": "logits (32, 64, 65)",
+      "title": "Final LayerNorm and the output head, after the last block",
+      "wire": "x = ln_f(x)                        (32, 64, 64)\nlogits = x @ W_head + b            (32, 64, 65)   one score per character, at every position",
+      "why": "After the last of the four blocks, a final LayerNorm and a linear layer map each position to 65 scores. They are raw logits: no softmax yet."
+    },
+    {
+      "from": "loss",
+      "to": "loss",
+      "channel": "tensor",
+      "kind": "self",
+      "payload": "cross_entropy",
+      "title": "Cross-entropy against the shifted targets",
+      "wire": "loss = F.cross_entropy(logits.view(2048, 65), yb.view(2048))\nstep 0: 4.1721   expected -ln(1/65) = 4.1744",
+      "why": "cross_entropy takes raw logits and applies a stable log-softmax internally. The first loss should be about -ln(1/65): a number far from it points at initialisation.",
+      "check": {
+        "type": "choice",
+        "prompt": "The first loss prints 40. What do you suspect first?",
+        "options": [
+          {
+            "text": "The output layer weights are too large, giving confident wrong logits",
+            "correct": true,
+            "why": "Right. 0.02-std initialisation gave 4.1721; large logits give large losses."
+          },
+          {
+            "text": "The learning rate is too low",
+            "why": "Nothing has been updated yet; the step-0 loss depends only on the initial weights."
+          },
+          {
+            "text": "The context window is too short",
+            "why": "Context length changes the loss slightly, not by a factor of ten."
+          }
+        ]
+      }
+    },
+    {
+      "from": "loss",
+      "to": "auto",
+      "channel": "grad",
+      "payload": "loss.backward()",
+      "title": "Backward pass in reverse topological order",
+      "wire": "dlogits = (softmax(logits) - onehot(yb)) / 2048     (32*64, 65)\nthen each op, last to first: head, ln_f, block 4 ... block 1, embeddings",
+      "why": "Autograd sorts the graph so each node is processed after everything that consumed its output, and applies the chain rule. The first gradient is softmax minus the one-hot target, divided by the number of predictions.",
+      "holds": {
+        "auto": {
+          "add": [
+            "gradient for every parameter"
+          ]
+        }
+      }
+    },
+    {
+      "from": "auto",
+      "to": "auto",
+      "channel": "grad",
+      "kind": "self",
+      "payload": "residual sums gradients",
+      "title": "Gradients through the residual additions",
+      "wire": "x = x + f(x):  dx_in = dx_out  (skip path)  +  df_in  (through f)\nnodes used twice accumulate with +=",
+      "why": "At every residual add the gradient splits: one copy goes straight back along the skip path, one through the sub-layer, and a tensor used twice receives the sum of both. That is why early layers still get a strong signal.",
+      "check": {
+        "type": "choice",
+        "prompt": "A tensor feeds two operations. How does autograd combine the two gradients that come back to it?",
+        "options": [
+          {
+            "text": "It adds them",
+            "correct": true,
+            "why": "Right: d/dx of f(x) + g(x) is the sum, which is why backward uses +=."
+          },
+          {
+            "text": "It keeps the larger one",
+            "why": "Taking a maximum is not the chain rule for a shared input."
+          },
+          {
+            "text": "It keeps the one from the last operation",
+            "why": "That is the bug of using = instead of +=: the first contribution is lost."
+          }
+        ]
+      }
+    },
+    {
+      "from": "auto",
+      "to": "opt",
+      "channel": "grad",
+      "payload": "clip_grad_norm_(1.0)",
+      "title": "Clip the global gradient norm",
+      "wire": "norm = sqrt(sum(p.grad ** 2 for p in params))     lab: 1.27 at step 1500\nif norm > 1.0: every grad *= 1.0 / norm",
+      "why": "One unlucky batch can produce a huge gradient; scaling the whole vector down to norm 1 bounds the step without changing its direction."
+    },
+    {
+      "from": "opt",
+      "to": "opt",
+      "channel": "param",
+      "kind": "self",
+      "payload": "optimizer.step()",
+      "title": "AdamW updates every parameter",
+      "wire": "m = b1*m + (1-b1)*g;  v = b2*v + (1-b2)*g*g\np -= lr * m_hat / (sqrt(v_hat) + eps) + lr * wd * p      lr from warm-up + cosine decay",
+      "why": "AdamW keeps running averages of the gradient and its square and adapts the step per parameter; weight decay is applied directly to the weights. The learning rate follows a 100-step warm-up and then a cosine from 3e-3 to 3e-4.",
+      "check": {
+        "type": "who",
+        "prompt": "Who changes the weights?",
+        "answer": "opt",
+        "why": "Autograd only computes gradients; the optimiser owns the update rule and its state."
+      }
+    },
+    {
+      "from": "opt",
+      "to": "opt",
+      "channel": "param",
+      "kind": "self",
+      "payload": "zero_grad(set_to_none)",
+      "title": "Release the gradients before the next backward pass",
+      "wire": "optimizer.zero_grad(set_to_none=True)     # after step(), or just before the next backward()\nbackward() would otherwise add into stale gradients",
+      "why": "Gradients accumulate, so they must be cleared before the next backward pass. Clearing before step() would delete what step() needs. set_to_none=True frees the memory instead of filling it with zeros.",
+      "note": {
+        "severity": "warning",
+        "text": "Order matters: backward, clip, step, then zero_grad (or zero_grad immediately before the next backward). zero_grad before step() makes the update a no-op."
+      }
+    }
+  ],
+  "glossary": [
+    {
+      "term": "residual stream",
+      "definition": "The running sum x that every block reads from and adds its output to."
+    }
+  ],
+  "closing": [
+    "One step is: batch in, embeddings, four pre-norm attention and MLP blocks on a residual stream, cross-entropy, a backward pass that adds gradients wherever a tensor is reused, clipping, AdamW, and clearing the gradients.",
+    "In an interview, say the shapes at each stage (B, T, C), where the mask sits (before the softmax), and why the first loss is -ln(1/vocab)."
+  ]
+}

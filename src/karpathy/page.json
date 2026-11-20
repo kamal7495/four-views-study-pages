@@ -1,0 +1,80 @@
+{
+  "name": "Neural Networks and LLMs (Zero to Hero)",
+  "slug": "zero-to-hero",
+  "sub": "A hands-on course for senior engineers, following Andrej Karpathy's General Audience and Neural Networks: Zero to Hero series: the LLM training pipeline, tokenization, autograd, language models, initialisation and BatchNorm, manual backpropagation, WaveNet, self-attention, the transformer block, and inference economics. Thirteen concepts, a ten-step PyTorch lab run on CPU (every number from a real run), a transformer explorable, a training-step trace, a 20-question quiz and ten classic bugs.",
+  "palette": {
+    "light": [
+      "--bg:#F2F4F8; --surface:#FFFFFF; --ink:#141A24; --muted:#556073; --line:#D6DCE6;",
+      "--accent:#1F5FBF; --on-accent:#FFFFFF; --tint:#E2ECFA; --tag:#194D9C;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#10151F; --code-head:#192030; --code-ink:#E2E8F2; --code-dim:#9FAAC0;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151B25; --ink:#E8EDF5; --muted:#9AA6B8; --line:#273040;",
+      "--accent:#7FB0FF; --on-accent:#08224D; --tint:#17284A; --tag:#A9C9FF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B11; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Thirteen concepts, from the pre-training, SFT and RL pipeline to tokenization, autograd, initialisation, attention and the memory arithmetic of inference. Each has a plain explanation, an analogy, an Instead-of and Try pair in Python, and a rule of thumb.",
+    "build": "Build it from scratch in ten steps: a scalar autograd engine, an MLP, a bigram model, the Bengio MLP, initialisation and BatchNorm, manual gradients checked against autograd, a WaveNet-style model, causal self-attention, a GPT trained on TinyShakespeare, and a byte-level BPE tokenizer. Predict the shapes and losses first. Everything is printed by the scripts in src/labs/karpathy (PyTorch on CPU); the code is written for this course, following the structure of Karpathy's repositories.",
+    "quiz": "Twenty questions on the training pipeline, tokenization, autograd, initialisation, normalisation, attention and inference. Pick an answer to see why.",
+    "debug": "Ten bugs from the series, each reproduced in the lab with its numbers: missing zero-grad, = instead of +=, a huge first loss, saturated tanh, BatchNorm on the wrong axis, a forgotten eval(), a mask after the softmax, a tokenizer without a regex, softmax overflow and missing 1/sqrt(d_k)."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build it from scratch",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the bugs",
+  "verdicts": [
+    "Ready to build and debug a GPT from scratch.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Model builder",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "explorable",
+      "key": "explore",
+      "label": "Explore",
+      "after": "build",
+      "json": "explorable.json",
+      "heading": "Explore",
+      "lead": "A transformer on the back of an envelope: parameters, attention-score variance, KV-cache and activation memory, and decode speed as you change vocabulary, context, width, heads, layers and batch size. Built with the NthView Explorable view."
+    },
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "explore",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One training step of a nanoGPT-style model: embeddings, pre-norm attention and MLP blocks, cross-entropy, the backward pass, clipping, AdamW and zero_grad, with shapes at each stage. Built with the NthView Sequence view."
+    }
+  ]
+}

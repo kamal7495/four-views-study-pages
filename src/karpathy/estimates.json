@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Before you run it: L = (a*b + c) * f with a = 2, b = -3, c = 10, f = -2. What are L, dL/da and dL/df, and how many nodes does the graph have?",
+  "a": "L = (2 x -3 + 10) x -2 = -8. dL/da = b*f = 6 and dL/df = a*b + c = 4. The graph has 7 nodes: four leaves, the product, the sum and the final product. The lab printed exactly these."
+ },
+ "1": {
+  "q": "Predict: how many parameters does MLP(2, [8, 8, 1]) have, and what do the first loss and accuracy look like before any training?",
+  "a": "2x8 + 8 + 8x8 + 8 + 8x1 + 1 = 105 parameters. A random scorer is near chance: the lab started at hinge loss 1.88 with 22% accuracy, then reached 88% within 10 steps."
+ },
+ "2": {
+  "q": "Predict: what loss does a uniform guess over 27 characters give, what are the shapes of the count table N and of the one-hot matrix, and roughly what loss does the counting model reach?",
+  "a": "-ln(1/27) = 3.2958. N is (27, 27); the one-hot matrix is (228146, 27), one row per bigram. The counting model reached 2.4544 and the network ended near 2.49 after 100 steps."
+ },
+ "3": {
+  "q": "Predict: the shapes of Xtr, of C[X] for a batch of 32, and of its view; how many parameters; and the loss of the first step.",
+  "a": "Xtr is (182625, 3); C[X] is (32, 3, 10); view(32, 30). Parameters: 27x10 + 30x200 + 200 + 200x27 + 27 = 11,897. With W2 scaled by 0.01 the first loss is near -ln(1/27): 3.30 in the lab."
+ },
+ "4": {
+  "q": "Predict: with W2 ~ N(0, 1) the first loss is closest to 3.3, 10 or 33? And roughly what fraction of tanh units is saturated (|h| > 0.99) with unscaled W1, against Kaiming scaling?",
+  "a": "33.08 with unscaled W2 and 3.34 with W2 x 0.01. Unscaled W1 saturated 61.6% of the units, Kaiming scaling (5/3)/sqrt(30) saturated 9.9%."
+ },
+ "5": {
+  "q": "Predict: the shape and formula of dlogits for a batch of 32 and 27 classes, and the size of the largest difference from autograd in float64.",
+  "a": "dlogits = (softmax(logits) - onehot) / 32, shape (32, 27). Every gradient agreed with autograd to about 1e-17, and the finite difference on one weight matched to eight digits."
+ },
+ "6": {
+  "q": "Predict the shape after each of the three FlattenConsecutive(2) layers starting from (4, 8, 10), and what nn.BatchNorm1d(68) does with a (32, 4, 68) tensor.",
+  "a": "(4, 8, 10) -> (4, 4, 20) -> (4, 2, 136) -> (4, 136). nn.BatchNorm1d(68) raises 'running_mean should contain 4 elements not 68': it reads dimension 1 as the channels."
+ },
+ "7": {
+  "q": "Predict: the shape of the score matrix, the variance of q @ k^T for head size 16 with unit-variance q and k, and how much outputs 0 to 4 change when tokens 5 to 7 are replaced.",
+  "a": "Scores are (4, 8, 8). The variance is about 16 (17.5 measured) unscaled and 1.09 after dividing by sqrt(16). The outputs at positions 0 to 4 change by exactly 0.0."
+ },
+ "8": {
+  "q": "Predict: the loss at step 0, the parameter count of the model, and the KV-cache bytes of one 64-token sequence in fp32.",
+  "a": "-ln(1/65) = 4.1744 (measured 4.1721). Parameters: 211,777. KV cache: 2 x 4 layers x 64 channels x 64 tokens x 4 bytes = 131,072 bytes. Validation loss reached 1.84 after 1,500 steps."
+ },
+ "9": {
+  "q": "Predict: how many UTF-8 bytes is 'héllo 👋', and what must decode(encode(text)) return?",
+  "a": "11 bytes for 7 characters (é is 2 bytes, the emoji 4). decode(encode(text)) must equal the text exactly for every string; 200 merges also compressed held-out text 1.82x (60,000 bytes to 32,877 tokens)."
+ }
+}

@@ -21,7 +21,8 @@ var PAGES = [
   { dir: 'dsa', group: 'Algorithms and data', verified: 'Lab run on JDK 17 (Temurin 17.0.21)' },
   { dir: 'aipdlc', group: 'AI and agents', verified: 'Lab scripts on synthetic data' },
   { dir: 'rag', group: 'AI and agents', verified: 'Lab run in plain Python on a synthetic corpus' },
-  { dir: 'sql', group: 'Algorithms and data', verified: 'Lab run on PostgreSQL 17.12' }
+  { dir: 'sql', group: 'Algorithms and data', verified: 'Lab run on PostgreSQL 17.12' },
+  { dir: 'karpathy', group: 'AI and agents', verified: 'Lab run on PyTorch (CPU), all outputs recorded' }
 ].map(function (p) {
   var cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', p.dir, 'page.json'), 'utf8'));
   return { slug: cfg.slug, dir: p.dir, file: cfg.slug + '.html', name: cfg.name, group: p.group, verified: p.verified, cfg: cfg };

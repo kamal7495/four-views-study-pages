@@ -1,0 +1,18 @@
+{
+"karpathy-q-01":{"0":"It simulates web documents; SFT is what teaches the assistant style","2":"Its context window is far too short to hold both a question and an answer"},
+"karpathy-q-02":{"1":"The reward is a checkable result, such as a passing test","0":"Verifiable rewards need far fewer sampled answers for each training prompt"},
+"karpathy-q-03":{"2":"They see token ids spanning several letters, not single characters","0":"Letter counts are never present anywhere in the whole of the training data"},
+"karpathy-q-04":{"3":"Put the document in the context and ask for a quote","0":"Fine-tune on the question so that the weights will memorise the answer"},
+"karpathy-q-06":{"1":"Each backward adds to old gradients, so steps grow and training destabilises","2":"The gradients are zeroed automatically at the start of every backward pass call"},
+"karpathy-q-07":{"2":"The output weights are too large, giving confident wrong logits","0":"The batch size is far too small to estimate the loss with any accuracy"},
+"karpathy-q-08":{"3":"To keep activation variance steady and away from saturation","0":"To reduce the parameter count of the hidden layer by two thirds or so"},
+"karpathy-q-15":{"2":"Unit-variance dot products have variance d_k; scaling avoids saturation","0":"It guarantees that every row of the attention weights is exactly uniform","1":"It makes the attention matrix symmetric so that it can be cached and reused"},
+"karpathy-q-18":{"1":"AdamW, warm-up with cosine decay, and gradient-norm clipping","0":"Plain SGD with a constant learning rate of 1.0 and no clipping whatsoever"},
+"karpathy-q-19":{"2":"It skips recomputing past keys and values, but memory grows with length","0":"It avoids loading weights from memory, at the cost of slower matrix multiplies"},
+"karpathy-d-02":{"1":"It assigns the gradient, so one consumer erases the other","0":"It multiplies by out.grad twice, so the result becomes the square of it"},
+"karpathy-d-04":{"3":"Pre-activations are too large, so tanh sits in its flat region","0":"The batch contains many duplicate rows, which saturates all of the units"},
+"karpathy-d-05":{"0":"It reduces over the batch only: one statistic per time step and channel","1":"It uses the unbiased variance, so the statistics come out slightly too small"},
+"karpathy-d-06":{"1":"The model is still in training mode, so BatchNorm uses batch stats","2":"The argmax is applied before the softmax, which reorders all of the classes"},
+"karpathy-d-08":{"3":"With no pre-splitting regex, merges can cross words and punctuation","1":"The merge loop picks the least frequent pair instead of the most frequent one"},
+"karpathy-d-09":{"0":"exp overflows to infinity, and inf divided by inf is nan","3":"The softmax is applied over the batch dimension instead of over the classes"}
+}

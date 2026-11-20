@@ -1,0 +1,225 @@
+## micrograd
+L = -8.0   nodes in the graph: 7
+dL/da = 6.0  (hand: b*f = 6.0)
+dL/db = -4.0  (hand: a*f = -4.0)
+dL/dc = -2.0  (hand: f   = -2.0)
+dL/df = 4.0  (hand: a*b + c = 4.0)
+
+reused node: y = 12.0, dy/dx = 7.0  (calculus says 2*3 + 1 = 7)
+
+tanh neuron  output 0.707107 (torch 0.707107)
+w1.grad  ours 1.000000   torch 1.000000
+w2.grad  ours 0.000000   torch 0.000000
+b.grad   ours 0.500000   torch 0.500000
+
+## mlp
+X (100, 2)  y (100,)  parameters 105
+step   0  loss 1.8825  accuracy  22.0%  lr 0.100
+step  10  loss 0.3294  accuracy  88.0%  lr 0.085
+step  20  loss 0.3132  accuracy  88.0%  lr 0.070
+step  30  loss 0.3053  accuracy  88.0%  lr 0.055
+step  40  loss 0.3000  accuracy  88.0%  lr 0.040
+step  50  loss 0.2970  accuracy  88.0%  lr 0.025
+step  59  loss 0.2957  accuracy  88.0%  lr 0.012
+
+## bigram
+32033 names, vocabulary 27: .abcdefghijklmnopqrstuvwxyz
+a uniform guess costs -ln(1/27) = 3.2958 nats per character
+N (27, 27)  row sum check [1.0, 1.0, 1.0]
+counting model: average NLL = 2.4544  over 228146 bigrams
+samples from the table: cexze  momasurailezitynn  konimittain  llayn  ka  
+
+xs (228146,)  one-hot (228146, 27)  W (27, 27)
+step   0  loss 3.9214
+step  20  loss 2.5828
+step  40  loss 2.5267
+step  60  loss 2.5077
+step  80  loss 2.4983
+step 100  loss 2.4928
+
+## bengio
+Xtr (182625, 3) Ytr (182625,)   Xdev (22655, 3)   Xte (22866, 3)
+parameters: 11897
+emb (32, 3, 10) -> view (32, 30) -> hidden (32, 200)
+     0 / 20000  loss 3.3031
+  4000 / 20000  loss 2.5445
+  8000 / 20000  loss 2.0203
+ 12000 / 20000  loss 1.8894
+ 16000 / 20000  loss 2.1902
+ 20000 / 20000  loss 1.9293
+train loss 2.1519   dev loss 2.1725
+samples: riy  chrise  mariy  mitzi  benlin  
+
+## init
+expected initial loss for a uniform guess: -ln(1/27) = 3.2958
+W2 ~ N(0,1), W1 ~ N(0,1)                       initial loss  33.0814   |h|>0.99:  61.6%   dead neurons: 0
+W2 scaled to 0.01, W1 ~ N(0,1)                 initial loss   3.3354   |h|>0.99:  61.6%   dead neurons: 0
+W2 scaled to 0.01, W1 Kaiming (5/3)/sqrt(30)   initial loss   3.3399   |h|>0.99:   9.9%   dead neurons: 0
+W1 ~ N(0,1)    pre-activation std  5.42   mean tanh-gradient 0.149
+W1 Kaiming     pre-activation std  1.66   mean tanh-gradient 0.431
+
+after 200 train-mode batches of N(5, 3^2): running_mean[0] = 4.825, running_var[0] = 9.184
+eval mode on one example (no batch statistics): output mean -0.022
+
+## backprop
+logits    shape (32, 27)   exact: False approx: True  maxdiff: 3.47e-18
+h         shape (32, 64)   exact: False approx: True  maxdiff: 5.20e-18
+W2        shape (64, 27)   exact: False approx: True  maxdiff: 2.78e-17
+b2        shape (27,)      exact: False approx: True  maxdiff: 5.20e-18
+hpreact   shape (32, 64)   exact: False approx: True  maxdiff: 5.20e-18
+bngain    shape (1, 64)    exact: False approx: True  maxdiff: 6.94e-18
+bnbias    shape (1, 64)    exact: False approx: True  maxdiff: 1.39e-17
+hprebn    shape (32, 64)   exact: False approx: True  maxdiff: 5.20e-18
+W1        shape (30, 64)   exact: False approx: True  maxdiff: 4.16e-17
+b1        shape (64,)      exact: False approx: True  maxdiff: 1.73e-17
+
+W1[3,5]: finite difference -0.00569688   analytical -0.00569688   autograd -0.00569688
+
+## wavenet
+parameters: 22397   receptive field: 8 characters in 3 levels of 2
+input                        (4, 8)
+Embedding                    (4, 8, 10)
+FlattenConsecutive           (4, 4, 20)
+Linear                       (4, 4, 68)
+BatchNorm1dTC                (4, 4, 68)
+Tanh                         (4, 4, 68)
+FlattenConsecutive           (4, 2, 136)
+Linear                       (4, 2, 68)
+BatchNorm1dTC                (4, 2, 68)
+Tanh                         (4, 2, 68)
+FlattenConsecutive           (4, 136)
+Linear                       (4, 68)
+BatchNorm1dTC                (4, 68)
+Tanh                         (4, 68)
+Linear                       (4, 27)
+     0 / 10000  loss 3.3149
+  2500 / 10000  loss 2.3338
+  5000 / 10000  loss 2.6805
+  7500 / 10000  loss 1.9007
+ 10000 / 10000  loss 2.3449
+train loss 2.1228   dev loss 2.1380
+
+nn.BatchNorm1d(68) on (B, T, C) = (32, 4, 68): running_mean should contain 4 elements not 68
+after transpose to (B, C, T): output (32, 4, 68), per-channel mean [-1.210719347000122e-08, 2.60770320892334e-08, 1.4901161193847656e-08]
+mean over dim 0 only: shape (1, 4, 68) = 4 separate means per time step; correct is (0, 1): shape (1, 1, 68)
+
+## attention
+x (4, 8, 32)  k (4, 8, 16)  q (4, 8, 16)  v (4, 8, 16)
+wei (4, 8, 8)
+
+unit-variance q, k with head_size 16:  var(q@k^T) = 17.47   var(q@k^T / sqrt(16)) = 1.09
+  unscaled  largest softmax weight per row, averaged: 0.786   entropy 0.629 nats (uniform over 8: 2.079)
+  scaled    largest softmax weight per row, averaged: 0.375   entropy 1.704 nats (uniform over 8: 2.079)
+
+masked weights, batch 0 row 3: [0.323, 0.218, 0.244, 0.215, 0.0, 0.0, 0.0, 0.0]   (sum 1.000)
+out (4, 8, 16)
+max |out[:, :5] change| when tokens 5..7 are replaced: 0.0e+00   (positions 5.. change by 0.42)
+
+4 heads of size 8: each (4, 8, 8), concatenated (4, 8, 32), projected (4, 8, 32)
+parameters: attention block 4128 (q,k,v and output projection), same as one head of size 32
+
+## gpt
+1,115,394 characters, vocabulary 65, train 1,003,854 / val 111,540
+parameters: 211,777
+xb (32, 64)  logits (32, 64, 65)  initial loss 4.1721  (-ln(1/65) = 4.1744)
+step     0  train 4.1742  val 4.1717  lr 0.00003
+step   250  train 2.3171  val 2.3429  lr 0.00292
+step   500  train 2.0568  val 2.1109  lr 0.00249
+step   750  train 1.8926  val 1.9872  lr 0.00180
+step  1000  train 1.7865  val 1.9184  lr 0.00106
+step  1250  train 1.7132  val 1.8790  lr 0.00051
+step  1500  train 1.6726  val 1.8383  lr 0.00030
+trained 1500 steps in 26 s, last gradient norm before clipping 1.27
+sample:
+
+Sen earth, let do mercy from be pestryerenget.
+Come?
+
+GLOUCESTER:
+Ayy.
+
+MARTIONTANTEZABURET!
+As no concurence for you
+As lie it to close: bid us, in think I tell,
+You made these is'd, cous Rome, tho, and I to that
+trim! I must him the so, c
+
+## bpe
+'héllo 👋' in UTF-8: [104, 195, 169, 108, 108, 111, 32, 240, 159, 145, 139]  (7 characters, 11 bytes)
+learned 200 merges; vocabulary 456
+  merge 256: b' ' + b't' -> b' t'
+  merge 257: b'h' + b'e' -> b'he'
+  merge 258: b'o' + b'u' -> b'ou'
+  merge 259: b' ' + b'a' -> b' a'
+  merge 260: b' ' + b's' -> b' s'
+  merge 261: b' ' + b'w' -> b' w'
+  merge 454: b' the' + b'e' -> b' thee'
+  merge 455: b' k' + b'n' -> b' kn'
+
+held-out text: 60,000 bytes -> 32,877 tokens, compression 1.82x
+decode(encode('hello world')) == text: True   6 tokens [257, 273, 111, 261, 269, 313]
+decode(encode('héllo 👋 안녕')) == text: True   17 tokens [104, 195, 169, 273, 111, 32, 240, 159, 145, 139, 32, 236, 149, 136]...
+decode(encode('the king the kingdom')) == text: True   9 tokens [116, 257, 362, 302, 266, 362, 302, 100, 299]
+decode(encode('    indented    code')) == text: True   13 tokens [32, 32, 32, 308, 100, 352, 314, 32, 32, 32, 278, 327, 101]
+decode(encode('')) == text: True   0 tokens []
+round trip on all 60,000 held-out characters: True
+
+why tokenization causes surprises:
+  'king'      -> ['k', 'ing']
+  ' king'     -> [' k', 'ing']
+  'king '     -> ['k', 'ing', ' ']
+  'kings'     -> ['k', 'ing', 's']
+  '12345'     -> ['1', '2', '3', '4', '5']
+  '1234567'   -> ['1', '2', '3', '4', '5', '6', '7']
+  '12 345'    -> ['1', '2', ' ', '3', '4', '5']
+
+## debug
+
+== d01: no p.grad = 0.0 before backward (micrograd MLP on two moons)
+with zeroing   : 1.880 0.341 0.319 0.309 0.302   final 0.302
+without zeroing: 1.880 0.648 0.544 0.354 0.533   final 0.533
+
+== d02: = instead of += in _backward (a node used twice)
+Value     y = x*x + x at x = 3: dy/dx = 7.0  (correct: 7.0)
+BadValue  y = x*x + x at x = 3: dy/dx = 3.0  (correct: 7.0)
+
+== d03: initial loss far above -ln(1/27) = 3.2958
+W2 ~ N(0,1)            logits std  9.000   initial loss  15.0368
+W2 * 0.1               logits std  0.912   initial loss   3.3455
+W2 * 0.01              logits std  0.091   initial loss   3.3081
+W2 = 0 (and b2 = 0)    logits std  0.000   initial loss   3.2958
+
+== d04: saturated tanh neurons pass no gradient
+W1 ~ N(0,1)          |h|>0.99:  62.6%   mean gradient factor 0.145   neurons whose gradient is under 0.01 for every example: 0
+W1 * 3 (too large)   |h|>0.99:  87.0%   mean gradient factor 0.049   neurons whose gradient is under 0.01 for every example: 0
+W1 Kaiming           |h|>0.99:  10.9%   mean gradient factor 0.430   neurons whose gradient is under 0.01 for every example: 0
+
+== d05: BatchNorm statistics over the wrong dimensions of a (B, T, C) tensor
+dim 0 only : statistics shape (1, 4, 68) (272 numbers; one per time step per channel)
+dims (0, 1): statistics shape (1, 1, 68) (68 numbers; one per channel)
+nn.BatchNorm1d(4) on (32, 4, 68): normalises over channels of size 4 (the time axis), running_mean [0.002, 0.102, 0.204, 0.3]
+
+== d06: model.eval() forgotten, so BatchNorm keeps using batch statistics
+train mode: same input, batch A  [-0.191, -0.543, -0.646]
+            same input, batch B  [0.129, -0.123, -0.827]   (the prediction depends on who else is in the batch)
+            batch of one example: Expected more than 1 value per channel when training
+eval mode : same input alone     [-0.222, -0.439, -0.787]
+
+== d07: causal mask applied after softmax (future tokens leak)
+mask after  softmax: row 2 sums to 0.396; changing tokens 5..7 moves outputs 0..4 by up to 1.1e-02
+mask before softmax: row 2 sums to 1.000; changing tokens 5..7 moves outputs 0..4 by up to 0.0e+00
+
+== d08: BPE without a splitting regex merges across character classes
+with the GPT-2 pattern: 2 of 120 merged tokens cross a class boundary (letters, digits, punctuation, newlines), for example ["'s", "'d"]
+without a pattern  : 14 of 120 merged tokens cross a class boundary (letters, digits, punctuation, newlines), for example [':\n', ',\n', '.\n\n', 'US:\n', 'IUS:\n', 's, ']
+
+== d09: softmax without subtracting the maximum
+naive  exp(logits)/sum: [[nan, nan, nan]]   exp(1000) = inf
+shifted by -max       : [0.2447, 0.6652, 0.09]   F.softmax agrees: True
+F.cross_entropy with logits [1000, 1001, 999], target 1: 0.4076
+
+== d10: attention scores without 1/sqrt(d_k)
+d_k  16: var(scores) unscaled    15.9 scaled 1.00 | max weight 0.752 vs 0.361 | gradient factor sum(p(1-p)) 0.342 vs 0.766
+d_k  64: var(scores) unscaled    65.0 scaled 1.02 | max weight 0.871 vs 0.359 | gradient factor sum(p(1-p)) 0.183 vs 0.768
+d_k 256: var(scores) unscaled   255.0 scaled 1.00 | max weight 0.938 vs 0.359 | gradient factor sum(p(1-p)) 0.089 vs 0.769
+

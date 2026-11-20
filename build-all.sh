@@ -9,8 +9,9 @@ src/dsa/build-data.sh
 src/aipdlc/build-data.sh
 src/rag/build-data.sh
 src/sql/build-data.sh
+src/karpathy/build-data.sh
 src/java17/build-data.sh
-for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa aipdlc rag java17 sql; do
+for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa aipdlc rag java17 sql karpathy; do
   "$NODE" src/engine/build-page.js "$d"
 done
 "$NODE" src/hub/build.js            # index.html + src/hub/out/four-views-library.html (run last: it reads the pages)
