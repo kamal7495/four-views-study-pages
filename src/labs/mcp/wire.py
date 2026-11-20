@@ -94,11 +94,13 @@ def post(url, body, headers, show=True, label=None, n=260):
 
 class Server:
     """Run serve_http.py as a subprocess for the length of a with-block."""
-    def __init__(self, port=8781, auth=False, stateless=False):
+    def __init__(self, port=8781, auth=False, stateless=False, log=None):
         self.args = [PY, os.path.join(HERE, "serve_http.py"), "--port", str(port)] + (["--auth"] if auth else []) + (["--stateless"] if stateless else [])
         self.port = port
+        self.log = log
     def __enter__(self):
-        self.p = subprocess.Popen(self.args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=HERE)
+        err = open(self.log, "w") if self.log else subprocess.DEVNULL
+        self.p = subprocess.Popen(self.args, stdout=subprocess.DEVNULL, stderr=err, cwd=HERE)
         for _ in range(60):
             try:
                 httpx.get(f"http://127.0.0.1:{self.port}/healthz-none", timeout=0.3); break

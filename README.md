@@ -76,7 +76,7 @@ Validate a view's JSON before rebuilding, for example:
 
 - **JDK 17** (`.tools/jdk17`, for `src/labs/java17` and `src/labs/dsa`): Temurin 17.0.21 for macOS arm64 from `https://api.adoptium.net/v3/binary/latest/17/ga/mac/aarch64/jdk/hotspot/normal/eclipse`, extracted into `.tools/jdk17`; put `.tools/jdk17/Contents/Home/bin` on the PATH and set `JAVA_HOME` before `./run-all.sh`.
 - **PyTorch** (`src/labs/karpathy/.venv`, git-ignored): `uv venv --python 3.12 src/labs/karpathy/.venv` then `uv pip install torch numpy regex`; `run-all.sh` downloads TinyShakespeare (`input.txt`) and `names.txt` into `data/` (also ignored).
-- **MCP lab** (`src/labs/mcp/.venv`, `.venv-agent`, git-ignored): `.venv` has `mcp==2.3.0`, `uvicorn`, `httpx`, `pyjwt`; `.venv-agent` has `langgraph` and `langchain-mcp-adapters` (which pins `mcp<2`, so it needs its own environment). The MCP Inspector was not installed.
+- **MCP lab** (`src/labs/mcp/.venv`, `.venv-agent`, git-ignored): `.venv` has `mcp==2.3.0`, `uvicorn`, `httpx`, `pyjwt`; `.venv-agent` has `langgraph` and `langchain-mcp-adapters` (which pins `mcp<2`, so it needs its own environment). `src/labs/mcp/inspector` holds `@modelcontextprotocol/inspector` 2.16.0 (`npm install` with the project Node; its CLI mode runs from `run-all.sh`, with `MCP_CATALOG_PATH` pointed into that folder).
 - **PostgreSQL 17** (`.tools/pg17`, for `src/labs/sql`): download `embedded-postgres-binaries-darwin-arm64v8-17.12.0.jar` from Maven Central (`io/zonky/test/postgres/`), unzip it, and extract the `postgres-darwin-arm_64.txz` inside into `.tools/pg17`. The lab also needs a Python 3.12 venv with `psycopg[binary]` at `src/labs/sql/.venv`.
 
 ## Labs

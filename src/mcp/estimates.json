@@ -32,8 +32,8 @@
   "a": "401, 401, 401, 403 (insufficient_scope), 200, 401. No: the current transport has no sessions. For legacy clients: initialize returns an Mcp-Session-Id, another replica returns 404, an Accept without text/event-stream returns 406, a missing session id returns 400."
  },
  "8": {
-  "q": "Predict what a Streamable HTTP probe with a token lists for this server, and what it prints without a token.",
-  "a": "The server name and supportedVersions, three tools with their annotation hints, the template db://schemas/{table} and the triage_incident prompt. Without a token every request returns HTTP 401. The MCP Inspector was not run in this lab."
+  "q": "Predict: what does the MCP Inspector's CLI do with no token over HTTP, what does it print for tools/list, and why can it not complete rollback_service?",
+  "a": "With no token it detects the 401, starts OAuth discovery and stops with auth_required (a non-interactive run cannot open a browser). With the bearer header it lists the same three tools and annotations as the raw exchanges. rollback_service fails because CLI mode declares no elicitation capability, so the server may not ask the user; the web or terminal interface handles forms."
  },
  "9": {
   "q": "Predict how many tools the LangGraph agent discovers and which call triggers the elicitation callback.",

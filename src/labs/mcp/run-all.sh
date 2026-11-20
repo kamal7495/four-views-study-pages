@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 mkdir -p out
 : > out/all.txt
-for c in stdio resources tools errors prompt elicit sample http probe agent debug; do
+for c in stdio resources tools errors prompt elicit sample http probe inspector agent debug; do
   echo "## $c" >> out/all.txt
   .venv/bin/python lab.py $c 2>/dev/null >> out/all.txt
   echo >> out/all.txt

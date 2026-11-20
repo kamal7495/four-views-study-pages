@@ -3651,7 +3651,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
 (function(){
 "use strict";
 var VIEWS=["learn","build","flow","decide","quiz","debug"];
-var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Fifteen concepts from the wire protocol to production security: topology, JSON-RPC and the two lifecycle eras, transports, the three server primitives, multi round-trip requests, sampling and roots, OAuth, threats, context bloat, comparisons, versioning, state and operations. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.","build":"Build an incident-runbook MCP server in ten steps and predict the JSON-RPC exchange before you run it: stdio and logging, resources and templates, tools and annotations, protocol versus tool errors, a prompt, elicitation, sampling, Streamable HTTP with OAuth bearer validation, a probe of the live server, and a LangGraph agent. Everything is printed by the scripts in src/labs/mcp (Python SDK mcp 2.3 and langchain-mcp-adapters); the MCP Inspector was not run.","quiz":"Twenty questions on roles, JSON-RPC, transports, tools, resources, prompts, elicitation, sampling, OAuth and security. Pick an answer to see why.","debug":"Ten failures reproduced in the lab: a banner on stdout, a missing initialized notification, an unhandled exception, token passthrough, sessions across replicas, a rug pull, a 406, tool poisoning, a header mismatch and 120 tools in context."},"learnButton":"Build the server","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the failures","verdicts":["Ready to design, secure and debug an MCP server.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn and the Lab, then retry."],"ranks":["MCP architect","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct."};
+var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Fifteen concepts from the wire protocol to production security: topology, JSON-RPC and the two lifecycle eras, transports, the three server primitives, multi round-trip requests, sampling and roots, OAuth, threats, context bloat, comparisons, versioning, state and operations. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.","build":"Build an incident-runbook MCP server in ten steps and predict the JSON-RPC exchange before you run it: stdio and logging, resources and templates, tools and annotations, protocol versus tool errors, a prompt, elicitation, sampling, Streamable HTTP with OAuth bearer validation, the MCP Inspector, and a LangGraph agent. Everything is printed by the scripts in src/labs/mcp (Python SDK mcp 2.3, MCP Inspector 2.16 and langchain-mcp-adapters).","quiz":"Twenty questions on roles, JSON-RPC, transports, tools, resources, prompts, elicitation, sampling, OAuth and security. Pick an answer to see why.","debug":"Ten failures reproduced in the lab: a banner on stdout, a missing initialized notification, an unhandled exception, token passthrough, sessions across replicas, a rug pull, a 406, tool poisoning, a header mismatch and 120 tools in context."},"learnButton":"Build the server","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the failures","verdicts":["Ready to design, secure and debug an MCP server.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn and the Lab, then retry."],"ranks":["MCP architect","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct."};
 var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function $(s,r){return (r||document).querySelector(s);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -4305,27 +4305,27 @@ s.close()`}],
  run:{cmd:`$ python lab.py elicit
 # protocol 2026-07-28: the server answers tools/call with an InputRequiredResult; the client retries with inputResponses
 -> {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}}}}
-<- {"jsonrpc":"2.0","id":1,"result":{"inputRequests":{"__main__:confirm_rollback":{"method":"elicitation/create","params":{"message":"Roll back checkout in prod? Confirm the environment and give a reason.","mode":"form","requestedSchema":{"properties":{"environment":{"description":"Type the environment you are rolling back (prod, staging)","title":"Environment","type":"string"},"reason":{"description":"Why is this rollback needed?","minLength":8,"title":"Reason","type":"string"}},"required":["environment","reason"],"type":"object"}}}},"requestState":"v1.mAPcQIZqeackX5nKSUZHZruORoiABEgZheDu9RvsOvcd3tvhp8wq5mD3On6_bgBSGdotHXAGI7kxWJmgzwc5uBQHrBQzwyK...(379 chars)","resultType":"input_required"}}
+<- {"jsonrpc":"2.0","id":1,"result":{"inputRequests":{"__main__:confirm_rollback":{"method":"elicitation/create","params":{"message":"Roll back checkout in prod? Confirm the environment and give a reason.","mode":"form","requestedSchema":{"properties":{"environment":{"description":"Type the environment you are rolling back (prod, staging)","title":"Environment","type":"string"},"reason":{"description":"Why is this rollback needed?","minLength":8,"title":"Reason","type":"string"}},"required":["environment","reason"],"type":"object"}}}},"requestState":"v1.Ev6XusZXL8jIq1fAY_GLfaE_5VElAgEEcd_XA8WIrQMzJgii6ubW5-G5VafuaPohu3V9Qf1BHu0XDm4GUyWpM7sKL9hQq2A...(379 chars)","resultType":"input_required"}}
    -> the client asks the user, then retries (new id) with the answer and the exact requestState
--> {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}},"inputResponses":{"__main__:confirm_rollback":{"action":"accept","content":{"environment":"prod","reason":"FX rate missing after v1.42.0"}}},"requestState":"v1.mAPcQIZqeackX5nKSUZHZruORoiABEgZheDu9RvsOvcd3tvhp8wq5mD3On6_bgBSGdotHXAGI7kxWJmgzwc5uBQHrBQzwyK...(379 chars)"}}
+-> {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}},"inputResponses":{"__main__:confirm_rollback":{"action":"accept","content":{"environment":"prod","reason":"FX rate missing after v1.42.0"}}},"requestState":"v1.Ev6XusZXL8jIq1fAY_GLfaE_5VElAgEEcd_XA8WIrQMzJgii6ubW5-G5VafuaPohu3V9Qf1BHu0XDm4GUyWpM7sKL9hQq2A...(379 chars)"}}
 <- {"jsonrpc":"2.0","id":2,"result":{"content":[{"text":"checkout rolled back in prod. Reason recorded: FX rate missing after v1.42.0","type":"text"}],"isError":false,"resultType":"complete"}}
 
 # the user declines on a second attempt
 -> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}}}}
-<- {"jsonrpc":"2.0","id":3,"result":{"inputRequests":{"__main__:confirm_rollback":{"method":"elicitation/create","params":{"message":"Roll back checkout in prod? Confirm the environment and give a reason.","mode":"form","requestedSchema":{"properties":{"environment":{"description":"Type the environment you are rolling back (prod, staging)","title":"Environment","type":"string"},"reason":{"description":"Why is this rollback needed?","minLength":8,"title":"Reason","type":"string"}},"required":["environment","reason"],"type":"object"}}}},"requestState":"v1.mAPcQBrj2TP3iuYvvqqvs3JfQlm3MNRZAEBWZLQo35hp-_1qyYPvOLrjMuKCTR1LqrhycpWfKTdOSg39UWHGHPR0QY2byTE...(379 chars)","resultType":"input_required"}}
--> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}},"inputResponses":{"__main__:confirm_rollback":{"action":"decline"}},"requestState":"v1.mAPcQBrj2TP3iuYvvqqvs3JfQlm3MNRZAEBWZLQo35hp-_1qyYPvOLrjMuKCTR1LqrhycpWfKTdOSg39UWHGHPR0QY2byTE...(379 chars)"}}
+<- {"jsonrpc":"2.0","id":3,"result":{"inputRequests":{"__main__:confirm_rollback":{"method":"elicitation/create","params":{"message":"Roll back checkout in prod? Confirm the environment and give a reason.","mode":"form","requestedSchema":{"properties":{"environment":{"description":"Type the environment you are rolling back (prod, staging)","title":"Environment","type":"string"},"reason":{"description":"Why is this rollback needed?","minLength":8,"title":"Reason","type":"string"}},"required":["environment","reason"],"type":"object"}}}},"requestState":"v1.Ev6XurNMSN21q08DAeE6u3LAU8-f2aPOeXNiZh42rapaku4bCOPbp_L6CkrFEhEsXT9qfLN9kJ9Mcg8I27709SYM_AhIe2P...(379 chars)","resultType":"input_required"}}
+-> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}},"inputResponses":{"__main__:confirm_rollback":{"action":"decline"}},"requestState":"v1.Ev6XurNMSN21q08DAeE6u3LAU8-f2aPOeXNiZh42rapaku4bCOPbp_L6CkrFEhEsXT9qfLN9kJ9Mcg8I27709SYM_AhIe2P...(379 chars)"}}
 <- {"jsonrpc":"2.0","id":4,"result":{"content":[{"text":"Rollback of checkout not performed (decline).","type":"text"}],"isError":false,"resultType":"complete"}}
 
 # the user confirms the wrong environment: the tool refuses and says why (isError)
 -> {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}}}}
-<- {"jsonrpc":"2.0","id":5,"result":{"inputRequests":{"__main__:confirm_rollback":{"method":"elicitation/create","params":{"message":"Roll back checkout in prod? Confirm the environment and give a reason.","mode":"form","requestedSchema":{"properties":{"environment":{"description":"Type the environment you are rolling back (prod, staging)","title":"Environment","type":"string"},"reason":{"description":"Why is this rollback needed?","minLength":8,"title":"Reason","type":"string"}},"required":["environment","reason"],"type":"object"}}}},"requestState":"v1.mAPcQOki9XlwZmzgr0L2kXFRThXLrRY5f7sMFQ8eA8IMvidhUeLsqDCSWCB5jgJmHnibf3hjMY0EmiXgAZvqiZ146BF-X7i...(382 chars)","resultType":"input_required"}}
--> {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}},"inputResponses":{"__main__:confirm_rollback":{"action":"accept","content":{"environment":"staging","reason":"trying staging for a prod service"}}},"requestState":"v1.mAPcQOki9XlwZmzgr0L2kXFRThXLrRY5f7sMFQ8eA8IMvidhUeLsqDCSWCB5jgJmHnibf3hjMY0EmiXgAZvqiZ146BF-X7i...(382 chars)"}}
+<- {"jsonrpc":"2.0","id":5,"result":{"inputRequests":{"__main__:confirm_rollback":{"method":"elicitation/create","params":{"message":"Roll back checkout in prod? Confirm the environment and give a reason.","mode":"form","requestedSchema":{"properties":{"environment":{"description":"Type the environment you are rolling back (prod, staging)","title":"Environment","type":"string"},"reason":{"description":"Why is this rollback needed?","minLength":8,"title":"Reason","type":"string"}},"required":["environment","reason"],"type":"object"}}}},"requestState":"v1.Ev6XupNTN6OhjHuA6RPA6sg1OGprqjPTVCEdGHXFoqwlKHeR9t5gR6KHGg1Z0TJPj4rXWIHPbfQlLKDv5wJK4vUVepwRq8h...(379 chars)","resultType":"input_required"}}
+-> {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}},"inputResponses":{"__main__:confirm_rollback":{"action":"accept","content":{"environment":"staging","reason":"trying staging for a prod service"}}},"requestState":"v1.Ev6XupNTN6OhjHuA6RPA6sg1OGprqjPTVCEdGHXFoqwlKHeR9t5gR6KHGg1Z0TJPj4rXWIHPbfQlLKDv5wJK4vUVepwRq8h...(379 chars)"}}
 <- {"jsonrpc":"2.0","id":6,"result":{"content":[{"text":"Environment mismatch: checkout runs in prod, you confirmed staging. Nothing changed.","type":"text"}],"isError":true,"resultType":"complete"}}
 
 # a client that edits requestState is rejected: the server sealed it
 -> {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}}}}
-<- {"jsonrpc":"2.0","id":7,"result":{"inputRequests":{"__main__:confirm_rollback":{"method":"elicitation/create","params":{"message":"Roll back checkout in prod? Confirm the environment and give a reason.","mode":"form","requestedSchema":{"properties":{"environment":{"description":"Type the environment you are rolling back (prod, staging)","title":"Environment","type":"string"},"reason":{"description":"Why is this rollback needed?","minLength":8,"title":"Reason","type":"string"}},"required":["environment","reason"],"type":"object"}}}},"requestState":"v1.mAPcQHsY0YC5nDFxyORVvcE_kWkP6kwD3_sFcD8_5lLj0vTN9OillONJGxhy4nANJp4ozPA3nVnREw4T2acn91s6mLzhyTu...(379 chars)","resultType":"input_required"}}
--> {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}},"inputResponses":{"__main__:confirm_rollback":{"action":"accept","content":{"environment":"prod","reason":"tampered state test"}}},"requestState":"v1.mAPcQHsY0YC5nDFxyORVvcE_kWkP6kwD3_sFcD8_5lLj0vTN9OillONJGxhy4nANJp4ozPA3nVnREw4T2acn91s6mLzhyTu...(379 chars)"}}
+<- {"jsonrpc":"2.0","id":7,"result":{"inputRequests":{"__main__:confirm_rollback":{"method":"elicitation/create","params":{"message":"Roll back checkout in prod? Confirm the environment and give a reason.","mode":"form","requestedSchema":{"properties":{"environment":{"description":"Type the environment you are rolling back (prod, staging)","title":"Environment","type":"string"},"reason":{"description":"Why is this rollback needed?","minLength":8,"title":"Reason","type":"string"}},"required":["environment","reason"],"type":"object"}}}},"requestState":"v1.Ev6XukvhP8Gzla8LBHAAVjWHMGpl5l-C3GQEtKkFcmRO1BoFDDIr2293r29SjAABeiyJm58yDYb0ebcTysJWgKMVQEyctEE...(379 chars)","resultType":"input_required"}}
+-> {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"rollback_service","arguments":{"service":"checkout"},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"elicitation":{"form":{}}}},"inputResponses":{"__main__:confirm_rollback":{"action":"accept","content":{"environment":"prod","reason":"tampered state test"}}},"requestState":"v1.Ev6XukvhP8Gzla8LBHAAVjWHMGpl5l-C3GQEtKkFcmRO1BoFDDIr2293r29SjAABeiyJm58yDYb0ebcTysJWgKMVQEyctEE...(379 chars)"}}
 <- {"jsonrpc":"2.0","id":8,"error":{"code":-32602,"message":"Invalid or expired requestState","data":{"reason":"invalid_request_state"}}}
 
 # protocol 2025-11-25 (legacy): the server sends elicitation/create as its own request, mid-call, on the same connection
@@ -4384,9 +4384,9 @@ anyio.run(main)`}],
 
 # the client declares sampling (protocol 2026-07-28): the request arrives inside an InputRequiredResult
 -> {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"summarize_trace","arguments":{"log_id":1},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"sampling":{}}}}}
-<- {"jsonrpc":"2.0","id":2,"result":{"inputRequests":{"__main__:ask_summary":{"method":"sampling/createMessage","params":{"maxTokens":120,"messages":[{"content":{"text":"Summarise this stack trace in one sentence for an on-call engineer:\\nTraceback (most recent call la...(421 chars)","type":"text"},"role":"user"}],"systemPrompt":"You are a concise SRE assistant."}}},"requestState":"v1.mr_zhrvpVirtwa2A7qQAx2cGHZB6v-S5tRVAnGegMCj87zXjjL-j1obI_FZ8wae1efZyLUDGplLo4-79o1cnbsHEejnJkSk...(371 chars)","resultType":"input_required"}}
+<- {"jsonrpc":"2.0","id":2,"result":{"inputRequests":{"__main__:ask_summary":{"method":"sampling/createMessage","params":{"maxTokens":120,"messages":[{"content":{"text":"Summarise this stack trace in one sentence for an on-call engineer:\\nTraceback (most recent call la...(421 chars)","type":"text"},"role":"user"}],"systemPrompt":"You are a concise SRE assistant."}}},"requestState":"v1.otu6HFG3HlOovqTk9NDsspsqa62_2xrdTemOr8WqNh8o9G1pNLEwnhoIn1jys7KhTMqHNpfvm_RF58vd39urj_XJitEilDo...(374 chars)","resultType":"input_required"}}
    -> the host shows the request to the user, runs ITS model (a scripted one here), and retries with the completion
--> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"summarize_trace","arguments":{"log_id":1},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"sampling":{}}},"inputResponses":{"__main__:ask_summary":{"role":"assistant","content":{"type":"text","text":"A missing GBP entry in the FX cache raised KeyError, surfaced as PaymentError in checkout."},"model":"scripted-llm","stopReason":"endTurn"}},"requestState":"v1.mr_zhrvpVirtwa2A7qQAx2cGHZB6v-S5tRVAnGegMCj87zXjjL-j1obI_FZ8wae1efZyLUDGplLo4-79o1cnbsHEejnJkSk...(371 chars)"}}
+-> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"summarize_trace","arguments":{"log_id":1},"_meta":{"protocolVersion":"2026-07-28","clientCapabilities":{"sampling":{}}},"inputResponses":{"__main__:ask_summary":{"role":"assistant","content":{"type":"text","text":"A missing GBP entry in the FX cache raised KeyError, surfaced as PaymentError in checkout."},"model":"scripted-llm","stopReason":"endTurn"}},"requestState":"v1.otu6HFG3HlOovqTk9NDsspsqa62_2xrdTemOr8WqNh8o9G1pNLEwnhoIn1jys7KhTMqHNpfvm_RF58vd39urj_XJitEilDo...(374 chars)"}}
 <- {"jsonrpc":"2.0","id":3,"result":{"content":[{"text":"Log 1: A missing GBP entry in the FX cache raised KeyError, surfaced as PaymentError in checkout.","type":"text"}],"isError":false,"resultType":"complete","structuredContent":{"result":"Log 1: A missing GBP entry in the FX cache raised KeyError, surfaced as PaymentError in checkout."}}}
 
 # the same exchange with the SDK client: a callback is all the host writes
@@ -4539,7 +4539,7 @@ POST tools/call -> input_required | input request: elicitation/create
 POST tools/call (retry) -> complete | pricing rolled back in prod. Reason recorded: slow rates query after deploy
 
 # legacy clients (protocol 2025-11-25) use the same endpoint with a session
-initialize -> 200 text/event-stream | Mcp-Session-Id: 663119a3b7424388a289937bbdc9ffdb
+initialize -> 200 text/event-stream | Mcp-Session-Id: 6085facdb0424dddae1a22f5ac803b9b
 tools/list on replica A with the session -> 200
 same session id on replica B (another process) -> 404 {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Session not found"}}
 Accept: application/json only -> 406 {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Not Acceptable: Client must accept both application/json and text/event-stream"}}
@@ -4547,74 +4547,91 @@ no Mcp-Session-Id after initialize -> 400 {"jsonrpc":"2.0","id":null,"error":{"c
 DELETE /mcp ends the session -> 200
 use the ended session -> 404 {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Session not found"}}`}},
 
-{title:`Inspect every message live (with a probe of our own)`,
- what:`The MCP Inspector (npx @modelcontextprotocol/inspector) was not installed for this lab, so this step uses mcp-probe, a 40-line command line client written for the lab that does what the Inspector's CLI mode does: discover, list tools, templates and prompts, and call a tool. Predict what it prints for the capabilities and what it shows without a token.`,
- files:[{name:`probe.py`,lang:`py`,code:`"""mcp-probe: a small command line probe for an MCP server (a stand-in for the Inspector's CLI mode; NOT the MCP Inspector).
-   python probe.py URL --token T [--call tool '{"json":"args"}']"""
-import argparse, json, sys, httpx
-from wire import meta, http_headers, short
-
-ap = argparse.ArgumentParser(); ap.add_argument("url"); ap.add_argument("--token"); ap.add_argument("--call", nargs=2, metavar=("TOOL", "ARGS"))
-a = ap.parse_args()
-n = [0]
-def rpc(method, params=None, name=None):
-    n[0] += 1
-    body = {"jsonrpc": "2.0", "id": n[0], "method": method, "params": {**(params or {}), "_meta": meta({"elicitation": {"form": {}}})}}
-    r = httpx.post(a.url, json=body, headers=http_headers(method, name, a.token), timeout=10)
-    if r.status_code != 200:
-        print(f"  {method}: HTTP {r.status_code} {r.text[:120]}"); return None
-    j = r.json()
-    if "error" in j:
-        print(f"  {method}: JSON-RPC error {j['error']['code']} {j['error']['message'][:80]}"); return None
-    return j["result"]
-d = rpc("server/discover")
-if d:
-    print(f"server: {d['_meta']['io.modelcontextprotocol/serverInfo']['name']}  versions {d['supportedVersions']}  capabilities {sorted(d['capabilities'])}")
-t = rpc("tools/list")
-for x in (t or {}).get("tools", []):
-    hints = {k: v for k, v in x.get("annotations", {}).items()}
-    print(f"tool  {x['name']:18s} args {str(list(x['inputSchema'].get('properties', {}))):22s} hints {hints}")
-rt = rpc("resources/templates/list")
-for x in (rt or {}).get("resourceTemplates", []): print(f"template {x['uriTemplate']}")
-p = rpc("prompts/list")
-for x in (p or {}).get("prompts", []): print(f"prompt {x['name']}({', '.join(arg['name'] for arg in x.get('arguments', []))})")
-if a.call:
-    tool, args = a.call
-    r = rpc("tools/call", {"name": tool, "arguments": json.loads(args)}, name=tool)
-    if r: print("call", tool, "->", r["resultType"], short(r.get("content") or list(r.get("inputRequests", {}).values())))`},
-  {name:`cmds/probe.py`,lang:`py`,code:`# Step 9: inspect the server live. The MCP Inspector was not installed for this lab, so a small probe of our own does the job.
-import subprocess, sys, os
-from wire import Server, HERE, PY
+{title:`Inspect every message live with the MCP Inspector`,
+ what:`Install the official MCP Inspector (@modelcontextprotocol/inspector 2.16.0, from npm into a git-ignored folder) and use its CLI mode, which has the same checks as the web and terminal interfaces, against the server over stdio and over the authenticated Streamable HTTP endpoint: list tools, templates, a prompt, call a tool, and try the destructive tool. Predict what it does with no token, and what it cannot do for rollback_service in CLI mode. The catalog it keeps is directed into the lab folder so nothing is written to your home directory.`,
+ files:[{name:`cmds/inspector.py`,lang:`py`,code:`# Step 9: inspect the server live with the MCP Inspector (v2.16.0, CLI mode), the official tool.
+import json, os, subprocess
+from wire import Server, HERE, PY, short
 import lab_auth
-tok = lab_auth.mint("alice", "runbook:read runbook:write")
-print("$ python probe.py http://127.0.0.1:8781/mcp --token $TOKEN")
-with Server(auth=True):
-    out = subprocess.run([PY, os.path.join(HERE, "probe.py"), lab_auth.RESOURCE, "--token", tok], capture_output=True, text=True, cwd=HERE)
-    print(out.stdout.rstrip(), out.stderr.rstrip()[-300:])
-    print("\\n$ python probe.py http://127.0.0.1:8781/mcp --token $TOKEN --call query_database '{\\"sql\\": \\"select count(*) as n from error_logs\\"}'")
-    out = subprocess.run([PY, os.path.join(HERE, "probe.py"), lab_auth.RESOURCE, "--token", tok, "--call", "query_database", '{"sql": "select count(*) as n from error_logs"}'], capture_output=True, text=True, cwd=HERE)
-    print("\\n".join(out.stdout.rstrip().splitlines()[-1:]))
-    print("\\n$ the same probe without a token")
-    out = subprocess.run([PY, os.path.join(HERE, "probe.py"), lab_auth.RESOURCE], capture_output=True, text=True, cwd=HERE)
-    print(out.stdout.rstrip())`}],
- hood:`With a token the probe printed the server name and supportedVersions, the three tools with their argument names and annotation hints, the db://schemas/{table} template and the triage_incident prompt, then ran a query: "complete [{'n': 4}]". Without a token every request returned HTTP 401, which is also what a misconfigured client sees. To use the real Inspector, run npx @modelcontextprotocol/inspector against the server (stdio command or HTTP URL) and replay the same messages in its UI; it was not run here, so no Inspector output is shown on this page.`,
- run:{cmd:`$ python lab.py probe
-$ python probe.py http://127.0.0.1:8781/mcp --token $TOKEN
-server: incident-runbook  versions ['2026-07-28']  capabilities ['prompts', 'resources', 'tools']
-tool  query_database     args ['sql', 'limit']       hints {'openWorldHint': False, 'readOnlyHint': True}
-tool  rollback_service   args ['service']            hints {'destructiveHint': True, 'idempotentHint': True, 'openWorldHint': False, 'readOnlyHint': False}
-tool  summarize_trace    args ['log_id']             hints {'openWorldHint': False, 'readOnlyHint': True}
-template db://schemas/{table}
-prompt triage_incident(service) 
+NODE_BIN = os.path.abspath(os.path.join(HERE, "../../../.tools/node/bin"))
+INSPECTOR = os.path.join(HERE, "inspector/node_modules/.bin/mcp-inspector")
+ENV = {**os.environ, "PATH": NODE_BIN + os.pathsep + os.environ["PATH"], "MCP_CATALOG_PATH": os.path.join(HERE, "inspector/catalog.json")}
+URL = lab_auth.RESOURCE
+TOK = lab_auth.mint("alice", "runbook:read runbook:write")
 
-$ python probe.py http://127.0.0.1:8781/mcp --token $TOKEN --call query_database '{"sql": "select count(*) as n from error_logs"}'
-call query_database -> complete [{"text":"[{'n': 4}]","type":"text"}]
+def inspector(args, show):
+    p = subprocess.run([INSPECTOR, "--cli"] + args, capture_output=True, text=True, env=ENV, cwd=HERE, timeout=90)
+    out = p.stdout.strip() or p.stderr.strip().splitlines()[-1] if (p.stdout.strip() or p.stderr.strip()) else ""
+    try:
+        data = json.loads(out)
+        err = p.stderr.strip() if p.stdout.strip() else ""
+    except ValueError:
+        data, err = {"raw": out[:300]}, p.stderr.strip()
+    show(data, err)
 
-$ the same probe without a token
-  server/discover: HTTP 401 {"error": "invalid_token", "error_description": "Authentication required"}
-  tools/list: HTTP 401 {"error": "invalid_token", "error_description": "Authentication required"}
-  resources/templates/list: HTTP 401 {"error": "invalid_token", "error_description": "Authentication required"}
-  prompts/list: HTTP 401 {"error": "invalid_token", "error_description": "Authentication required"}`}},
+def tools(d, err):
+    for t in d["tools"]:
+        print(f"  tool {t['name']:17s} args {str(list(t['inputSchema']['properties'])):22s} annotations {t.get('annotations', {})}")
+    for line in err.splitlines():
+        print("  [server stderr] " + line[24:])
+
+print("$ npx @modelcontextprotocol/inspector --cli python runbook_server.py --method tools/list      (stdio)")
+inspector([PY, "runbook_server.py", "--method", "tools/list"], tools)
+
+HTTP = [URL, "--transport", "http"]
+AUTH = ["--header", f"Authorization: Bearer {TOK}"]
+log = os.path.join(HERE, "out/inspector-server.log")
+os.makedirs(os.path.dirname(log), exist_ok=True)
+with Server(auth=True, log=log):
+    print("\\n$ npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8781/mcp --transport http --method tools/list      (no token)")
+    inspector(HTTP + ["--method", "tools/list"], lambda d, e: print("  " + short(d)))
+    print("\\n$ ... --header 'Authorization: Bearer <token>' --method tools/list")
+    inspector(HTTP + AUTH + ["--method", "tools/list"], tools)
+    print("\\n$ ... --method resources/templates/list")
+    inspector(HTTP + AUTH + ["--method", "resources/templates/list"], lambda d, e: print("  " + short(d)))
+    print("\\n$ ... --method prompts/get --prompt-name triage_incident --prompt-args service=checkout")
+    inspector(HTTP + AUTH + ["--method", "prompts/get", "--prompt-name", "triage_incident", "--prompt-args", "service=checkout"],
+              lambda d, e: print("  " + str([(m["role"], m["content"]["type"]) for m in d["messages"]]) + "  first message: " + d["messages"][0]["content"]["text"].splitlines()[0]))
+    print("\\n$ ... --method tools/call --tool-name query_database --tool-arg 'sql=select name, env from services'")
+    inspector(HTTP + AUTH + ["--method", "tools/call", "--tool-name", "query_database", "--tool-arg", "sql=select name, env from services"],
+              lambda d, e: print("  isError:", d.get("isError", False), "| structuredContent:", short(d["structuredContent"])))
+    print("\\n$ ... --method tools/call --tool-name rollback_service --tool-arg service=checkout")
+    inspector(HTTP + AUTH + ["--method", "tools/call", "--tool-name", "rollback_service", "--tool-arg", "service=checkout"], lambda d, e: print("  " + short(d, 150)))
+print("\\n# what the server saw: how many connections did the Inspector open, and in which era?")
+lines = [l for l in open(log).read().splitlines() if "session ID" in l]
+print(f"  sessions created on the server for the 5 authenticated Inspector runs: {sum('Created' in l for l in lines)}")
+print("  The Inspector 2.16 CLI connects with the 2025-11-25 handshake, so the dual-era server gives it an Mcp-Session-Id.")`}],
+ hood:`Over stdio the Inspector listed the same three tools with the same annotations, and the server's log line arrived on stderr, separate from the protocol. Over HTTP with no token it did not just fail: it found the 401, started OAuth discovery and stopped with auth_required because a non-interactive run cannot open a browser (CI runs use stored credentials). With the bearer header, resources/templates/list returned db://schemas/{table}, prompts/get returned the three messages (text, embedded resource, text) and tools/call returned the rows and structuredContent exactly as the raw exchanges in the earlier steps did. rollback_service failed with "Client did not declare the form elicitation capability required by resolver ...": CLI mode advertises no elicitation, so the server correctly refuses to ask. The web UI and terminal UI are the interfaces for interactive confirmation; they were not run here. The server's log also shows a session created for every authenticated run: Inspector 2.16 connects with the 2025-11-25 handshake, so a current server still has to speak the legacy era for popular tools.`,
+ run:{cmd:`$ python lab.py inspector
+$ npx @modelcontextprotocol/inspector --cli python runbook_server.py --method tools/list      (stdio)
+  tool query_database    args ['sql', 'limit']       annotations {'readOnlyHint': True, 'openWorldHint': False}
+  tool rollback_service  args ['service']            annotations {'readOnlyHint': False, 'destructiveHint': True, 'idempotentHint': True, 'openWorldHint': False}
+  tool summarize_trace   args ['log_id']             annotations {'readOnlyHint': True, 'openWorldHint': False}
+  [server stderr] INFO runbook: starting on stdio
+
+$ npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8781/mcp --transport http --method tools/list      (no token)
+  {"error":{"code":"auth_required","message":"Interactive OAuth requires a TTY on stdin or stderr (or MCP_AUTO_OPEN_ENABLED=true). For CI/non-in...(136 chars)"}}
+
+$ ... --header 'Authorization: Bearer <token>' --method tools/list
+  tool query_database    args ['sql', 'limit']       annotations {'readOnlyHint': True, 'openWorldHint': False}
+  tool rollback_service  args ['service']            annotations {'readOnlyHint': False, 'destructiveHint': True, 'idempotentHint': True, 'openWorldHint': False}
+  tool summarize_trace   args ['log_id']             annotations {'readOnlyHint': True, 'openWorldHint': False}
+
+$ ... --method resources/templates/list
+  {"resourceTemplates":[{"name":"table_schema","uriTemplate":"db://schemas/{table}","description":"CREATE statement and columns of one table","mimeType":"application/json"}]}
+
+$ ... --method prompts/get --prompt-name triage_incident --prompt-args service=checkout
+  [('user', 'text'), ('user', 'resource'), ('user', 'text')]  first message: Service checkout is alerting. Recent errors:
+
+$ ... --method tools/call --tool-name query_database --tool-arg 'sql=select name, env from services'
+  isError: False | structuredContent: {"columns":["name","env"],"rows":[["checkout","prod"],["pricing","prod"],["inventory","staging"]]}
+
+$ ... --method tools/call --tool-name rollback_service --tool-arg service=checkout
+  {"error":{"code":"error","message":"Client did not declare the form elicitation capability required by resolver 'runbook_server:confirm_rollback'"}}
+
+# what the server saw: how many connections did the Inspector open, and in which era?
+  sessions created on the server for the 5 authenticated Inspector runs: 5
+  The Inspector 2.16 CLI connects with the 2025-11-25 handshake, so the dual-era server gives it an Mcp-Session-Id.`}},
 
 {title:`Connect the server to a LangGraph agent`,
  what:`Use langchain-mcp-adapters in a separate environment to discover the server's tools over the authenticated Streamable HTTP endpoint and put them in a LangGraph graph with a ToolNode. The "model" is a scripted node, so no API key is needed; the discovery and both tool calls are real MCP traffic, including the elicitation, which a callback answers as the user. Predict how many tools are discovered and which tool triggers the callback.`,
@@ -4690,9 +4707,9 @@ discovered tools: ['query_database', 'rollback_service', 'summarize_trace']
    [host] the user confirms: environment=prod, reason='FX rate missing after v1.42.0'
 HumanMessage checkout is throwing PaymentError after the last deploy. Fix it.
 AIMessage    
-ToolMessage  [{"type": "text", "text": "[{'service': 'checkout', 'version': 'v1.41.0', 'status': 'active-previous'}, {'service': 'checkout', 'version': 'v1.42.0', 
+ToolMessage  [{'service': 'checkout', 'version': 'v1.41.0', 'status': 'active-previous'}, {'service': 'checkout', 'version': 'v1.42.0', 'status': 'active'}]
 AIMessage    
-ToolMessage  [{"type": "text", "text": "checkout rolled back in prod. Reason recorded: FX rate missing after v1.42.0", "id": "lc_06ddb7e5-1a3a-47b8-8749-853c2bf6d0
+ToolMessage  checkout rolled back in prod. Reason recorded: FX rate missing after v1.42.0
 AIMessage    checkout is back on v1.41.0 after the confirmed rollback; the FX-rate error should clear.`}}
 ];
 /* ---------- QUIZ data ---------- */
@@ -4869,7 +4886,7 @@ STEPS[4].estimate = {"q":"Predict: the roles in the messages that prompts/get re
 STEPS[5].estimate = {"q":"Predict how many requests and messages the confirmation needs on protocol 2026-07-28 and on 2025-11-25, and what a client-edited requestState returns.","a":"2026-07-28: two POSTs (tools/call returning input_required, then the retry with inputResponses and the exact requestState). 2025-11-25: the server sends elicitation/create as its own request mid-call, the client answers it on the same connection, then the final result arrives. An edited requestState returns -32602 \"Invalid or expired requestState\"."};
 STEPS[6].estimate = {"q":"Predict what summarize_trace returns when the client has not declared the sampling capability, and what the server holds in order to summarise.","a":"-32021 \"Client did not declare the sampling capability\". The server holds no model key: with the capability it returns input_required with a sampling/createMessage request, and the host answers with a completion from its own model."};
 STEPS[7].estimate = {"q":"Predict the HTTP status for each: no token, a validly signed token for another audience, an expired token, a valid token without the required scope, a valid token, and a token in the query string. Does a 2026-07-28 response carry Mcp-Session-Id?","a":"401, 401, 401, 403 (insufficient_scope), 200, 401. No: the current transport has no sessions. For legacy clients: initialize returns an Mcp-Session-Id, another replica returns 404, an Accept without text/event-stream returns 406, a missing session id returns 400."};
-STEPS[8].estimate = {"q":"Predict what a Streamable HTTP probe with a token lists for this server, and what it prints without a token.","a":"The server name and supportedVersions, three tools with their annotation hints, the template db://schemas/{table} and the triage_incident prompt. Without a token every request returns HTTP 401. The MCP Inspector was not run in this lab."};
+STEPS[8].estimate = {"q":"Predict: what does the MCP Inspector's CLI do with no token over HTTP, what does it print for tools/list, and why can it not complete rollback_service?","a":"With no token it detects the 401, starts OAuth discovery and stops with auth_required (a non-interactive run cannot open a browser). With the bearer header it lists the same three tools and annotations as the raw exchanges. rollback_service fails because CLI mode declares no elicitation capability, so the server may not ask the user; the web or terminal interface handles forms."};
 STEPS[9].estimate = {"q":"Predict how many tools the LangGraph agent discovers and which call triggers the elicitation callback.","a":"Three tools (query_database, rollback_service, summarize_trace). rollback_service triggers the callback; the host answers accept with environment prod and a reason, and the tool then reports the rollback."};
 
 /* ---------- level: scaffolds help novices and hurt experts (expertise reversal) ---------- */
