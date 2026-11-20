@@ -127,6 +127,7 @@ footer p{max-width:70ch}
       </div>
       <div class="stats" id="stats"></div>
       <div class="insight" id="insight" aria-live="polite"></div>
+      <div id="audit-due"></div>
       <div class="filters" id="filters" role="group" aria-label="Subjects to review"></div>
       <div class="row">
         <button class="btn primary" id="start">Start review</button>
@@ -135,6 +136,15 @@ footer p{max-width:70ch}
         <button class="chip" id="free" aria-pressed="false" title="Write the answer from memory, then grade yourself against the real one; the options are not used">Free recall</button>
         <span class="hint" id="start-hint"></span>
       </div>
+      <details id="mine" style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Write your own cards <span class="hint" id="mine-count"></span></summary>
+        <p class="hint" style="margin:8px 0">After a study block, write 3 to 6 short questions from what you got wrong or learned today: one idea each, answerable from memory. They are reviewed in free-recall style and first come back tomorrow.</p>
+        <div id="mine-missed" class="hint"></div>
+        <div class="row" style="margin-top:8px"><label class="hint" for="mine-s">Subject</label><select id="mine-s" style="font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)"></select></div>
+        <textarea id="mine-q" rows="2" placeholder="Question: one idea, answerable from memory" style="width:100%;margin-top:8px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical"></textarea>
+        <textarea id="mine-a" rows="2" placeholder="Answer: a sentence or two" style="width:100%;margin-top:8px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="mine-add">Add card</button><span class="hint" id="mine-msg"></span></div>
+        <ul id="mine-list" style="margin:10px 0 0;padding-left:20px"></ul>
+      </details>
     </div>
     <div class="session" id="session" hidden></div>
   </section>
@@ -146,7 +156,7 @@ footer p{max-width:70ch}
   </section>
 
   <footer>
-    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question sits in a box from 1 to 7. A correct answer moves it up one box and schedules it 1, 3, 7, 14, 30, 90 or 180 days later, except that a right answer you marked Not sure keeps its box, because a lucky guess has not shown you know it; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or higher counts as mastered. The retention figure counts only first tries on cards that had reached the 30-day box. A <em>closed-book audit</em> takes eight cards from one subject that you last answered 30+ days ago, asks you to write an answer before showing the options, and records the score without changing your schedule. Sessions are ordered so neighbouring questions differ in subject and type, which practises telling topics apart. Each day offers at most 8 new questions and about 25 minutes of review: when the questions due would take longer than that, new ones pause until you have caught up, and a session is sized to the minutes you have left (the time per question is learned from your own pace). <em>Recall first</em> is on by default; turn it off if you want to see the options at once. <em>Free recall</em> goes further: you write the answer with no options, then see the real one and grade yourself as had it, partly or missed. Had it moves the question up a box, partly keeps its box, missed sends it back, and the library compares what you can produce with what you can only recognise.</p>
+    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question sits in a box from 1 to 7. A correct answer moves it up one box and schedules it 1, 3, 7, 14, 30, 90 or 180 days later, except that a right answer you marked Not sure keeps its box, because a lucky guess has not shown you know it; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or higher counts as mastered. The retention figure counts only first tries on cards that had reached the 30-day box. A <em>closed-book audit</em> takes eight cards from one subject that you last answered 30+ days ago, asks you to write an answer before showing the options, and records the score without changing your schedule. Sessions are ordered so neighbouring questions differ in subject and type, which practises telling topics apart. Each day offers at most 8 new questions and about 25 minutes of review: when the questions due would take longer than that, new ones pause until you have caught up, and a session is sized to the minutes you have left (the time per question is learned from your own pace). <em>Recall first</em> is on by default; turn it off if you want to see the options at once. <em>Free recall</em> goes further: you write the answer with no options, then see the real one and grade yourself as had it, partly or missed. Had it moves the question up a box, partly keeps its box, missed sends it back, and the library compares what you can produce with what you can only recognise. The Habit line counts the days you studied in the last 28 (Sundays off) against the report's 80% target. Once a month the library asks for a closed-book audit, and under <em>Write your own cards</em> you can turn what you missed or learned into up to six questions a day, which come back in free-recall style starting tomorrow.</p>
     <p><span id="sync-note">Progress is saved in this browser only.</span> <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
   </footer>
 </div>
@@ -166,7 +176,13 @@ function color(slug){var s=SUBJ[slug];var t=document.documentElement.getAttribut
 function today(){var d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);}
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
-var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=(ST.recall===undefined?true:!!ST.recall);ST.free=!!ST.free;ST.avg=Math.min(120,Math.max(5,+ST.avg||20));ST.day=normDay(ST.day); ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
+var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=(ST.recall===undefined?true:!!ST.recall);ST.free=!!ST.free;ST.days=normDays(ST.days);ST.first=+ST.first||0;ST.mine=normMine(ST.mine);ST.mineDel=Array.isArray(ST.mineDel)?ST.mineDel.slice(-300):[];ST.avg=Math.min(120,Math.max(5,+ST.avg||20));ST.day=normDay(ST.day); ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
+function normDays(x){var o={};(Array.isArray(x)?x:[]).forEach(function(n){n=+n;if(n>0)o[n]=1;});return Object.keys(o).map(Number).sort(function(a,b){return a-b;}).slice(-90);}
+function normMine(x){var seen={};return (Array.isArray(x)?x:[]).filter(function(m){return m&&m.id&&m.s&&m.q&&m.a&&!seen[m.id]&&(seen[m.id]=1);}).slice(-300);}
+function mineCards(){return ST.mine.filter(function(m){return ST.mineDel.indexOf(m.id)<0&&SUBJ[m.s];}).map(function(m){return {id:'mine:'+m.id,s:m.s,k:'m',mine:true,t:'Your card',q:m.q,o:[m.a],a:0,x:m.src?'You wrote this after missing a question.':'Written by you.',h:m.h||''};});}
+function cards(){return D.cards.concat(mineCards());}
+function markDay(){var t=today();if(ST.days.indexOf(t)<0){ST.days.push(t);ST.days=ST.days.slice(-90);}if(!ST.first||t<ST.first)ST.first=t;}
+function habit(){var t=today(),from=Math.max(ST.first||t,t-27),den=0,num=0;for(var n=from;n<=t;n++){if((n+4)%7===0)continue;den++;if(ST.days.indexOf(n)>=0)num++;}return {len:t-from+1,den:den,num:num,pct:den?Math.round(num*100/den):0};}
 function normDay(x){x=x||{};return {d:+x.d||0,newN:Math.max(0,+x.newN||0),secs:Math.max(0,+x.secs||0)};}
 function dayNow(){var t=today();if(!ST.day||ST.day.d!==t)ST.day={d:t,newN:0,secs:0};return ST.day;}
 function mergeDay(a,b){a=normDay(a);b=normDay(b);if(a.d!==b.d)return a.d>b.d?a:b;return {d:a.d,newN:Math.max(a.newN,b.newN),secs:Math.max(a.secs,b.secs)};}
@@ -194,7 +210,7 @@ function push(){
   if(!R.ref)return;
   if(R.writing){R.pending=true;return;}
   R.writing=true;R.pending=false;
-  R.ref.set({v:2,cards:ST.cards,filter:ST.filter||null,stats:ST.stats,audits:ST.audits,day:ST.day}).then(function(){
+  R.ref.set({v:2,cards:ST.cards,filter:ST.filter||null,stats:ST.stats,audits:ST.audits,day:ST.day,days:ST.days,first:ST.first||0,mine:ST.mine,mineDel:ST.mineDel}).then(function(){
     R.writing=false;if(R.pending)push();
   },function(e){
     R.writing=false;
@@ -224,6 +240,10 @@ function connect(){
         var au0=JSON.stringify(ST.audits);ST.audits=mergeAudits(ST.audits,remote.audits);if(JSON.stringify(ST.audits)!==au0||JSON.stringify(mergeAudits([],remote.audits))!==JSON.stringify(ST.audits))changed=true;
         var ms0=JSON.stringify(ST.stats);ST.stats=mergeStats(ST.stats,remote.stats);if(JSON.stringify(ST.stats)!==ms0||JSON.stringify(normStats(remote.stats))!==JSON.stringify(ST.stats))changed=true;
         var dy0=JSON.stringify(ST.day);ST.day=mergeDay(ST.day,remote.day);if(JSON.stringify(ST.day)!==dy0||JSON.stringify(normDay(remote.day))!==JSON.stringify(ST.day))changed=true;
+        var m0=JSON.stringify([ST.days,ST.first,ST.mine,ST.mineDel]);
+        ST.days=normDays(ST.days.concat(remote.days||[]));ST.first=[ST.first,+remote.first||0].filter(Boolean).sort(function(a,b){return a-b;})[0]||0;
+        ST.mine=normMine(ST.mine.concat(remote.mine||[]));ST.mineDel=Array.from(new Set(ST.mineDel.concat(remote.mineDel||[]))).slice(-300);
+        if(JSON.stringify([ST.days,ST.first,ST.mine,ST.mineDel])!==m0||JSON.stringify([normDays(remote.days),+remote.first||0,normMine(remote.mine),(remote.mineDel||[]).slice(-300)])!==JSON.stringify([ST.days,ST.first,ST.mine,ST.mineDel]))changed=true;
         R.ref=ref;saveLocal();
         if(changed)push();
         note('Progress syncs to your claude.ai account, so it follows you to any device where you open this page.');
@@ -260,7 +280,7 @@ function pageHref(slug,hash){var base=D.links&&D.links[slug]?D.links[slug]:SUBJ[
 
 /* ---------- home ---------- */
 function renderHome(){
-  var t=today(),pool=D.cards.filter(inFilter);
+  var t=today(),pool=cards().filter(inFilter);
   var due=pool.filter(function(c){return isDue(c,t);}).length,nw=pool.filter(isNew).length,ms=pool.filter(mastered).length;
   $('#today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
   $('#stats').innerHTML=
@@ -273,14 +293,17 @@ function renderHome(){
     D.subjects.map(function(s){var on=!all&&sel.indexOf(s.slug)>=0;
       return '<button class="chip" data-f="'+s.slug+'" aria-pressed="'+on+'" style="--sc:'+color(s.slug)+'"><span class="dot"></span>'+esc(s.name)+'</button>';}).join('');
   var P=plan(pool,t),n=P.due+P.nw;
-  var apool=auditPool();$('#audit').disabled=!apool;$('#audit').title=apool?'Eight cards from '+SUBJ[apool.s].name+' you last saw 30+ days ago; answers are written first, and the result does not change your schedule.':'Needs at least '+AUDIT_MIN+' cards from one subject that you last answered 30+ days ago.';
+  var apool=auditPool();var la0=lastAudit(),adue=apool&&(!la0||t-la0.d>=AUDIT_GAP);$('#audit-due').innerHTML=adue?'<div class="fb" role="status" style="margin-top:12px"><strong>Your monthly closed-book audit is due.</strong> '+(la0?'The last one was '+plural(t-la0.d,'day')+' ago. ':'')+'Eight cards from '+esc(SUBJ[apool.s].name)+' you have not seen for 30+ days, answered from memory. It takes about ten minutes and does not change your schedule. <button class="btn primary" id="audit-go" style="margin-left:8px">Start the audit</button></div>':'';
+$('#audit').disabled=!apool;$('#audit').title=apool?'Eight cards from '+SUBJ[apool.s].name+' you last saw 30+ days ago; answers are written first, and the result does not change your schedule.':'Needs at least '+AUDIT_MIN+' cards from one subject that you last answered 30+ days ago.';
   $('#recall').setAttribute('aria-pressed',ST.recall?'true':'false');$('#free').setAttribute('aria-pressed',ST.free?'true':'false');
   $('#start').disabled=n===0;
   $('#start').textContent=n?'Start review ('+plural(n,'question')+')':'Nothing to review';
   $('#start-hint').textContent=(n?(P.due+' due, '+P.nw+' new'+(P.dueAll>P.due?' ('+P.dueAll+' due in all)':'')):(P.note?'':(pool.length?'All caught up. Come back tomorrow.':'')))+(P.note?(n?'. ':'')+P.note:'');
+  renderMine();
   renderShelf();
 }
 $('#audit').addEventListener('click',startAudit);
+document.addEventListener('click',function(e){if(e.target&&e.target.id==='audit-go')startAudit();});
 $('#recall').addEventListener('click',function(){ST.recall=!ST.recall;save();renderHome();});
 $('#free').addEventListener('click',function(){ST.free=!ST.free;save();renderHome();});
 $('#filters').addEventListener('click',function(e){
@@ -298,6 +321,9 @@ function insightHTML(){
   if(m.n>=MIN_N){var r=pct(m.ok,m.n),hint=r<80?'Below 80%: cards are too hard to hold or were learned shallowly. Re-read the page behind the ones you miss.':r>95?'Above 95%: you may be reviewing too often; this is fine, just slow.':'The target is roughly 85–90%.';
     rows.push('<div><b class="tnum">'+r+'%</b> retention on cards due after 30+ days ('+plural(m.n,'review')+'). '+hint+'</div>');}
   else rows.push('<div class="hint">Retention on mature cards (30+ day gaps) appears after '+MIN_N+' such reviews'+(m.n?' ('+m.n+' so far)':'')+'.</div>');
+  var hb=habit();
+  if(hb.len>=7)rows.push('<div><b>Habit:</b> you studied on '+hb.num+' of the last '+hb.den+' study days (Sundays off), <b class="tnum">'+hb.pct+'%</b>. '+(hb.pct>=80?'That meets the 80% target.':'The target is 80%: a steady daily cue beats long sessions.')+'</div>');
+  else if(ST.first)rows.push('<div class="hint">Habit tracking appears after a week of use.</div>');
   var fr=st.free,ft=fr.y+fr.p+fr.n;
   if(ft>=MIN_N){var oN=a.n-ft,oOk=a.ok-fr.y,gap=oN>=MIN_N?pct(oOk,oN)-pct(fr.y,ft):0;
     rows.push('<div><b>Free recall:</b> you produced the answer yourself '+pct(fr.y,ft)+'% of the time ('+ft+' answers), partly '+pct(fr.p,ft)+'%.'+(oN>=MIN_N?' Picking from options you were right '+pct(oOk,oN)+'%.':'')+(gap>=15?' You recognise more than you can produce, which is the gap this mode exists to close.':'')+'</div>');}
@@ -325,7 +351,7 @@ function renderShelf(){
   }).join('');
   $('#shelf').innerHTML=h;
   function subjectCard(s){
-    var cs=D.cards.filter(function(c){return c.s===s.slug;}),ms=cs.filter(mastered).length,dn=cs.filter(function(c){return isDue(c,t);}).length,seen=cs.filter(function(c){return !isNew(c);}).length;
+    var cs=cards().filter(function(c){return c.s===s.slug;}),ms=cs.filter(mastered).length,dn=cs.filter(function(c){return isDue(c,t);}).length,seen=cs.filter(function(c){return !isNew(c);}).length;
     return '<article class="subject" style="--sc:'+color(s.slug)+'">'+
       '<h3><span class="dot"></span><a href="'+esc(pageHref(s.slug))+'"'+EXT+' style="color:inherit;text-decoration:none">'+esc(s.name)+'</a></h3>'+
       '<p class="sub">'+esc(s.sub)+'</p>'+
@@ -358,7 +384,7 @@ var S=null;
 var AUDIT_N=8,AUDIT_MIN=6,AUDIT_GAP=30;
 function auditPool(){
   var t=today(),by={};
-  D.cards.filter(inFilter).forEach(function(c){var r=rec(c.id);if(r&&r.seen>=2&&r.box>=1&&t-r.last>=AUDIT_GAP)(by[c.s]=by[c.s]||[]).push(c);});
+  cards().filter(inFilter).forEach(function(c){if(c.mine)return;var r=rec(c.id);if(r&&r.seen>=2&&r.box>=1&&t-r.last>=AUDIT_GAP)(by[c.s]=by[c.s]||[]).push(c);});
   var best=null;Object.keys(by).forEach(function(k){if(!best||by[k].length>by[best].length)best=k;});
   return best&&by[best].length>=AUDIT_MIN?{s:best,cards:by[best]}:null;
 }
@@ -366,17 +392,17 @@ function lastAudit(){return ST.audits.length?ST.audits[ST.audits.length-1]:null;
 function startAudit(){
   var a=auditPool();if(!a)return;
   var queue=shuffle(a.cards).slice(0,AUDIT_N);
-  S={t0:Date.now(),queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0,audit:a.s,miss:[]};
+  S={missed:[],t0:Date.now(),queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0,audit:a.s,miss:[]};
   $('#desk-home').hidden=true;$('#session').hidden=false;renderCard();
 }
 function startSession(){
-  var t=today(),pool=D.cards.filter(inFilter);
+  var t=today(),pool=cards().filter(inFilter);
   var P=plan(pool,t);
   var due=shuffle(pool.filter(function(c){return isDue(c,t);})).sort(function(a,b){return rec(a.id).due-rec(b.id).due;}).slice(0,P.due);
   var nw=shuffle(pool.filter(isNew)).slice(0,P.nw);
   var queue=interleave(due.concat(nw));
   if(!queue.length)return;
-  S={t0:Date.now(),queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0};
+  S={missed:[],t0:Date.now(),queue:queue,i:0,picked:null,order:null,revealed:false,conf:null,right:0,wrong:0,retry:{},total:queue.length,up:0};
   $('#desk-home').hidden=true;$('#session').hidden=false;renderCard();
 }
 function renderCard(){
@@ -387,11 +413,11 @@ function renderCard(){
   var answered=S.picked!==null,ok=answered&&S.picked===c.a;
   var h='<div class="s-top tnum"><span>Question '+(S.i+1)+' of '+S.queue.length+'</span><span>'+S.right+' right · '+S.wrong+' to revisit</span></div>'+
     '<div class="meter"><i style="width:'+Math.round(S.i*100/S.queue.length)+'%"></i></div>'+
-    '<div class="q-meta"><span class="tag" style="--sc:'+color(c.s)+'"><span class="dot"></span>'+esc(s.name)+'</span><span class="tag">'+(c.k==='q'?'Quiz':'Debug')+(c.t?' · '+esc(c.t):'')+'</span>'+(rec(c.id)?'<span class="tag tnum">box '+rec(c.id).box+'</span>':'<span class="tag">new</span>')+'</div>'+
+    '<div class="q-meta"><span class="tag" style="--sc:'+color(c.s)+'"><span class="dot"></span>'+esc(s.name)+'</span><span class="tag">'+(c.k==='q'?'Quiz':c.k==='m'?'Your card':'Debug')+(c.t?' · '+esc(c.t):'')+'</span>'+(rec(c.id)?'<span class="tag tnum">box '+rec(c.id).box+'</span>':'<span class="tag">new</span>')+'</div>'+
     '<div class="qtext">'+inl(c.q)+'</div>';
   if(c.e)h+='<figure><figcaption>'+esc(c.el)+'</figcaption><pre>'+esc(c.e)+'</pre></figure>';
   if(c.c)h+=c.f?'<figure><figcaption>'+esc(c.f)+'</figcaption><pre>'+esc(c.c)+'</pre></figure>':'<pre class="solo" style="margin-top:14px">'+esc(c.c)+'</pre>';
-  var free=ST.free&&!S.audit,hidden=(ST.recall||free||S.audit)&&!answered&&!S.revealed;
+  var free=(ST.free||c.mine)&&!S.audit,hidden=(ST.recall||free||S.audit)&&!answered&&!S.revealed;
   if(hidden){
     h+='<div class="fb" style="margin-top:16px"><div class="label">'+(S.audit?'Closed-book audit':free?'Free recall':'Recall first')+'</div><p style="margin:6px 0 0">'+(S.audit?'No notes, no options yet. Write what you remember, then show the options.':free?'There is nothing to pick from. Write the answer from memory, then check yourself against the real one. Producing it first is what makes it stick.':'Say the answer in your head, or jot it below, then show the options.')+'</p>'+(free?'<div class="row conf" role="group" aria-label="How sure are you?" style="margin-top:10px"><span class="hint">How sure are you?</span><button class="chip" data-conf="s" aria-pressed="'+(S.conf==='s')+'">Sure</button><button class="chip" data-conf="u" aria-pressed="'+(S.conf==='u')+'">Not sure</button></div>':'')+
        '<textarea id="recall-note" rows="2" placeholder="'+(S.audit||free?'Required: write your answer in a few words':'Optional: your answer in a few words')+'" style="width:100%;margin-top:8px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical">'+esc(S.note||'')+'</textarea>'+
@@ -424,7 +450,7 @@ function renderCard(){
   if(answered){var n=$('#next');if(n)n.focus();}
 }
 function freeGrade(g){
-  var c=S.queue[S.i];if(!c||S.fg||!S.revealed)return;
+  var c=S.queue[S.i];if(!c||S.fg||!S.revealed)return;markDay();
   var t=today(),wasNew=!rec(c.id),r=rec(c.id)||{box:0,due:t,seen:0,lapses:0},ok=g==='y';
   var dd=dayNow(),el=Math.min(120,Math.max(1,(Date.now()-(S.t0||Date.now()))/1000));dd.secs+=el;
   S.fg=g;S.lastHeld=false;
@@ -437,11 +463,12 @@ function freeGrade(g){
     if(g==='y'){r.box=Math.min(MAXBOX,r.box+1);r.due=t+INTERVALS[r.box];S.right++;S.up++;}
     else if(g==='p'){if(r.box>=1){r.due=t+INTERVALS[r.box];S.lastHeld=true;}else{r.box=1;r.due=t+INTERVALS[1];}S.right++;}
     else{r.box=0;r.due=t+1;r.lapses++;S.wrong++;S.retry[c.id]=1;S.queue.push(c);}
+    if(g!=='y')S.missed.push(c);
   }
   r.seen++;r.last=t;ST.cards[c.id]=r;save();renderCard();
 }
 function answer(k){
-  var c=S.queue[S.i];if(S.picked!==null)return;if(ST.free&&!S.audit)return;
+  var c=S.queue[S.i];if(S.picked!==null)return;if((ST.free||c.mine)&&!S.audit)return;markDay();
   S.picked=k;var ok=k===c.a,t=today(),wasNew=!rec(c.id),r=rec(c.id)||{box:0,due:t,seen:0,lapses:0};
   if(!S.audit){var dd=dayNow(),el=Math.min(120,Math.max(1,(Date.now()-(S.t0||Date.now()))/1000));dd.secs+=el;if(!S.retry[c.id]){ST.avg=Math.min(120,Math.max(5,ST.avg*0.9+el*0.1));if(wasNew)dd.newN++;}}
   if(S.audit){if(ok)S.right++;else{S.wrong++;S.miss.push(c);}S.lastConf=S.conf;S.lastHeld=false;renderCard();return;}
@@ -453,7 +480,7 @@ function answer(k){
     if(S.conf){var key=(S.conf==='s'?'s':'u')+(ok?'r':'w');sa.cal[key]++;}
     if(ok&&S.conf==='u'&&r.box>=1){r.box=Math.min(MAXBOX,r.box);r.due=t+INTERVALS[r.box];S.right++;S.held=true;} /* a guess that landed does not earn a longer gap */
     else if(ok){r.box=Math.min(MAXBOX,r.box+1);r.due=t+INTERVALS[r.box];S.right++;S.up++;}
-    else{r.box=0;r.due=t+1;r.lapses++;S.wrong++;S.retry[c.id]=1;S.queue.push(c);}
+    else{r.box=0;r.due=t+1;r.lapses++;S.wrong++;S.retry[c.id]=1;S.queue.push(c);S.missed.push(c);}
   }
   S.lastConf=S.conf;S.lastHeld=!!S.held;S.held=false;
   r.seen++;r.last=t;ST.cards[c.id]=r;save();renderCard();
@@ -470,9 +497,11 @@ function renderDone(){
   }
   el.innerHTML='<div class="label">Session complete</div><div class="done-score tnum">'+S.right+' / '+S.queue.length+'</div>'+
     '<p>'+S.up+' moved up a box. '+(S.wrong?S.wrong+' to revisit tomorrow.':'Nothing missed.')+'</p>'+
-    '<div class="row"><button class="btn primary" id="home">Back to the library</button></div>';
+    '<div class="row"><button class="btn primary" id="home">Back to the library</button>'+(S.missed.length?'<button class="btn" id="write-cards">Write cards from what you missed ('+S.missed.length+')</button>':'')+'</div>';
+  WROTE=S.missed.slice();
   $('#home').focus();
 }
+var WROTE=[];
 function stop(){S=null;$('#session').hidden=true;$('#desk-home').hidden=false;renderHome();}
 $('#start').addEventListener('click',startSession);
 $('#session').addEventListener('click',function(e){
@@ -480,15 +509,16 @@ $('#session').addEventListener('click',function(e){
   var fgb=e.target.closest('[data-fg]');if(fgb){freeGrade(fgb.getAttribute('data-fg'));return;}
   var o=e.target.closest('[data-k]');if(o&&!o.disabled){answer(parseInt(o.getAttribute('data-k'),10));return;}
   var cf=e.target.closest('[data-conf]');if(cf&&S.picked===null){S.conf=S.conf===cf.getAttribute('data-conf')?null:cf.getAttribute('data-conf');renderCard();return;}
-  if(e.target.closest('#reveal')){var rn=$('#recall-note');if((S.audit||ST.free)&&rn&&!rn.value.trim()){rn.placeholder='Write something first, even a guess, so it measures recall.';rn.focus();return;}S.revealed=true;renderCard();return;}
+  if(e.target.closest('#reveal')){var rn=$('#recall-note');if((S.audit||ST.free||(S.queue[S.i]&&S.queue[S.i].mine))&&rn&&!rn.value.trim()){rn.placeholder='Write something first, even a guess, so it measures recall.';rn.focus();return;}S.revealed=true;renderCard();return;}
   if(e.target.closest('#next')){S.i++;S.t0=Date.now();S.fg=null;S.note='';S.picked=null;S.order=null;S.revealed=false;S.conf=null;renderCard();$('#desk').scrollIntoView({block:'start'});return;}
+  if(e.target.closest('#write-cards')){var ms=WROTE.slice();stop();openMine(ms);return;}
   if(e.target.closest('#stop')||e.target.closest('#home'))stop();
 });
 document.addEventListener('keydown',function(e){
   if(!S||$('#session').hidden||e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.target&&e.target.id==='recall-note'){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();var b=$('#reveal');if(b)b.click();}return;}
   var c=S.queue[S.i];if(!c)return;
-  if(ST.free&&!S.audit){
+  if((ST.free||c.mine)&&!S.audit){
     if(S.revealed&&!S.fg&&/^[ypnYPN]$/.test(e.key)){freeGrade(e.key.toLowerCase());e.preventDefault();}
     else if(S.fg&&e.key==='Enter'&&document.activeElement&&document.activeElement.id!=='next'){var bn=$('#next');if(bn)bn.click();}
     return;
@@ -499,10 +529,36 @@ document.addEventListener('keydown',function(e){
   else if(S.picked!==null&&e.key==='Enter'&&document.activeElement&&document.activeElement.id!=='next'){var b=$('#next');if(b)b.click();}
 });
 
+/* ---------- your own cards ---------- */
+function renderMine(){
+  var t=today(),mc=mineCards(),todayN=ST.mine.filter(function(m){return m.d===t&&ST.mineDel.indexOf(m.id)<0;}).length;
+  var sel=$('#mine-s');if(sel&&!sel.options.length)sel.innerHTML=D.subjects.map(function(x){return '<option value="'+esc(x.slug)+'">'+esc(x.name)+'</option>';}).join('');
+  $('#mine-count').textContent=mc.length?'· '+mc.length+' written, '+todayN+' of 6 today':'';
+  $('#mine-list').innerHTML=mc.slice(-12).reverse().map(function(c){return '<li style="margin:4px 0"><span class="hint">'+esc(SUBJ[c.s].name)+':</span> '+inl(c.q)+' <button class="btn" data-del="'+esc(c.id.slice(5))+'" style="padding:2px 8px;font-size:12px">Remove</button></li>';}).join('');
+}
+function openMine(missed){
+  var d=$('#mine');d.open=true;
+  if(missed&&missed.length){var seen={},u=missed.filter(function(c){return !seen[c.id]&&(seen[c.id]=1);}).slice(0,6);
+    $('#mine-missed').innerHTML='You missed: '+u.map(function(c){return esc(c.k==='m'?c.q.slice(0,50):(c.t||c.q.slice(0,50)));}).join('; ')+'. What is the one idea behind each, in your own words?';
+    if(SUBJ[u[0].s])$('#mine-s').value=u[0].s;}
+  d.scrollIntoView({block:'start'});$('#mine-q').focus();
+}
+$('#mine-add').addEventListener('click',function(){
+  var q=$('#mine-q').value.trim(),a=$('#mine-a').value.trim(),sl=$('#mine-s').value,t=today(),msg=$('#mine-msg');
+  var n=ST.mine.filter(function(m){return m.d===t&&ST.mineDel.indexOf(m.id)<0;}).length;
+  if(q.length<8||a.length<2){msg.textContent='Write both a question and a short answer.';return;}
+  if(n>=6){msg.textContent='That is 6 cards today, the most the plan recommends. Review them first.';return;}
+  var id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  ST.mine.push({id:id,s:sl,q:q.slice(0,300),a:a.slice(0,400),d:t,src:$('#mine-missed').textContent?1:0});
+  ST.cards['mine:'+id]={box:1,due:t+1,seen:1,last:t,lapses:0};markDay();save();
+  $('#mine-q').value='';$('#mine-a').value='';msg.textContent='Added. It first comes back tomorrow.';renderHome();
+});
+$('#mine-list').addEventListener('click',function(e){var b=e.target.closest('[data-del]');if(!b)return;var id=b.getAttribute('data-del');if(ST.mineDel.indexOf(id)<0)ST.mineDel.push(id);save();renderHome();});
+
 /* ---------- reset ---------- */
 $('#reset-area').addEventListener('click',function(e){
   if(e.target.id==='reset'){$('#reset-area').innerHTML='<span>Erase all review progress in this browser?</span><button class="btn" id="reset-yes">Erase</button><button class="btn" id="reset-no">Keep it</button>';return;}
-  if(e.target.id==='reset-yes'){ST={cards:{},filter:null,stats:normStats(),audits:[],recall:ST.recall,free:ST.free,avg:ST.avg||20,day:normDay(null)};save();}
+  if(e.target.id==='reset-yes'){ST={cards:{},filter:null,stats:normStats(),audits:[],recall:ST.recall,free:ST.free,avg:ST.avg||20,day:normDay(null),days:[],first:0,mine:[],mineDel:[]};save();}
   if(e.target.id==='reset-yes'||e.target.id==='reset-no'){$('#reset-area').innerHTML='<button class="btn" id="reset">Reset progress</button>';renderHome();}
 });
 
