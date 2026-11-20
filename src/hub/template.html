@@ -131,8 +131,10 @@ footer p{max-width:70ch}
       <div class="filters" id="filters" role="group" aria-label="Subjects to review"></div>
       <div class="row">
         <button class="btn primary" id="start">Start review</button>
+        <button class="btn" id="transfer" title="A 30-minute closed-book exercise on one subject: sketch it, diagnose two failures, write an invariant">Transfer audit</button>
         <button class="btn" id="audit" title="Closed-book check on cards you last saw 30 or more days ago">Closed-book audit</button>
         <button class="chip" id="recall" aria-pressed="false" title="Hide the options until you have answered in your head">Recall first</button>
+        <label class="hint" for="ret" title="The recall chance the scheduler aims for at each review">Target recall</label><select id="ret" style="font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)"><option value="0.85">85%</option><option value="0.88">88%</option><option value="0.9" selected>90%</option><option value="0.92">92%</option><option value="0.95">95%</option></select>
         <button class="chip" id="free" aria-pressed="false" title="Write the answer from memory, then grade yourself against the real one; the options are not used">Free recall</button>
         <span class="hint" id="start-hint"></span>
       </div>
@@ -163,7 +165,7 @@ footer p{max-width:70ch}
   </section>
 
   <footer>
-    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question sits in a box from 1 to 7. A correct answer moves it up one box and schedules it 1, 3, 7, 14, 30, 90 or 180 days later, except that a right answer you marked Not sure keeps its box, because a lucky guess has not shown you know it; a wrong answer sends it back to the start, due again tomorrow, and asks it once more at the end of today's session. A question in box 4 or higher counts as mastered. The retention figure counts only first tries on cards that had reached the 30-day box. A <em>closed-book audit</em> takes eight cards from one subject that you last answered 30+ days ago, asks you to write an answer before showing the options, and records the score without changing your schedule. Sessions are ordered so neighbouring questions differ in subject and type, which practises telling topics apart. Each day offers at most 8 new questions and about 25 minutes of review: when the questions due would take longer than that, new ones pause until you have caught up, and a session is sized to the minutes you have left (the time per question is learned from your own pace). <em>Recall first</em> is on by default; turn it off if you want to see the options at once. <em>Free recall</em> goes further: you write the answer with no options, then see the real one and grade yourself as had it, partly or missed. Had it moves the question up a box, partly keeps its box, missed sends it back, and the library compares what you can produce with what you can only recognise. The Habit line counts the days you studied in the last 28 (Sundays off) against the report's 80% target. The Review time line shows how long your reviews take against the 25-minute limit. After a correct answer, <em>Too easy: suspend</em> takes a trivial card out of your reviews (it stays under Suspended cards, where you can restore it). <em>This week's focus</em> follows the report's weekly rhythm for one subject at a time: acquire and trace, closed-book build, mixed scenarios, edge cases, a transfer audit, then a synthesis note, with Sunday off. Once a month the library asks for a closed-book audit, and under <em>Write your own cards</em> you can turn what you missed or learned into up to six questions a day, which come back in free-recall style starting tomorrow.</p>
+    <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question carries a memory state (stability and difficulty) and is scheduled by FSRS-6 with its published default weights, so the next review lands when your chance of recalling it is expected to fall to the target (90% unless you change it). A right answer you marked Not sure is graded Hard and earns a shorter gap; a wrong answer is graded Again, due tomorrow, and asked once more at the end of today's session. The library does not fit your personal weights, which FSRS does with several hundred reviews, so the Model check line compares what the scheduler expected with what you actually recalled. A question whose stability is 14 days or more counts as mastered; the retention figure counts only first tries on cards with a stability of 21 days or more. The retention figure counts only first tries on cards that had reached the 30-day box. A <em>closed-book audit</em> takes eight cards from one subject that you last answered 30+ days ago, asks you to write an answer before showing the options, and records the score without changing your schedule. Sessions are ordered so neighbouring questions differ in subject and type, which practises telling topics apart. Each day offers at most 8 new questions and about 25 minutes of review: when the questions due would take longer than that, new ones pause until you have caught up, and a session is sized to the minutes you have left (the time per question is learned from your own pace). <em>Recall first</em> is on by default; turn it off if you want to see the options at once. <em>Free recall</em> goes further: you write the answer with no options, then see the real one and grade yourself as had it, partly or missed. Had it moves the question up a box, partly keeps its box, missed sends it back, and the library compares what you can produce with what you can only recognise. The Habit line counts the days you studied in the last 28 (Sundays off) against the report's 80% target. The Review time line shows how long your reviews take against the 25-minute limit. After a correct answer, <em>Too easy: suspend</em> takes a trivial card out of your reviews (it stays under Suspended cards, where you can restore it). <em>This week's focus</em> follows the report's weekly rhythm for one subject at a time: acquire and trace, closed-book build, mixed scenarios, edge cases, a transfer audit, then a synthesis note, with Sunday off. Once a month the library asks for a closed-book audit, in two sizes: a 30-minute <em>Transfer audit</em> (sketch the subject, diagnose two failures you have seen least, write an invariant, all with nothing open) or the shorter eight-card version, and under <em>Write your own cards</em> you can turn what you missed or learned into up to six questions a day, which come back in free-recall style starting tomorrow.</p>
     <p><span id="sync-note">Progress is saved in this browser only.</span> <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
   </footer>
 </div>
@@ -175,6 +177,30 @@ footer p{max-width:70ch}
 var D=JSON.parse(document.getElementById('data').textContent);
 var SUBJ={};D.subjects.forEach(function(s){SUBJ[s.slug]=s;});
 var KEY='four-views-review-v1',INTERVALS=[0,1,3,7,14,30,90,180],MAXBOX=7,MATURE_BOX=5,MIN_N=10,NEW_PER_DAY=8,TIME_CAP=25*60,MAX_DUE=40;
+/* FSRS-6 scheduler with the published default weights (open-spaced-repetition wiki); no personal optimiser */
+var W=[0.212,1.2931,2.3065,8.2956,6.4133,0.8334,3.0194,0.001,1.8722,0.1666,0.796,1.4835,0.0614,0.2629,1.6483,0.6014,1.8729,0.5425,0.0912,0.0658,0.1542],FACTOR=Math.pow(0.9,-1/W[20])-1;
+function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
+function retWant(){return ST&&ST.ret?ST.ret:0.9;}
+function d0(g){return clamp(W[4]-Math.exp(W[5]*(g-1))+1,1,10);}
+function ivl(S){return clamp(Math.round(S/FACTOR*(Math.pow(retWant(),-1/W[20])-1)),1,1825);}
+function boxOf(iv){var b=1;INTERVALS.forEach(function(x,i){if(x<=iv)b=i;});return clamp(b,1,MAXBOX);}
+function sOf(r){return r.s||(r.seen?Math.max(INTERVALS[r.box]||1,1):0);}
+/* grade: 1 again, 2 hard (right but unsure), 3 good */
+function sched(r,g,t){
+  var first=!(r.s||r.seen),Rv=1,el=0;
+  if(first){r.s=Math.max(W[g-1],0.1);r.d=d0(g);}
+  else{
+    var S0=sOf(r)||1,D0=r.d||5;el=Math.max(0,t-(r.last!=null?r.last:t));Rv=Math.pow(1+FACTOR*el/S0,-W[20]);
+    var D1=clamp(W[7]*d0(4)+(1-W[7])*(D0-W[6]*(g-3)*(10-D0)/9),1,10),S1;
+    if(g===1)S1=Math.min(S0,Math.max(0.1,W[11]*Math.pow(D0,-W[12])*(Math.pow(S0+1,W[13])-1)*Math.exp(W[14]*(1-Rv))));
+    else S1=S0*(1+Math.exp(W[8])*(11-D0)*Math.pow(S0,-W[9])*(Math.exp(W[10]*(1-Rv))-1)*(g===2?W[15]:1));
+    r.s=S1;r.d=D1;
+  }
+  if(g===1){r.box=0;r.due=t+1;r.lapses=(r.lapses||0)+1;}
+  else{var iv=ivl(r.s);r.due=t+iv;r.box=boxOf(iv);}
+  return {Rv:Rv,el:el,first:first};
+}
+function modelCheck(sa,res,g){if(!res.first&&res.el>=1){sa.fsrs.n++;sa.fsrs.sr+=res.Rv;if(g>=2)sa.fsrs.ok++;}}
 var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
 function $(s){return document.querySelector(s);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -183,7 +209,7 @@ function color(slug){var s=SUBJ[slug];var t=document.documentElement.getAttribut
 function today(){var d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);}
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
-var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=(ST.recall===undefined?true:!!ST.recall);ST.free=!!ST.free;ST.days=normDays(ST.days);ST.susp=normSusp(ST.susp);ST.hist=normHist(ST.hist);ST.week=normWeek(ST.week);ST.weeks=normWeeks(ST.weeks);ST.b2=normDays(ST.b2);ST.first=+ST.first||0;ST.mine=normMine(ST.mine);ST.mineDel=Array.isArray(ST.mineDel)?ST.mineDel.slice(-300):[];ST.avg=Math.min(120,Math.max(5,+ST.avg||20));ST.day=normDay(ST.day); ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
+var ST=load(); ST.cards=ST.cards||{}; ST.filter=ST.filter||null; ST.recall=(ST.recall===undefined?true:!!ST.recall);ST.free=!!ST.free;ST.transfers=normTransfers(ST.transfers);ST.ret=[0.85,0.88,0.9,0.92,0.95].indexOf(+ST.ret)>=0?+ST.ret:0.9;ST.days=normDays(ST.days);ST.susp=normSusp(ST.susp);ST.hist=normHist(ST.hist);ST.week=normWeek(ST.week);ST.weeks=normWeeks(ST.weeks);ST.b2=normDays(ST.b2);ST.first=+ST.first||0;ST.mine=normMine(ST.mine);ST.mineDel=Array.isArray(ST.mineDel)?ST.mineDel.slice(-300):[];ST.avg=Math.min(120,Math.max(5,+ST.avg||20));ST.day=normDay(ST.day); ST.stats=normStats(ST.stats); ST.audits=Array.isArray(ST.audits)?ST.audits:[];
 function normSusp(x){var o={};Object.keys(x||{}).forEach(function(k){var v=x[k];if(v&&typeof v==='object')o[k]={on:!!v.on,t:+v.t||0};});return o;}
 function isSusp(id){return !!(ST.susp&&ST.susp[id]&&ST.susp[id].on);}
 function setSusp(id,on){ST.susp[id]={on:on,t:Date.now()};}
@@ -192,6 +218,7 @@ function histPut(d,secs){ST.hist[d]=Math.round(secs);ST.hist=normHist(ST.hist);}
 function normWeeks(x){var o={};Object.keys(x||{}).forEach(function(k){var v=x[k];if(v&&typeof v==='object')o[k]={note:String(v.note||'').slice(0,4000),t:+v.t||0};});var ks=Object.keys(o).map(Number).sort(function(a,b){return a-b;}).slice(-8),r={};ks.forEach(function(k){r[k]=o[k];});return r;}
 function normWeek(x){return x&&+x.start&&x.s?{start:+x.start,s:String(x.s),t:+x.t||0}:null;}
 function newer(a,b){return (a&&(!b||(+a.t||0)>=(+b.t||0)))?a:b;}
+function normTransfers(x){var seen={};return (Array.isArray(x)?x:[]).filter(function(m){var k=m&&m.d+'|'+m.s;return m&&m.d&&m.s&&!seen[k]&&(seen[k]=1);}).sort(function(a,b){return a.d-b.d;}).slice(-12);}
 function normDays(x){var o={};(Array.isArray(x)?x:[]).forEach(function(n){n=+n;if(n>0)o[n]=1;});return Object.keys(o).map(Number).sort(function(a,b){return a-b;}).slice(-90);}
 function normMine(x){var seen={};return (Array.isArray(x)?x:[]).filter(function(m){return m&&m.id&&m.s&&m.q&&m.a&&!seen[m.id]&&(seen[m.id]=1);}).slice(-300);}
 function mineCards(){return ST.mine.filter(function(m){return ST.mineDel.indexOf(m.id)<0&&SUBJ[m.s];}).map(function(m){return {id:'mine:'+m.id,s:m.s,k:'m',mine:true,t:'Your card',q:m.q,o:[m.a],a:0,x:m.src?'You wrote this after missing a question.':'Written by you.',h:m.h||''};});}
@@ -214,7 +241,7 @@ function plan(pool,t){
   else if(dueN<Math.min(dueAll.length,MAX_DUE))note='This session is sized to the minutes you have left today.';
   return {due:dueN,dueAll:dueAll.length,nw:nwN,note:note,newToday:d.newN};
 }
-function normStats(x){x=x||{};var o={all:{n:0,ok:0},mature:{n:0,ok:0},cal:{sr:0,sw:0,ur:0,uw:0},free:{y:0,p:0,n:0}};Object.keys(o).forEach(function(g){Object.keys(o[g]).forEach(function(k){o[g][k]=Math.max(0,+((x[g]||{})[k])||0);});});return o;}
+function normStats(x){x=x||{};var o={all:{n:0,ok:0},mature:{n:0,ok:0},cal:{sr:0,sw:0,ur:0,uw:0},free:{y:0,p:0,n:0},fsrs:{n:0,sr:0,ok:0}};Object.keys(o).forEach(function(g){Object.keys(o[g]).forEach(function(k){o[g][k]=Math.max(0,+((x[g]||{})[k])||0);});});return o;}
 function mergeAudits(a,b){var m={};(a||[]).concat(b||[]).forEach(function(x){if(x&&x.d&&x.s)m[x.d+'|'+x.s]=x;});return Object.keys(m).map(function(k){return m[k];}).sort(function(x,y){return x.d-y.d;}).slice(-24);}
 function mergeStats(a,b){var o=normStats(a);b=normStats(b);Object.keys(o).forEach(function(g){Object.keys(o[g]).forEach(function(k){o[g][k]=Math.max(o[g][k],b[g][k]);});});return o;}
 
@@ -226,7 +253,7 @@ function push(){
   if(!R.ref)return;
   if(R.writing){R.pending=true;return;}
   R.writing=true;R.pending=false;
-  R.ref.set({v:2,cards:ST.cards,filter:ST.filter||null,stats:ST.stats,audits:ST.audits,day:ST.day,days:ST.days,first:ST.first||0,mine:ST.mine,mineDel:ST.mineDel,susp:ST.susp,hist:ST.hist,week:ST.week,weeks:ST.weeks,b2:ST.b2}).then(function(){
+  R.ref.set({v:2,cards:ST.cards,filter:ST.filter||null,stats:ST.stats,audits:ST.audits,day:ST.day,days:ST.days,first:ST.first||0,mine:ST.mine,mineDel:ST.mineDel,susp:ST.susp,hist:ST.hist,week:ST.week,weeks:ST.weeks,b2:ST.b2,transfers:ST.transfers}).then(function(){
     R.writing=false;if(R.pending)push();
   },function(e){
     R.writing=false;
@@ -266,6 +293,7 @@ function connect(){
         ST.week=newer(ST.week,normWeek(remote.week));
         var rw=normWeeks(remote.weeks);Object.keys(rw).forEach(function(k){ST.weeks[k]=newer(ST.weeks[k],rw[k]);});ST.weeks=normWeeks(ST.weeks);
         ST.b2=normDays(ST.b2.concat(remote.b2||[]));
+        var tr0=JSON.stringify(ST.transfers);ST.transfers=normTransfers(ST.transfers.concat(remote.transfers||[]));if(tr0!==JSON.stringify(ST.transfers)||JSON.stringify(normTransfers(remote.transfers))!==JSON.stringify(ST.transfers))changed=true;
         if(JSON.stringify([ST.susp,ST.hist,ST.week,ST.weeks,ST.b2])!==w0||JSON.stringify([normSusp(remote.susp),normHist(remote.hist),normWeek(remote.week),normWeeks(remote.weeks),normDays(remote.b2)])!==JSON.stringify([ST.susp,ST.hist,ST.week,ST.weeks,ST.b2]))changed=true;
         R.ref=ref;saveLocal();
         if(changed)push();
@@ -280,7 +308,7 @@ function selected(){return ST.filter&&ST.filter.length?ST.filter:D.subjects.map(
 function inFilter(c){return selected().indexOf(c.s)>=0;}
 function isDue(c,t){var r=rec(c.id);return r&&r.due<=t;}
 function isNew(c){return !rec(c.id);}
-function mastered(c){var r=rec(c.id);return r&&r.box>=4;}
+function mastered(c){var r=rec(c.id);return r&&sOf(r)>=14;}
 /* order a queue so neighbours differ: different subject first, then different kind (quiz/debug) */
 function interleave(list){
   var g={};shuffle(list).forEach(function(c){(g[c.s]=g[c.s]||[]).push(c);});
@@ -316,9 +344,9 @@ function renderHome(){
     D.subjects.map(function(s){var on=!all&&sel.indexOf(s.slug)>=0;
       return '<button class="chip" data-f="'+s.slug+'" aria-pressed="'+on+'" style="--sc:'+color(s.slug)+'"><span class="dot"></span>'+esc(s.name)+'</button>';}).join('');
   var P=plan(pool,t),n=P.due+P.nw;
-  var apool=auditPool();var la0=lastAudit(),adue=apool&&(!la0||t-la0.d>=AUDIT_GAP);$('#audit-due').innerHTML=adue?'<div class="fb" role="status" style="margin-top:12px"><strong>Your monthly closed-book audit is due.</strong> '+(la0?'The last one was '+plural(t-la0.d,'day')+' ago. ':'')+'Eight cards from '+esc(SUBJ[apool.s].name)+' you have not seen for 30+ days, answered from memory. It takes about ten minutes and does not change your schedule. <button class="btn primary" id="audit-go" style="margin-left:8px">Start the audit</button></div>':'';
+  var apool=auditPool();var tp=transferPool();$('#transfer').disabled=!tp;$('#transfer').title=tp?'About 30 minutes on '+SUBJ[tp.s].name+': sketch it, diagnose two failures, write an invariant. Closed book, no AI. It does not change your schedule.':'Needs a subject with at least 6 cards last seen 30+ days ago, plus its debug cases.';var la0=lastAudit(),lt0=lastTransfer(),lx=Math.max(la0?la0.d:-1e9,lt0?lt0.d:-1e9),adue=(apool||tp)&&(lx<-1e8||t-lx>=AUDIT_GAP);$('#audit-due').innerHTML=adue?'<div class="fb" role="status" style="margin-top:12px"><strong>Your monthly closed-book audit is due.</strong> '+(lx>-1e8?'The last one was '+plural(t-lx,'day')+' ago. ':'')+(tp?'The report\'s version is a 30-minute transfer audit on '+esc(SUBJ[tp.s].name)+': sketch it, diagnose two unseen failures, write an invariant. ':'')+(apool?'The short version is eight cards from '+esc(SUBJ[apool.s].name)+' answered from memory, about ten minutes. ':'')+'None of them change your schedule. '+(tp?'<button class="btn primary" id="transfer-go" style="margin:4px 8px 0 0">Start the transfer audit</button>':'')+(apool?'<button class="btn" id="audit-go" style="margin-top:4px">Start the short audit</button>':'')+'</div>':'';
 $('#audit').disabled=!apool;$('#audit').title=apool?'Eight cards from '+SUBJ[apool.s].name+' you last saw 30+ days ago; answers are written first, and the result does not change your schedule.':'Needs at least '+AUDIT_MIN+' cards from one subject that you last answered 30+ days ago.';
-  $('#recall').setAttribute('aria-pressed',ST.recall?'true':'false');$('#free').setAttribute('aria-pressed',ST.free?'true':'false');
+  $('#recall').setAttribute('aria-pressed',ST.recall?'true':'false');$('#free').setAttribute('aria-pressed',ST.free?'true':'false');$('#ret').value=String(ST.ret||0.9);
   $('#start').disabled=n===0;
   $('#start').textContent=n?'Start review ('+plural(n,'question')+')':'Nothing to review';
   $('#start-hint').textContent=(n?(P.due+' due, '+P.nw+' new'+(P.dueAll>P.due?' ('+P.dueAll+' due in all)':'')):(P.note?'':(pool.length?'All caught up. Come back tomorrow.':'')))+(P.note?(n?'. ':'')+P.note:'')+(dayNow().secs?' Reviewed today: '+Math.round(dayNow().secs/60)+' of 25 min.':'');
@@ -326,8 +354,9 @@ $('#audit').disabled=!apool;$('#audit').title=apool?'Eight cards from '+SUBJ[apo
   renderShelf();
 }
 $('#audit').addEventListener('click',startAudit);
-document.addEventListener('click',function(e){if(e.target&&e.target.id==='audit-go')startAudit();});
+document.addEventListener('click',function(e){if(e.target&&e.target.id==='audit-go')startAudit();if(e.target&&e.target.id==='transfer-go')startTransfer();});
 $('#recall').addEventListener('click',function(){ST.recall=!ST.recall;save();renderHome();});
+$('#ret').addEventListener('change',function(){ST.ret=+this.value;save();});
 $('#free').addEventListener('click',function(){ST.free=!ST.free;save();renderHome();});
 $('#filters').addEventListener('click',function(e){
   var b=e.target.closest('[data-f]');if(!b)return;var f=b.getAttribute('data-f');
@@ -342,8 +371,10 @@ function insightHTML(){
   var st=ST.stats,a=st.all,m=st.mature,c=st.cal,rows=[];
   if(a.n)rows.push('<div><b class="tnum">'+pct(a.ok,a.n)+'%</b> right on first try across '+plural(a.n,'review')+'.</div>');
   if(m.n>=MIN_N){var r=pct(m.ok,m.n),hint=r<80?'Below 80%: cards are too hard to hold or were learned shallowly. Re-read the page behind the ones you miss.':r>95?'Above 95%: you may be reviewing too often. Suspend the trivial cards with the button after a correct answer.':'The target is roughly 85–90%.';
-    rows.push('<div><b class="tnum">'+r+'%</b> retention on cards due after 30+ days ('+plural(m.n,'review')+'). '+hint+'</div>');}
-  else rows.push('<div class="hint">Retention on mature cards (30+ day gaps) appears after '+MIN_N+' such reviews'+(m.n?' ('+m.n+' so far)':'')+'.</div>');
+    rows.push('<div><b class="tnum">'+r+'%</b> retention on cards with a stability of 21+ days ('+plural(m.n,'review')+'). '+hint+'</div>');}
+  else rows.push('<div class="hint">Retention on mature cards (stability of 21+ days) appears after '+MIN_N+' such reviews'+(m.n?' ('+m.n+' so far)':'')+'.</div>');
+  var fm=st.fsrs;
+  if(fm.n>=MIN_N)rows.push('<div><b>Model check:</b> the scheduler expected you to recall '+pct(fm.sr,fm.n)+'% of the cards that came due, and you did '+pct(fm.ok,fm.n)+'% ('+fm.n+' reviews). A large gap means the intervals are too long or too short for you.</div>');
   var hk=Object.keys(ST.hist).map(Number).filter(function(n){return n>today()-28;});
   if(hk.length>=3){var tot=0,mx=0;hk.forEach(function(k){tot+=ST.hist[k];mx=Math.max(mx,ST.hist[k]);});var av=Math.round(tot/hk.length/60),lg=Math.round(mx/60);rows.push('<div><b>Review time:</b> '+av+' min on average over '+hk.length+' study days in the last 28 (longest '+lg+' min). '+(lg<=25?'Within the 25-minute limit.':'Over the 25-minute limit on some days: the cards due may be too many or too hard.')+'</div>');}
   var hb=habit();
@@ -359,6 +390,8 @@ function insightHTML(){
     var warn=sure>=MIN_N&&pct(c.sr,sure)<85?' Confident but wrong is the costliest miss: slow down on those.':'';
     rows.push('<div><b>Calibration:</b> '+parts.join('; ')+'.'+warn+'</div>');}
   else if(sure+uns)rows.push('<div class="hint">Calibration appears after '+MIN_N+' answers where you tapped Sure or Not sure ('+(sure+uns)+' so far).</div>');
+  var lt=lastTransfer();
+  if(lt&&SUBJ[lt.s]){var tn=today()-lt.d;rows.push('<div><b>Transfer audit:</b> '+esc(SUBJ[lt.s].name)+', '+(tn===0?'today':plural(tn,'day')+' ago')+': your sketch covered '+lt.a+' of '+lt.an+' concepts, you diagnosed '+(lt.b||[]).filter(function(g){return g==='y';}).length+' of 2 failures, and your invariant was graded '+({y:'specific and checkable',p:'right idea, vague',n:'a miss'})[lt.c]+'.</div>');}
   var la=lastAudit(),ap=auditPool(),t=today();
   if(la)rows.push('<div><b>Closed-book audit:</b> '+la.ok+' of '+la.n+' in '+esc((SUBJ[la.s]||{name:la.s}).name)+', '+(t-la.d===0?'today':plural(t-la.d,'day')+' ago')+'. '+(t-la.d>=AUDIT_GAP&&ap?'A new one is due.':'')+'</div>');
   else if(ap)rows.push('<div class="hint">A closed-book audit is available: '+AUDIT_N+' cards from '+esc(SUBJ[ap.s].name)+' that you last saw 30+ days ago.</div>');
@@ -455,7 +488,7 @@ function renderCard(){
     h+='<div class="fb" style="margin-top:16px"><div class="label">Your answer</div><p style="margin:6px 0 0;white-space:pre-wrap">'+esc(S.note||'(nothing written)')+'</p></div>'+
       '<div class="fb ok" role="status" style="margin-top:12px"><div class="label">The answer</div><p style="margin:6px 0 0"><strong>'+inl(c.o[c.a])+'</strong></p><p style="margin:8px 0 0">'+inl(c.x)+'</p></div>';
     if(!fg)h+='<div class="row" role="group" aria-label="How close was your answer?" style="margin-top:14px"><span class="hint">How close was yours? Be strict: only if you could have said the key point without help.</span></div><div class="row"><button class="btn" data-fg="y">I had it (Y)</button><button class="btn" data-fg="p">Partly (P)</button><button class="btn" data-fg="n">Missed it (N)</button><button class="btn" id="stop">Stop for now</button></div>';
-    else h+='<div class="hint" style="margin-top:10px">'+(fg==='n'?'Back to the start: you will see it again at the end of this session and tomorrow.':fg==='p'?'Partly: '+(S.lastHeld?'it keeps its box':'it starts at box 1')+', next review in '+INTERVALS[fr.box]+' day'+(INTERVALS[fr.box]===1?'':'s')+'.':'Next review in '+INTERVALS[fr.box]+' day'+(INTERVALS[fr.box]===1?'':'s')+' (box '+fr.box+').')+' <a href="'+esc(pageHref(c.s,c.h))+'"'+EXT+'>Open in '+esc(s.name)+'</a></div><div class="row"><button class="btn primary" id="next">'+(S.i===S.queue.length-1?'Finish':'Next question')+'</button>'+(fg!=='n'?'<button class="btn" id="susp" title="Leave this card out of future reviews">Too easy: suspend</button>':'')+'<button class="btn" id="stop">Stop for now</button></div>';
+    else h+='<div class="hint" style="margin-top:10px">'+(fg==='n'?'Back to the start: you will see it again at the end of this session and tomorrow.':fg==='p'?'Partly: it grows the interval less, next review in '+(fr.due-today())+' day'+(fr.due-today()===1?'':'s')+'.':'Next review in '+(fr.due-today())+' day'+(fr.due-today()===1?'':'s')+'.')+' <a href="'+esc(pageHref(c.s,c.h))+'"'+EXT+'>Open in '+esc(s.name)+'</a></div><div class="row"><button class="btn primary" id="next">'+(S.i===S.queue.length-1?'Finish':'Next question')+'</button>'+(fg!=='n'?'<button class="btn" id="susp" title="Leave this card out of future reviews">Too easy: suspend</button>':'')+'<button class="btn" id="stop">Stop for now</button></div>';
     el.innerHTML=h;var nb=$('#next');if(nb)nb.focus();return;
   }
   if(!answered)h+='<div class="row conf" role="group" aria-label="How sure are you?" style="margin-top:14px"><span class="hint">How sure are you?</span><button class="chip" data-conf="s" aria-pressed="'+(S.conf==='s')+'">Sure (S)</button><button class="chip" data-conf="u" aria-pressed="'+(S.conf==='u')+'">Not sure (U)</button></div>';
@@ -465,8 +498,8 @@ function renderCard(){
   }).join('')+'</div>';
   if(answered){
     var r=rec(c.id);
-    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Right.':'Not quite.')+'</strong> '+(!ok&&S.lastConf==='s'?'<em>You were sure, so this one is worth a second look.</em> ':'')+(ok&&S.lastHeld?'<em>A correct guess keeps its box; sure answers move it up.</em> ':'')+inl(c.x)+
-      '<div class="hint" style="margin-top:8px">'+(S.audit?'Audit only: your review schedule is unchanged.':ok?'Next review in '+INTERVALS[r.box]+' day'+(INTERVALS[r.box]===1?'':'s')+' (box '+r.box+').':'Back to the start: you will see it again at the end of this session and tomorrow.')+
+    h+='<div class="fb '+(ok?'ok':'bad')+'" role="status"><strong>'+(ok?'Right.':'Not quite.')+'</strong> '+(!ok&&S.lastConf==='s'?'<em>You were sure, so this one is worth a second look.</em> ':'')+(ok&&S.lastHeld?'<em>A correct guess grows the interval less than a sure answer.</em> ':'')+inl(c.x)+
+      '<div class="hint" style="margin-top:8px">'+(S.audit?'Audit only: your review schedule is unchanged.':ok?'Next review in '+(r.due-today())+' day'+(r.due-today()===1?'':'s')+'.':'Back to the start: you will see it again at the end of this session and tomorrow.')+
       ' <a href="'+esc(pageHref(c.s,c.h))+'"'+EXT+'>Open in '+esc(s.name)+'</a></div></div>'+
       '<div class="row"><button class="btn primary" id="next">'+(S.i===S.queue.length-1?'Finish':'Next question')+'</button>'+(ok&&!S.audit?'<button class="btn" id="susp" title="Leave this card out of future reviews">Too easy: suspend</button>':'')+'<button class="btn" id="stop">Stop for now</button></div>';
   }else{
@@ -484,11 +517,10 @@ function freeGrade(g){
   else{
     ST.avg=Math.min(120,Math.max(5,ST.avg*0.9+el*0.1));if(wasNew)dd.newN++;
     var pre=r.box,sa=ST.stats;sa.all.n++;if(ok)sa.all.ok++;sa.free[g]++;
-    if(pre>=MATURE_BOX){sa.mature.n++;if(ok)sa.mature.ok++;}
+    if(sOf(r)>=21){sa.mature.n++;if(ok)sa.mature.ok++;}
     if(S.conf){sa.cal[(S.conf==='s'?'s':'u')+(ok?'r':'w')]++;}
-    if(g==='y'){r.box=Math.min(MAXBOX,r.box+1);r.due=t+INTERVALS[r.box];S.right++;S.up++;}
-    else if(g==='p'){if(r.box>=1){r.due=t+INTERVALS[r.box];S.lastHeld=true;}else{r.box=1;r.due=t+INTERVALS[1];}S.right++;}
-    else{r.box=0;r.due=t+1;r.lapses++;S.wrong++;S.retry[c.id]=1;S.queue.push(c);}
+    var gr=g==='y'?3:g==='p'?2:1,res=sched(r,gr,t);modelCheck(sa,res,gr);
+    if(g==='y'){S.right++;S.up++;}else if(g==='p'){S.right++;S.lastHeld=true;}else{S.wrong++;S.retry[c.id]=1;S.queue.push(c);}
     if(g!=='y')S.missed.push(c);
   }
   r.seen++;r.last=t;ST.cards[c.id]=r;save();renderCard();
@@ -502,11 +534,11 @@ function answer(k){
     if(ok)S.right++;
   }else{
     var pre=r.box,sa=ST.stats;sa.all.n++;if(ok)sa.all.ok++;
-    if(pre>=MATURE_BOX){sa.mature.n++;if(ok)sa.mature.ok++;}
+    if(sOf(r)>=21){sa.mature.n++;if(ok)sa.mature.ok++;}
     if(S.conf){var key=(S.conf==='s'?'s':'u')+(ok?'r':'w');sa.cal[key]++;}
-    if(ok&&S.conf==='u'&&r.box>=1){r.box=Math.min(MAXBOX,r.box);r.due=t+INTERVALS[r.box];S.right++;S.held=true;} /* a guess that landed does not earn a longer gap */
-    else if(ok){r.box=Math.min(MAXBOX,r.box+1);r.due=t+INTERVALS[r.box];S.right++;S.up++;}
-    else{r.box=0;r.due=t+1;r.lapses++;S.wrong++;S.retry[c.id]=1;S.queue.push(c);S.missed.push(c);}
+    var gr=ok?(S.conf==='u'?2:3):1,res=sched(r,gr,t);modelCheck(sa,res,gr); /* a right answer you marked Not sure is graded Hard: it grows the interval less */
+    if(ok){S.right++;if(gr===2)S.held=true;else S.up++;}
+    else{S.wrong++;S.retry[c.id]=1;S.queue.push(c);S.missed.push(c);}
   }
   S.lastConf=S.conf;S.lastHeld=!!S.held;S.held=false;
   r.seen++;r.last=t;ST.cards[c.id]=r;save();renderCard();
@@ -528,9 +560,10 @@ function renderDone(){
   $('#home').focus();
 }
 var WROTE=[];
-function stop(){S=null;$('#session').hidden=true;$('#desk-home').hidden=false;renderHome();}
+function stop(){if(TRT){clearInterval(TRT);TRT=null;}S=null;$('#session').hidden=true;$('#desk-home').hidden=false;renderHome();}
 $('#start').addEventListener('click',startSession);
 $('#session').addEventListener('click',function(e){
+  var trb=e.target.closest('[data-tr]');if(trb&&S&&S.transfer){trAction(trb.getAttribute('data-tr'),trb);return;}
   var rn0=$('#recall-note');if(rn0)S.note=rn0.value;
   var fgb=e.target.closest('[data-fg]');if(fgb){freeGrade(fgb.getAttribute('data-fg'));return;}
   var o=e.target.closest('[data-k]');if(o&&!o.disabled){answer(parseInt(o.getAttribute('data-k'),10));return;}
@@ -555,6 +588,66 @@ document.addEventListener('keydown',function(e){
   if(S.picked===null&&n>=1&&n<=c.o.length){answer(S.order[n-1]);e.preventDefault();}
   else if(S.picked!==null&&e.key==='Enter'&&document.activeElement&&document.activeElement.id!=='next'){var b=$('#next');if(b)b.click();}
 });
+
+/* ---------- transfer audit: sketch, diagnose two failures, write an invariant ---------- */
+var TRT=null;
+function transferPool(pref){
+  var t=today(),by={};
+  cards().forEach(function(c){if(c.mine)return;var r=rec(c.id);if(!r||!(r.seen>=1)||t-r.last<30)return;var o=by[c.s]=by[c.s]||{n:0,mid:0};o.n++;if(t-r.last<=90)o.mid++;});
+  var best=null;
+  Object.keys(by).forEach(function(k){
+    var dN=D.cards.filter(function(c){return c.s===k&&c.k==='d';}).length;
+    if(by[k].n<6||dN<2||(SUBJ[k].kc||[]).length<4)return;
+    var sc=by[k].mid*2+by[k].n+(k===pref?1e6:0);if(!best||sc>best.sc)best={s:k,sc:sc};});
+  return best;
+}
+function startTransfer(pref){
+  var p=transferPool(typeof pref==='string'?pref:undefined);if(!p)return;
+  var ds=shuffle(D.cards.filter(function(c){return c.s===p.s&&c.k==='d';})).sort(function(a,b){var ra=rec(a.id),rb=rec(b.id);return (ra?ra.last:-1)-(rb?rb.last:-1);}).slice(0,2);
+  var ex=shuffle((SUBJ[p.s].kc||[]).filter(function(k){return k.say;})).slice(0,3);
+  S={transfer:p.s,queue:[],i:0,t0:Date.now(),tr:{stage:0,rev:false,a:'',f:['',''],fg:[null,null],cov:{},cg:null,inv:'',cases:ds,ex:ex},missed:[],retry:{}};
+  $('#desk-home').hidden=true;$('#session').hidden=false;renderTransfer();
+  if(TRT)clearInterval(TRT);TRT=setInterval(function(){var e=$('#tr-clock');if(!e||!S||!S.transfer)return;e.textContent=Math.floor((Date.now()-S.t0)/60000)+' min (aim for about 30)';},1000);
+}
+function trArea(id,ph,val){return '<textarea id="'+id+'" rows="6" placeholder="'+ph+'" style="width:100%;margin-top:10px;font:15px/1.5 var(--font-body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical">'+esc(val||'')+'</textarea>';}
+function trGrade(labels,cur){return '<div class="row" style="margin-top:12px">'+['y','p','n'].map(function(g,i){return '<button class="btn" data-tr="grade" data-g="'+g+'" aria-pressed="'+(cur===g)+'">'+labels[i]+'</button>';}).join('')+'</div>';}
+function renderTransfer(){
+  var T=S.tr,sub=SUBJ[S.transfer],el=$('#session'),k=sub.kc||[];
+  var h='<div class="s-top tnum"><span>Transfer audit · '+esc(sub.name)+'</span><span id="tr-clock">'+Math.floor((Date.now()-S.t0)/60000)+' min (aim for about 30)</span></div><div class="meter"><i style="width:'+Math.round(T.stage*100/4)+'%"></i></div>';
+  if(T.stage===0){
+    h+='<div class="label" style="margin-top:14px">Part 1 of 3 · Sketch (about 10 minutes)</div><p>Nothing open and no AI. For <strong>'+esc(sub.name)+'</strong>, write down the architecture as you would draw it: the main components, how they interact (A -> B), where state lives, and what can fail.</p>'+trArea('tr-in','Components and flows, in your own words (at least a few lines)',T.a);
+    if(!T.rev)h+='<div class="row" style="margin-top:10px"><button class="btn primary" data-tr="sketch">I have sketched it</button><button class="btn" id="stop">Stop</button></div>';
+    else h+='<div class="fb" style="margin-top:12px"><div class="label">Check yourself</div><p style="margin:6px 0 8px">Tick the ideas your sketch included or relied on. The unticked ones are your gaps.</p>'+k.map(function(c,i){return '<label style="display:block;margin:4px 0"><input type="checkbox" data-tr="cov" data-i="'+i+'"'+(T.cov[i]?' checked':'')+'> '+esc(c.t)+'</label>';}).join('')+'</div><div class="row" style="margin-top:10px"><button class="btn primary" data-tr="next">Next: diagnose failures</button></div>';
+  }else if(T.stage===1||T.stage===2){
+    var n=T.stage-1,c=T.cases[n];
+    h+='<div class="label" style="margin-top:14px">Part 2 of 3 · Diagnose failure '+(n+1)+' of 2 (about 8 minutes each)</div><div class="qtext">'+inl(c.t)+'</div>'+(c.e?'<figure><figcaption>'+esc(c.el)+'</figcaption><pre>'+esc(c.e)+'</pre></figure>':'')+(c.c?(c.f?'<figure><figcaption>'+esc(c.f)+'</figcaption><pre>'+esc(c.c)+'</pre></figure>':'<pre class="solo">'+esc(c.c)+'</pre>'):'')+'<p>Write the root cause and the fix before you look at anything.</p>'+trArea('tr-in','Root cause and fix',T.f[n]);
+    if(!T.rev)h+='<div class="row" style="margin-top:10px"><button class="btn primary" data-tr="reveal">Show the answer</button><button class="btn" id="stop">Stop</button></div>';
+    else h+='<div class="fb ok" style="margin-top:12px"><div class="label">The answer</div><p style="margin:6px 0 0"><strong>'+inl(c.o[c.a])+'</strong></p><p style="margin:8px 0 0">'+inl(c.x)+'</p></div><p class="hint" style="margin-top:10px">Be strict: only if you named the cause and a working fix.</p>'+trGrade(['Diagnosed it','Partly','Missed it'],T.fg[n])+(T.fg[n]?'<div class="row" style="margin-top:10px"><button class="btn primary" data-tr="next">'+(n===0?'Next failure':'Next: the invariant')+'</button></div>':'');
+  }else if(T.stage===3){
+    h+='<div class="label" style="margin-top:14px">Part 3 of 3 · An invariant (about 5 minutes)</div><p>Write one core invariant of <strong>'+esc(sub.name)+'</strong> as a snippet or a precise sentence: a rule that must always hold, written so you could turn it into a check (a constraint, an assertion, a test, a config rule).</p>'+trArea('tr-in','For example: a rule, and how you would enforce it',T.inv);
+    if(!T.rev)h+='<div class="row" style="margin-top:10px"><button class="btn primary" data-tr="reveal">Show examples</button><button class="btn" id="stop">Stop</button></div>';
+    else h+='<div class="fb" style="margin-top:12px"><div class="label">The register to aim for</div>'+T.ex.map(function(e){return '<p style="margin:6px 0"><strong>'+esc(e.t)+':</strong> '+inl(e.say)+'</p>';}).join('')+'</div><p class="hint" style="margin-top:10px">Grade yours: is it specific and checkable?</p>'+trGrade(['Specific and checkable','Right idea, vague','Could not'],T.cg)+(T.cg?'<div class="row" style="margin-top:10px"><button class="btn primary" data-tr="finish">Finish</button></div>':'');
+  }else{
+    var cov=Object.keys(T.cov).filter(function(i){return T.cov[i];}).length,fy=T.fg.filter(function(g){return g==='y';}).length,mins=Math.round((Date.now()-S.t0)/60000);
+    var gaps=k.filter(function(c,i){return !T.cov[i];}).map(function(c){return esc(c.t);});
+    h+='<div class="label" style="margin-top:14px">Transfer audit complete</div><div class="done-score tnum">'+cov+' / '+k.length+'</div><p>concepts in your sketch. You diagnosed '+fy+' of 2 failures and graded your invariant "'+({y:'specific and checkable',p:'right idea, vague',n:'could not'})[T.cg]+'". It took about '+mins+' minutes, and your review schedule was not changed.</p>'+(gaps.length?'<p>Gaps to revisit on the <a href="'+esc(pageHref(S.transfer,'learn'))+'"'+EXT+'>Learn tab</a>: '+gaps.slice(0,8).join('; ')+(gaps.length>8?'; and '+(gaps.length-8)+' more':'')+'.</p>':'')+'<div class="row"><button class="btn primary" id="home">Back to the library</button></div>';
+  }
+  el.innerHTML=h;var ta=$('#tr-in');if(ta&&!T.rev)ta.focus();
+}
+function trAction(a,btn){
+  var T=S.tr,ta=$('#tr-in'),val=ta?ta.value.trim():'';
+  if(a==='sketch'){if(val.length<40){ta.placeholder='Write at least a few lines: components, flows, what can fail.';ta.focus();return;}T.a=val;T.rev=true;renderTransfer();return;}
+  if(a==='cov'){T.cov[btn.getAttribute('data-i')]=btn.checked;return;}
+  if(a==='reveal'){if(val.length<10){ta.placeholder='Write something first, even a guess.';ta.focus();return;}if(T.stage===3)T.inv=val;else T.f[T.stage-1]=val;T.rev=true;renderTransfer();return;}
+  if(a==='grade'){var g=btn.getAttribute('data-g');if(T.stage===3)T.cg=g;else T.fg[T.stage-1]=g;renderTransfer();return;}
+  if(a==='next'){T.stage++;T.rev=false;renderTransfer();return;}
+  if(a==='finish'){
+    var cov=Object.keys(T.cov).filter(function(i){return T.cov[i];}).length;
+    ST.transfers=normTransfers(ST.transfers.concat([{d:today(),s:S.transfer,a:cov,an:(SUBJ[S.transfer].kc||[]).length,b:T.fg.slice(),c:T.cg,m:Math.round((Date.now()-S.t0)/60000)}]));markDay();save();
+    if(TRT){clearInterval(TRT);TRT=null;}T.stage=4;renderTransfer();}
+}
+function lastTransfer(){return ST.transfers.length?ST.transfers[ST.transfers.length-1]:null;}
+$('#transfer').addEventListener('click',function(){startTransfer();});
 
 /* ---------- suspended cards ---------- */
 function renderSusp(){
@@ -586,7 +679,7 @@ function renderWeek(){
   if(links.length)h+='<p style="margin:8px 0 0">'+links.join(' · ')+'</p>';
   var btns='';
   if(pl.act==='mixed')btns+='<button class="btn" data-wk="mixed">Start a mixed review</button>';
-  if(pl.act==='audit'){var ap=auditPool(sl);btns+=(ap&&ap.s===sl?'<button class="btn" data-wk="audit">Start the audit for '+esc(sub.name)+'</button>':'<span class="hint">The audit needs 6 cards from this subject last seen 30+ days ago. Until then, write the design from memory and defend it aloud.</span>')+' <a href="https://claude.ai/artifact/C9EjvK8G55hWy1uKi5Q5Xm" target="_blank" rel="noopener noreferrer">Design Interview Coach</a>';}
+  if(pl.act==='audit'){var tpf=transferPool(sl);if(tpf&&tpf.s===sl)btns+='<button class="btn primary" data-wk="transfer">Start the transfer audit (30 min)</button> ';var ap=auditPool(sl);btns+=(ap&&ap.s===sl?'<button class="btn" data-wk="audit">Start the audit for '+esc(sub.name)+'</button>':'<span class="hint">The audit needs 6 cards from this subject last seen 30+ days ago. Until then, write the design from memory and defend it aloud.</span>')+' <a href="https://claude.ai/artifact/C9EjvK8G55hWy1uKi5Q5Xm" target="_blank" rel="noopener noreferrer">Design Interview Coach</a>';}
   if(wd!==0)btns+=' <button class="btn" data-wk="done" aria-pressed="'+today2+'">'+(today2?'Block 2 done today (undo)':'Mark Block 2 done')+'</button>';
   if(btns)h+='<div class="row" style="margin-top:10px">'+btns+'</div>';
   h+='</div>';
@@ -604,6 +697,7 @@ $('#week-body').addEventListener('click',function(e){
   var b=e.target.closest('[data-wk]');if(!b)return;var a=b.getAttribute('data-wk'),t=today();
   if(a==='mixed'){startSession();}
   else if(a==='audit'){startAudit(focusSlug());}
+  else if(a==='transfer'){startTransfer(focusSlug());}
   else if(a==='cards'){openMine(null);var sl=focusSlug();if(SUBJ[sl])$('#mine-s').value=sl;}
   else if(a==='done'){var i=ST.b2.indexOf(t);if(i>=0)ST.b2.splice(i,1);else ST.b2.push(t);ST.b2=normDays(ST.b2);save();renderHome();}
 });
@@ -637,7 +731,7 @@ $('#mine-list').addEventListener('click',function(e){var b=e.target.closest('[da
 /* ---------- reset ---------- */
 $('#reset-area').addEventListener('click',function(e){
   if(e.target.id==='reset'){$('#reset-area').innerHTML='<span>Erase all review progress in this browser?</span><button class="btn" id="reset-yes">Erase</button><button class="btn" id="reset-no">Keep it</button>';return;}
-  if(e.target.id==='reset-yes'){ST={cards:{},filter:null,stats:normStats(),audits:[],recall:ST.recall,free:ST.free,avg:ST.avg||20,day:normDay(null),days:[],first:0,mine:[],mineDel:[],susp:{},hist:{},week:null,weeks:{},b2:[]};save();}
+  if(e.target.id==='reset-yes'){ST={cards:{},filter:null,stats:normStats(),audits:[],recall:ST.recall,free:ST.free,ret:ST.ret,avg:ST.avg||20,day:normDay(null),days:[],first:0,mine:[],mineDel:[],susp:{},hist:{},week:null,weeks:{},b2:[],transfers:[]};save();}
   if(e.target.id==='reset-yes'||e.target.id==='reset-no'){$('#reset-area').innerHTML='<button class="btn" id="reset">Reset progress</button>';renderHome();}
 });
 

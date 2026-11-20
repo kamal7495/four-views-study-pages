@@ -51,6 +51,7 @@ function pageData(p) {
   });
   return { slug: p.slug, file: p.file, name: p.name, group: p.group, verified: p.verified, sub: sub, tabs: tabs,
     accent: accent || '#3b5bdb', accentDark: accentDark || accent || '#8fa8ff',
+    kc: ctx.K.map(function (k) { return { t: k.title, say: k.say || '' }; }),
     concepts: ctx.K.length, steps: ctx.S.length, quiz: ctx.Q.length, debug: ctx.C.length, cards: cards };
 }
 
