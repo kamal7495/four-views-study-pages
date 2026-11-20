@@ -1,0 +1,382 @@
+## setup
+seeded in 5.3 s
+version
+------------------------------------------------------------------------------------------------------------------
+PostgreSQL 17.12 on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.0.13.5), 64-bit
+(1 row)
+table        | rows   | heap   | indexes
+-------------+--------+--------+--------
+ledger_entry | 600000 | 48 MB  | 13 MB
+trade        | 300000 | 31 MB  | 15 MB
+account      | 2000   | 152 kB | 144 kB
+instrument   | 12     | 16 kB  | 16 kB
+(4 rows)
+unbalanced_trades
+-----------------
+0
+(1 row)
+
+## scan
+-- no index: one week of trades (1.3% of the table)
+Aggregate  (cost=8519.53..8519.54 rows=1 width=16) (actual time=26.852..26.852 rows=1 loops=1)
+  Buffers: shared hit=4000
+  ->  Seq Scan on trade  (cost=0.00..8500.00 rows=3906 width=4) (actual time=20.750..26.734 rows=3846 loops=1)
+        Filter: ((trade_date >= '2026-03-01'::date) AND (trade_date <= '2026-03-07'::date))
+        Rows Removed by Filter: 296154
+        Buffers: shared hit=4000
+Execution Time: 26.877 ms
+
+-- with an index on trade_date: the same week
+Aggregate  (cost=169.95..169.96 rows=1 width=16) (actual time=0.395..0.395 rows=1 loops=1)
+  Buffers: shared hit=52 read=5
+  ->  Index Scan using trade_date_idx on trade  (cost=0.30..150.42 rows=3906 width=4) (actual time=0.009..0.216 rows=3846 loops=1)
+        Index Cond: ((trade_date >= '2026-03-01'::date) AND (trade_date <= '2026-03-07'::date))
+        Buffers: shared hit=52 read=5
+Execution Time: 0.404 ms
+
+-- trade_date index, nine months (50% of rows): rows sit next to each other on disk
+Aggregate  (cost=6318.92..6318.93 rows=1 width=16) (actual time=15.028..15.028 rows=1 loops=1)
+  Buffers: shared hit=2002 read=136
+  ->  Index Scan using trade_date_idx on trade  (cost=0.30..5567.20 rows=150345 width=4) (actual time=0.003..8.092 rows=150000 loops=1)
+        Index Cond: ((trade_date >= '2025-01-01'::date) AND (trade_date <= '2025-09-30'::date))
+        Buffers: shared hit=2002 read=136
+Execution Time: 15.032 ms
+
+-- account_id < 400 (about 20% of rows, scattered over every page): the planner's choice
+Aggregate  (cost=5512.18..5512.19 rows=1 width=16) (actual time=8.178..8.178 rows=1 loops=1)
+  Buffers: shared hit=4000 read=46
+  ->  Bitmap Heap Scan on trade  (cost=589.18..5248.47 rows=52743 width=4) (actual time=1.525..5.935 rows=52435 loops=1)
+        Recheck Cond: (account_id < 400)
+        Heap Blocks: exact=4000
+        Buffers: shared hit=4000 read=46
+        ->  Bitmap Index Scan on trade_account_idx  (cost=0.00..576.00 rows=52743 width=0) (actual time=1.191..1.191 rows=52435 loops=1)
+              Index Cond: (account_id < 400)
+              Buffers: shared read=46
+Execution Time: 8.190 ms
+
+-- the same query with seq scan and bitmap scan forbidden: a plain index scan
+Aggregate  (cost=17366.51..17366.52 rows=1 width=16) (actual time=11.186..11.186 rows=1 loops=1)
+  Buffers: shared hit=51522
+  ->  Index Scan using trade_account_idx on trade  (cost=0.42..17102.80 rows=52743 width=4) (actual time=0.004..8.494 rows=52435 loops=1)
+        Index Cond: (account_id < 400)
+        Buffers: shared hit=51522
+Execution Time: 11.193 ms
+attname    | n_distinct | correlation
+-----------+------------+------------
+account_id | 1940.0     | 0.006416593
+trade_date | 546.0      | 1.0
+(2 rows)
+
+## index
+-- index (trade_date, account_id): the range column comes first
+Index Scan using trade_date_acct on trade  (cost=0.42..1202.99 rows=26 width=12) (actual time=0.011..0.828 rows=25 loops=1)
+  Index Cond: ((trade_date >= '2026-01-01'::date) AND (trade_date < '2026-04-01'::date) AND (account_id = 500))
+Execution Time: 0.843 ms
+
+-- index (account_id, trade_date): equality column first, range column second
+Bitmap Heap Scan on trade  (cost=4.75..102.92 rows=26 width=12) (actual time=0.014..0.030 rows=25 loops=1)
+  ->  Bitmap Index Scan on trade_acct_date  (cost=0.00..4.75 rows=26 width=0) (actual time=0.009..0.009 rows=25 loops=1)
+        Index Cond: ((account_id = 500) AND (trade_date >= '2026-01-01'::date) AND (trade_date < '2026-04-01'::date))
+Execution Time: 0.037 ms
+
+-- covering index (account_id, trade_date) INCLUDE (qty), after VACUUM set the visibility map
+Index Only Scan using trade_cover on trade  (cost=0.42..5.01 rows=26 width=4) (actual time=0.014..0.015 rows=25 loops=1)
+  Index Cond: ((account_id = 500) AND (trade_date >= '2026-01-01'::date) AND (trade_date < '2026-04-01'::date))
+  Heap Fetches: 0
+Execution Time: 0.030 ms
+index             | size
+------------------+--------
+trade_pending     | 56 kB
+trade_settle_full | 2200 kB
+(2 rows)
+
+-- WHERE date_trunc('month', trade_date) = '2026-03-01': the function wraps the column
+  ->  Index Only Scan using trade_date_idx on trade  (cost=0.30..7850.30 rows=1500 width=0) (actual time=24.016..31.257 rows=17032 loops=1)
+        Filter: (date_trunc('month'::text, (trade_date)::timestamp with time zone) = '2026-03-01'::date)
+        Rows Removed by Filter: 282968
+Execution Time: 31.745 ms
+
+-- the same month as a range on the bare column
+  ->  Index Only Scan using trade_date_idx on trade  (cost=0.30..411.18 rows=17344 width=0) (actual time=0.004..0.542 rows=17032 loops=1)
+        Index Cond: ((trade_date >= '2026-03-01'::date) AND (trade_date < '2026-04-01'::date))
+Execution Time: 1.034 ms
+
+-- WHERE lower(ref) = 't00012345': the unique index on ref cannot be used
+Seq Scan on trade  (cost=0.00..8500.00 rows=1500 width=8) (actual time=0.948..22.311 rows=1 loops=1)
+  Filter: (lower(ref) = 't00012345'::text)
+  Rows Removed by Filter: 299999
+Execution Time: 22.314 ms
+
+-- an expression index that matches the expression exactly
+Bitmap Heap Scan on trade  (cost=36.05..2982.92 rows=1500 width=8) (actual time=0.014..0.014 rows=1 loops=1)
+  ->  Bitmap Index Scan on trade_ref_lower  (cost=0.00..35.67 rows=1500 width=0) (actual time=0.011..0.011 rows=1 loops=1)
+        Index Cond: (lower(ref) = 't00012345'::text)
+Execution Time: 0.020 ms
+
+-- delete one trade that has no entries: the foreign key check must find child rows
+delete without an index on ledger_entry.trade_id: 17.9 ms
+delete with that index:                          0.14 ms   (about 133x faster)
+
+## stats
+-- three predicates that say the same thing (one instrument trades on one market in one currency)
+  ->  Seq Scan on trade  (cost=0.00..9251.00 rows=3740 width=0) (actual time=0.004..15.724 rows=27394 loops=1)
+Execution Time: 16.454 ms
+
+-- after CREATE STATISTICS ... (dependencies) on the three columns, and ANALYZE
+  ->  Seq Scan on trade  (cost=0.00..9251.00 rows=27590 width=0) (actual time=0.005..15.710 rows=27394 loops=1)
+Execution Time: 16.423 ms
+statistics_name | kinds | dependencies
+----------------+-------+-------------------------------------------------------------------------------------------------------------------------------
+trade_instr_dep | ['f'] | {"4 => 5": 1.000000, "4 => 6": 1.000000, "5 => 6": 1.000000, "6 => 5": 0.685367, "4, 5 => 6": 1.000000, "4, 6 => 5": 1.000000}
+(1 row)
+
+-- pending trades from the last 10 days, joined to their ledger entries
+  ->  Nested Loop  (cost=0.71..34.30 rows=4 width=8) (actual time=0.017..5.057 rows=10988 loops=1)
+        ->  Index Scan using trade_pending on trade t  (cost=0.28..11.36 rows=2 width=8) (actual time=0.009..0.512 rows=5494 loops=1)
+        ->  Index Scan using ledger_entry_trade_idx on ledger_entry e  (cost=0.42..11.45 rows=2 width=16) (actual time=0.000..0.001 rows=2 loops=5494)
+Execution Time: 5.489 ms
+
+-- the same query with nested loops forbidden, to see the alternative the planner rejected
+  ->  Hash Join  (cost=11.39..13772.41 rows=4 width=8) (actual time=23.657..48.753 rows=10988 loops=1)
+        Hash Cond: (e.trade_id = t.id)
+        ->  Seq Scan on ledger_entry e  (cost=0.00..12186.00 rows=600000 width=16) (actual time=0.002..25.301 rows=600000 loops=1)
+        ->  Hash  (cost=11.36..11.36 rows=2 width=8) (actual time=0.734..0.734 rows=5494 loops=1)
+              ->  Index Scan using trade_pending on trade t  (cost=0.28..11.36 rows=2 width=8) (actual time=0.003..0.499 rows=5494 loops=1)
+Execution Time: 49.210 ms
+
+chosen plan 5.5 ms, rejected plan 49.2 ms
+
+## patterns
+-- running balance of desk account 3 (window function)
+day        | amount     | running_balance
+-----------+------------+----------------
+2025-01-03 | -1360.68   | -1360.68
+2025-01-03 | -121127.47 | -122488.15
+2025-01-03 | -30200.00  | -152688.15
+2025-01-03 | 15713.44   | -136974.71
+2025-01-03 | 97297.21   | -39677.50
+(5 rows)
+
+-- recursive CTE: roll every client's entries up to the desk at the root of the tree
+desk | clients | net_position
+-----+---------+-------------
+1    | 194     | -4735266
+2    | 194     | 6619403
+3    | 194     | 30875471
+4    | 194     | -3112583
+(4 rows)
+
+-- idempotent posting: the same upstream message delivered twice
+first delivery : [(300008,)]
+second delivery: []
+rows_with_that_ref
+------------------
+1
+(1 row)
+
+-- NOT IN against a list that contains one NULL
+not_in
+------
+0
+(1 row)
+-- the same question with NOT EXISTS
+not_exists
+----------
+1938
+(1 row)
+
+-- page 5,000 of the trade list, 50 rows a page: OFFSET against keyset
+Limit  (cost=15322.09..15325.15 rows=50 width=22) (actual time=33.699..33.713 rows=50 loops=1)
+  Buffers: shared hit=3334 read=961
+  ->  Index Scan using trade_date_id on trade  (cost=0.42..18386.42 rows=300000 width=22) (actual time=0.012..27.762 rows=250050 loops=1)
+        Buffers: shared hit=3334 read=961
+Execution Time: 33.721 ms
+
+Limit  (cost=0.42..9.45 rows=50 width=22) (actual time=0.007..0.016 rows=50 loops=1)
+  Buffers: shared hit=4 read=1
+  ->  Index Scan using trade_date_id on trade  (cost=0.42..9026.05 rows=50000 width=22) (actual time=0.007..0.014 rows=50 loops=1)
+        Index Cond: (ROW(trade_date, id) > ROW('2026-03-31'::date, 250000))
+        Buffers: shared hit=4 read=1
+Execution Time: 0.030 ms
+
+offset 33.7 ms against keyset 0.03 ms
+
+## mvcc
+-- after INSERT: one row version
+ctid  | xmin | xmax | account_id | amount  | note
+------+------+------+------------+---------+--------
+(0,1) | 1322 | 0    | 1          | 1000.00 | opening
+(1 row)
+
+-- after two UPDATEs: SELECT shows only the newest version
+ctid  | xmin | xmax | account_id | amount | note
+------+------+------+------------+--------+--------
+(0,3) | 1324 | 0    | 1          | 650.00 | opening
+(1 row)
+-- the page itself holds three versions (HOT = same page, no index change)
+lp | flags | xmin | xmax | ctid  | hot_updated | heap_only
+---+-------+------+------+-------+-------------+----------
+1  | 1     | 1322 | 1323 | (0,2) | True        | False
+2  | 1     | 1323 | 1324 | (0,3) | True        | True
+3  | 1     | 1324 | 0    | (0,3) | False       | True
+(3 rows)
+
+reader (repeatable read) sees: 650.00   snapshot: 1325:1325:
+writer committed a deposit; a fresh session sees: 5650.00
+reader still sees: 650.00   (same snapshot)
+after the reader commits it sees: 5650.00
+
+-- after VACUUM: line 1 is now a redirect (flags 2) to the live row; the dead versions are unused (flags 0)
+lp | flags | xmin | xmax | ctid  | hot_updated | heap_only
+---+-------+------+------+-------+-------------+----------
+1  | 2     |      |      |       |             |
+2  | 0     |      |      |       |             |
+3  | 0     |      |      |       |             |
+4  | 1     | 1325 | 0    | (0,4) | False       | True
+(4 rows)
+bytes | live_rows
+------+----------
+8192  | 1
+(1 row)
+
+## isolation
+== 1. lost update at READ COMMITTED: read in the app, add, write back
+both read 100.00; A deposits 10, B deposits 20; balance is now 120.00 (should be 130)
+
+== 2. the fixes: let the database do the arithmetic, or lock the row you read
+B is waiting for A's row lock: True
+atomic UPDATE: balance is 130.00
+SELECT ... FOR UPDATE: balance is 130.00
+
+== 3. write skew: rule 'the two accounts together must stay at or above zero'
+repeatable read: A allowed (total was 200.00); B allowed (total was 200.00)
+  both committed -> ['-50.00', '-50.00'] total -100.00
+serializable: A allowed (total was 200.00); B allowed (total was 200.00)
+  B's COMMIT failed: 40001 could not serialize access due to read/write dependencies among transactions
+  B retries in a new transaction: refused (total 50.00)
+  final balances: ['-50.00', '100.00']
+
+## locks
+== 1. two workers claim work from the same table
+worker 1 claims: [1, 2, 3]
+worker 2 claims: [4, 5, 6]  (skipped the locked rows)
+without SKIP LOCKED worker 3 waits then fails: 55P03 canceling statement due to lock timeout
+
+== 2. a deadlock: two transfers lock the same two accounts in opposite order
+transfer A (1 then 2): committed
+transfer B (2 then 1): 40P01 deadlock detected
+with a fixed order (lowest id first):
+  transfer A (1 then 2): committed
+  transfer B (1 then 2, same order): committed
+
+== 3. the DDL lock queue: one idle transaction, one ALTER TABLE, and everyone else waits
+pid   | state               | wait_event_type | wait_event | blocked_by | query
+------+---------------------+-----------------+------------+------------+-------------------------------------------------
+15581 | idle in transaction | Client          | ClientRead | []         | select count(*) from trade where id < 10
+15582 | active              | Lock            | relation   | [15581]    | alter table trade add column review_flag boolean
+15583 | active              | Lock            | relation   | [15582]    | select count(*) from trade where id < 5
+(3 rows)
+ALTER TABLE succeeded
+plain SELECT waited 1.0 s
+
+safer: SET lock_timeout, so the ALTER fails fast instead of queueing every reader behind it
+ALTER TABLE gave up after 0.3 s: 55P03
+plain SELECT waited 0.2 s
+
+## partition
+loaded 600,000 rows into 19 monthly partitions and one plain table in 2.1 s
+partitions | total_size
+-----------+-----------
+19         | 67 MB
+(1 row)
+
+-- one month of entries from the partitioned table
+  ->  Seq Scan on entry_p_2026_03 entry_p  (cost=0.00..862.99 rows=34059 width=8) (actual time=0.002..1.384 rows=34066 loops=1)
+        Filter: ((posted_at >= '2026-03-01 00:00:00+00'::timestamp with time zone) AND (posted_at < '2026-04-01 00:00:00+00'::timestamp with time zone))
+Execution Time: 2.243 ms
+partitions scanned: 1 of 19
+
+-- the same query with partition pruning switched off
+Execution Time: 18.345 ms
+partitions scanned: 19 of 19
+
+-- a filter that does not mention the partition key (account_id only)
+Execution Time: 13.911 ms
+partitions scanned: 19 of 19
+
+-- the unique-key rule
+0A000 unique constraint on partitioned table must include all partitioning columns
+DETAIL:  UNIQUE constraint on table "entry_p" lacks column "posted_at" which is part of the partition key.
+
+-- retention: remove the oldest three months
+DELETE from the plain table: 14 ms (rows left that match: 0; the table file keeps its size, dead rows wait for VACUUM)
+DETACH + DROP three partitions: 5 ms
+rows_left
+---------
+503296
+(1 row)
+
+## vacuum
+== 1. 40,000 updates of 2,000 rows (autovacuum off for the demo)
+-- fillfactor 100: every page is full, so each new version must go to another page
+relname  | live | dead  | updates | hot_updates | size
+---------+------+-------+---------+-------------+--------
+hot_acct | 2000 | 36473 | 40000   | 4541        | 1912 kB
+(1 row)
+
+-- fillfactor 70: room on the page, so updates can stay HOT
+relname     | live | dead | updates | hot_updates | size
+------------+------+------+---------+-------------+-------
+hot_acct_ff | 2000 | 5440 | 40000   | 37515       | 336 kB
+(1 row)
+
+== 2. a long transaction holds the cleanup horizon back
+VACUUM while the old transaction is open:
+  tuples: 273 removed, 12000 remain, 10000 are dead but not yet removable
+  table size: 2360 kB
+VACUUM after the old transaction ends:
+  tuples: 10000 removed, 2000 remain, 0 are dead but not yet removable
+  table size: 2360 kB (plain VACUUM frees space for reuse, it does not shrink the file)
+after VACUUM FULL (rewrites the table, takes an exclusive lock): 104 kB
+
+## ops
+-- pg_stat_statements: top statements by total time (literals are normalised to $1)
+statement                                                      | calls | total_ms | mean_ms | rows
+---------------------------------------------------------------+-------+----------+---------+------
+select count(*), sum(e.amount) from ledger_entry e join trade  | 20    | 365.6    | 18.28   | 20
+select * from trade where lower(ref) = $1                      | 1     | 8.4      | 8.37    | 1
+select id, qty from trade where account_id = $1 and trade_date | 200   | 4.8      | 0.02    | 10268
+select * from ledger_entry where trade_id = $1                 | 50    | 2.4      | 0.05    | 100
+(4 rows)
+
+-- pg_stat_user_indexes since the stats reset: indexes nobody read are candidates to drop
+index                  | scans | size
+-----------------------+-------+--------
+ledger_entry_pkey      | 0     | 13 MB
+trade_ref_key          | 0     | 9264 kB
+trade_date_id          | 0     | 9264 kB
+trade_date_idx         | 0     | 2200 kB
+trade_pending          | 0     | 56 kB
+trade_pkey             | 22    | 6600 kB
+ledger_entry_trade_idx | 72    | 12 MB
+trade_cover            | 200   | 9256 kB
+(8 rows)
+
+-- settings that decide when cleanup runs
+name                                | setting
+------------------------------------+--------
+autovacuum_naptime                  | 60
+autovacuum_vacuum_scale_factor      | 0.2
+autovacuum_vacuum_threshold         | 50
+idle_in_transaction_session_timeout | 0
+random_page_cost                    | 4
+work_mem                            | 4096
+(6 rows)
+
+autovacuum fires on ledger_entry after about 50 + 0.2 x 600,000 = 120,050 dead rows
+with a per-table scale factor of 0.02 it fires after about 12,050
+
+-- a statement's WAL cost: one UPDATE of 100 rows, EXPLAIN (ANALYZE, WAL)
+Update on trade  (cost=0.42..11.74 rows=0 width=0) (actual time=6.918..6.918 rows=0 loops=1)
+  WAL: records=723 bytes=68712
+

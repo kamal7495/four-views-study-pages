@@ -1,0 +1,332 @@
+{
+  "schemaVersion": 1,
+  "title": "One row, two snapshots",
+  "subtitle": "A reporting session and a settlement writer touch the same balance row under MVCC: snapshot, new row version, commit, a serialization failure, and cleanup by VACUUM. Matches the lab's pageinspect run; transaction numbers are illustrative.",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "clients",
+      "name": "Clients"
+    },
+    {
+      "id": "server",
+      "name": "PostgreSQL server"
+    }
+  ],
+  "participants": [
+    {
+      "id": "report",
+      "name": "Report session",
+      "role": "REPEATABLE READ",
+      "kind": "app",
+      "zone": "clients",
+      "holds": []
+    },
+    {
+      "id": "writer",
+      "name": "Settlement writer",
+      "role": "READ COMMITTED",
+      "kind": "app",
+      "zone": "clients",
+      "holds": []
+    },
+    {
+      "id": "page",
+      "name": "Heap page",
+      "role": "table \"balance\", page 0",
+      "kind": "database",
+      "zone": "server",
+      "holds": [
+        "v1: bal 650.00, xmin 1138"
+      ]
+    },
+    {
+      "id": "wal",
+      "name": "WAL",
+      "role": "write-ahead log",
+      "kind": "database",
+      "zone": "server",
+      "holds": []
+    },
+    {
+      "id": "vac",
+      "name": "Autovacuum",
+      "role": "background worker",
+      "kind": "service",
+      "zone": "server",
+      "holds": []
+    }
+  ],
+  "channels": [
+    {
+      "id": "sql",
+      "name": "SQL",
+      "color": "blue"
+    },
+    {
+      "id": "pg",
+      "name": "Page access",
+      "color": "teal"
+    },
+    {
+      "id": "log",
+      "name": "WAL write",
+      "color": "violet"
+    },
+    {
+      "id": "clean",
+      "name": "Cleanup",
+      "color": "amber"
+    }
+  ],
+  "steps": [
+    {
+      "from": "report",
+      "to": "page",
+      "channel": "sql",
+      "payload": "BEGIN; SELECT",
+      "title": "The report starts a REPEATABLE READ transaction and reads the balance",
+      "wire": "begin isolation level repeatable read;\nselect bal from balance where account_id = 1;\n-- snapshot taken at the first query: xmin 1139, xmax 1139, no transactions in progress",
+      "why": "REPEATABLE READ takes one ((snapshot)) at the first statement and uses it for the whole transaction. The snapshot is just a list of which transaction ids count as committed.",
+      "holds": {
+        "report": {
+          "add": [
+            "snapshot 1139"
+          ]
+        }
+      }
+    },
+    {
+      "from": "page",
+      "to": "report",
+      "channel": "pg",
+      "kind": "return",
+      "payload": "650.00",
+      "title": "The page returns the version this snapshot can see",
+      "wire": "v1  xmin 1138  xmax 0   bal 650.00   <- created by a committed transaction older than the snapshot",
+      "why": "A row version is visible when its ((xmin)) is committed and visible to the snapshot, and its xmax is not. Version v1 qualifies."
+    },
+    {
+      "from": "writer",
+      "to": "page",
+      "channel": "sql",
+      "payload": "UPDATE bal + 5000",
+      "title": "The writer updates the same row",
+      "wire": "begin;\nupdate balance set amount = amount + 5000 where account_id = 1;   -- transaction id 1140",
+      "why": "The update does not overwrite v1. It stamps v1 with xmax 1140 and writes a new version v2 with xmin 1140. Both stay on the page.",
+      "holds": {
+        "page": {
+          "add": [
+            "v1 now xmax 1140",
+            "v2: bal 5650.00, xmin 1140"
+          ]
+        },
+        "writer": {
+          "add": [
+            "xid 1140 (open)"
+          ]
+        }
+      },
+      "check": {
+        "type": "choice",
+        "prompt": "What does the page contain after the update?",
+        "options": [
+          {
+            "text": "Two versions: v1 stamped with xmax 1140 and the new v2",
+            "correct": true,
+            "why": "Right. That is what pageinspect showed in the lab: three versions after two updates."
+          },
+          {
+            "text": "One row, overwritten in place, with the old value in an undo log",
+            "why": "Other databases work this way. Postgres keeps the old version in the table itself."
+          },
+          {
+            "text": "One row, locked until the writer commits",
+            "why": "The row lock exists, but the old version stays readable for other snapshots."
+          }
+        ]
+      }
+    },
+    {
+      "from": "report",
+      "to": "page",
+      "channel": "sql",
+      "payload": "SELECT again",
+      "title": "The report reads again while the writer is still open",
+      "wire": "select bal from balance where account_id = 1;",
+      "why": "Nothing blocks. Readers never wait for writers in Postgres.",
+      "check": {
+        "type": "choice",
+        "prompt": "What balance does the report see?",
+        "options": [
+          {
+            "text": "650.00",
+            "correct": true,
+            "why": "Right. v2 was created by transaction 1140, which is not committed, so it is not visible."
+          },
+          {
+            "text": "5650.00",
+            "why": "The writer has not committed, so its version cannot be visible to anyone else."
+          },
+          {
+            "text": "It waits until the writer commits",
+            "why": "Plain SELECT never waits for row locks held by writers."
+          }
+        ]
+      }
+    },
+    {
+      "from": "page",
+      "to": "report",
+      "channel": "pg",
+      "kind": "return",
+      "payload": "650.00",
+      "title": "Still v1",
+      "wire": "v2 skipped: xmin 1140 is in progress\nv1 returned: xmax 1140 is not committed, so v1 is still live to this reader",
+      "why": "The reader and the writer each see a consistent picture without any lock between them."
+    },
+    {
+      "from": "writer",
+      "to": "wal",
+      "channel": "log",
+      "kind": "sync",
+      "payload": "COMMIT record",
+      "title": "The writer commits",
+      "wire": "commit;\nWAL: commit record for xid 1140 written and flushed (synchronous_commit = on)",
+      "why": "The commit is durable once its WAL record is flushed. The table pages can be written later; a crash replays the WAL.",
+      "holds": {
+        "wal": {
+          "add": [
+            "commit 1140 flushed"
+          ]
+        },
+        "writer": {
+          "remove": [
+            "xid 1140 (open)"
+          ]
+        }
+      }
+    },
+    {
+      "from": "report",
+      "to": "page",
+      "channel": "sql",
+      "payload": "SELECT after commit",
+      "title": "The report reads once more, after the commit",
+      "wire": "select bal from balance where account_id = 1;",
+      "why": "The snapshot was fixed at the first query, so a commit that happened later is outside it.",
+      "check": {
+        "type": "choice",
+        "prompt": "What does the REPEATABLE READ report see now?",
+        "options": [
+          {
+            "text": "650.00, from its original snapshot",
+            "correct": true,
+            "why": "Right. In the lab the reader kept seeing 650.00 while a new session saw 5,650.00."
+          },
+          {
+            "text": "5650.00, because the data is committed now",
+            "why": "That is what a READ COMMITTED statement would see; it takes a new snapshot each time."
+          },
+          {
+            "text": "An error, because the row changed",
+            "why": "Plain reads do not fail. A write to that row would."
+          }
+        ]
+      }
+    },
+    {
+      "from": "page",
+      "to": "report",
+      "channel": "pg",
+      "kind": "return",
+      "payload": "650.00",
+      "title": "Same answer as before",
+      "wire": "v1 returned: xmax 1140 committed, but 1140 is after this snapshot, so v1 is still visible\nv2 skipped: xmin 1140 is not in this snapshot",
+      "why": "A fresh session, or a READ COMMITTED statement, would get 5650.00 from the same page at this moment."
+    },
+    {
+      "from": "report",
+      "to": "page",
+      "channel": "sql",
+      "payload": "UPDATE the row",
+      "title": "The report tries to update the row it has been reading",
+      "wire": "update balance set amount = amount - 10 where account_id = 1;",
+      "why": "Writing needs the latest version of the row, but this transaction's snapshot is older than the newest version."
+    },
+    {
+      "from": "page",
+      "to": "report",
+      "channel": "pg",
+      "kind": "return",
+      "payload": "40001",
+      "title": "Postgres refuses the write",
+      "wire": "ERROR:  could not serialize access due to concurrent update\nSQLSTATE 40001",
+      "why": "Under REPEATABLE READ, a transaction cannot update a row that changed after its snapshot. The application must roll back and run the whole transaction again.",
+      "note": {
+        "severity": "warning",
+        "text": "The retry has to re-read and re-decide, not just re-send the UPDATE."
+      },
+      "check": {
+        "type": "who",
+        "prompt": "Who sends the error?",
+        "answer": "page",
+        "why": "The heap page access found the newer committed version and reported it to the session."
+      }
+    },
+    {
+      "from": "report",
+      "to": "report",
+      "channel": "sql",
+      "kind": "self",
+      "payload": "ROLLBACK",
+      "title": "The report rolls back, and its snapshot is released",
+      "wire": "rollback;\n-- the snapshot 1139 no longer holds back cleanup",
+      "why": "Cleanup can remove a dead row version only when no snapshot anywhere can still see it. An old idle transaction would have kept v1 alive.",
+      "holds": {
+        "report": {
+          "remove": [
+            "snapshot 1139"
+          ]
+        }
+      }
+    },
+    {
+      "from": "vac",
+      "to": "page",
+      "channel": "clean",
+      "payload": "VACUUM",
+      "title": "Autovacuum removes the dead version",
+      "wire": "v1: xmax 1140 committed, older than every snapshot -> dead\nline pointer 1 becomes a redirect to v2; v1's space is reusable (the file does not shrink)",
+      "why": "In the lab, after the same sequence VACUUM turned line 1 into a redirect (flags 2), freed lines 2 and 3, and left the live version.",
+      "holds": {
+        "page": {
+          "remove": [
+            "v1: bal 650.00, xmin 1138",
+            "v1 now xmax 1140"
+          ]
+        }
+      },
+      "check": {
+        "type": "who",
+        "prompt": "Who starts the cleanup?",
+        "answer": "vac",
+        "why": "Autovacuum wakes up when dead rows pass the table's threshold."
+      }
+    }
+  ],
+  "glossary": [
+    {
+      "term": "snapshot",
+      "definition": "The set of transactions that counted as committed when it was taken; it decides which row versions a query can see."
+    },
+    {
+      "term": "xmin",
+      "definition": "The id of the transaction that created a row version."
+    }
+  ],
+  "closing": [
+    "Updates create new row versions and readers use snapshots, so reads and writes do not block each other. The price is cleanup: dead versions stay until no snapshot can see them.",
+    "Under REPEATABLE READ, writing a row that changed after your snapshot fails with 40001, so write code that retries."
+  ]
+}

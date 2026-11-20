@@ -20,6 +20,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `dsa.html` | Explore (Explorable), Flow (Sequence) | `src/dsa/`, lab in `src/labs/dsa/` |
 | `aipdlc.html` | Simulate (Explorable), Decide (Scenario Quiz) | `src/aipdlc/`, lab in `src/labs/aipdlc/` (synthetic data) |
 | `rag-systems.html` | Explore (Explorable), Flow (Sequence) | `src/rag/`, lab in `src/labs/rag/` (synthetic corpus, standard-library Python) |
+| `sql-postgresql-17.html` | Explore (Explorable), Flow (Sequence) | `src/sql/`, lab in `src/labs/sql/` (real PostgreSQL 17.12, synthetic ledger) |
 | `java-5-to-17.html` | Explore (Explorable), Flow (Sequence) | `src/java17/`, lab in `src/labs/java17/` (compiled with --release 17, run on JDK 25) |
 
 The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
@@ -71,10 +72,13 @@ Validate a view's JSON before rebuilding, for example:
 - **Node.js** (`.tools/node`): any Node 22 or newer works; `build-all.sh` falls back to `node`
   on the PATH. The copy here is Node 24.22.2 for macOS arm64 from nodejs.org.
 
+- **PostgreSQL 17** (`.tools/pg17`, for `src/labs/sql`): download `embedded-postgres-binaries-darwin-arm64v8-17.12.0.jar` from Maven Central (`io/zonky/test/postgres/`), unzip it, and extract the `postgres-darwin-arm_64.txz` inside into `.tools/pg17`. The lab also needs a Python 3.12 venv with `psycopg[binary]` at `src/labs/sql/.venv`.
+
 ## Labs
 
 `src/labs/` holds the projects used to check the lab steps against real output:
 
+- `sql/`: the SQL and PostgreSQL 17 lab. `./run-all.sh` starts the local server on port 54317, runs each command in `cmds/` and writes `out/all.txt`; then `src/sql/build-data.sh`
 - `spring/`: the Spring page lab (Spring Boot 4.1.2). `./mvnw test`
 - `cucumber/`: the Cucumber page lab (Cucumber JVM 8.0.4). `./mvnw clean test`
 - `book-tracker/`: the Angular page lab (Angular 22.2). `npm install`, then `npx ng test --watch=false`

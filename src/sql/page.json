@@ -1,0 +1,80 @@
+{
+  "name": "SQL and PostgreSQL 17",
+  "slug": "sql-postgresql-17",
+  "sub": "SQL and relational internals for senior backend engineers, on a real PostgreSQL 17: reading EXPLAIN, index design, planner statistics, MVCC, isolation anomalies, locks, partitioning, VACUUM and WAL. Fifteen concepts, a ten-step lab on a settlement ledger (every number from a real run), a scan-cost explorable, an MVCC trace, a 20-question quiz and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F2F4F8; --surface:#FFFFFF; --ink:#141A24; --muted:#556073; --line:#D6DCE6;",
+      "--accent:#1F5FBF; --on-accent:#FFFFFF; --tint:#E2ECFA; --tag:#194D9C;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#10151F; --code-head:#192030; --code-ink:#E2E8F2; --code-dim:#9FAAC0;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8590AE; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151B25; --ink:#E8EDF5; --muted:#9AA6B8; --line:#273040;",
+      "--accent:#7FB0FF; --on-accent:#08224D; --tint:#17284A; --tag:#A9C9FF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B11; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fifteen concepts, from keys and the planner to MVCC, isolation, locks, partitioning and WAL. Each has a plain explanation, an analogy, an Instead-of and Try pair in SQL, and a rule of thumb.",
+    "build": "Build and probe a settlement ledger in ten steps: load 300,000 trades, read plans, design indexes, fix statistics, write ledger SQL, inspect MVCC with pageinspect, reproduce lost update, write skew, deadlock and the DDL lock queue, partition by month, and watch VACUUM. Everything is printed by the scripts in src/labs/sql against a real PostgreSQL 17.12 started locally; the data is synthetic.",
+    "quiz": "Twenty questions on indexes, plans, statistics, MVCC, isolation, locks, partitioning and VACUUM. Pick an answer to see why.",
+    "debug": "Ten failures, nine reproduced in the lab with their real numbers: a function that hides an index, a NOT IN with a NULL, a lost update, a deadlock, a transaction that blocks VACUUM, a foreign key with no index, a migration that queues the site and deep OFFSET paging. Correct answers in a row are worth more."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the ledger",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the incidents",
+  "verdicts": [
+    "Ready to design and debug on PostgreSQL.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn, then retry."
+  ],
+  "ranks": [
+    "Database engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "explorable",
+      "key": "explore",
+      "label": "Explore",
+      "after": "build",
+      "json": "explorable.json",
+      "heading": "Explore",
+      "lead": "A simplified cost model of the lab table: sequential, index and bitmap scans against selectivity and correlation, random_page_cost, the write cost of each index, and partitioned retention. Built with the NthView Explorable view."
+    },
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "explore",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One row seen by two sessions under MVCC: a snapshot, a new row version, commit, a serialization failure and cleanup by VACUUM. Built with the NthView Sequence view."
+    }
+  ]
+}

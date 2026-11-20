@@ -26,3 +26,6 @@ src/labs/java17/out/dbg/
 src/labs/java17/out/runtime/
 src/labs/java17/out/*.log
 src/labs/java17/out/*.jfr
+src/labs/sql/.venv/
+src/labs/sql/.pgdata/
+src/labs/sql/**/__pycache__/

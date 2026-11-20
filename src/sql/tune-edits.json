@@ -1,0 +1,19 @@
+{
+"sql-q-06":{"1":"One NULL in [[blocked]] makes every comparison unknown","2":"NOT IN only compares the first column of the subquery result set, not the rest"},
+"sql-q-07":{"2":"It starts after the last row seen, so nothing is skipped","3":"It uses a hash index that finds the requested page number directly"},
+"sql-q-08":{"3":"51,522 buffers against about 4,050: every row sits on a different page","0":"No buffers at all, since all matching rows were already inside the index"},
+"sql-q-10":{"1":"Wrap it in BEGIN and ROLLBACK, as ANALYZE really executes it","0":"Use plain EXPLAIN, which executes the update first and then rolls it back"},
+"sql-q-13":{"0":"Use [[SET bal = bal + 20]], so the row lock serialises writers","1":"Switch to READ UNCOMMITTED, so that both requests see the latest value"},
+"sql-q-17":{"0":"Set [[lock_timeout]] so it fails fast, and retry when quiet","1":"Run it inside a long transaction so that it keeps the lock for itself"},
+"sql-q-18":{"1":"An old transaction or slot holds a snapshot that still sees them","3":"The table has too many indexes for VACUUM to be able to process them"},
+"sql-q-19":{"2":"A unique key must include the partition key: uniqueness is per partition","0":"Unique indexes are not supported on any partitioned table in Postgres"},
+"sql-q-20":{"3":"It stays about the same: only VACUUM FULL shrinks the file","2":"It is truncated to zero and then rebuilt from the write-ahead log files"},
+"sql-d-01":{"0":"The query wraps the column in a function, so the index on ref cannot match","2":"The unique index on ref is corrupt, so it must be rebuilt with REINDEX first"},
+"sql-d-03":{"2":"The range column leads, so the scan covers the date range first","0":"The index is too large for memory, so the planner has to read it from disk"},
+"sql-d-04":{"3":"The app computes the new value from a stale read and overwrites the other","1":"The database dropped one write because two sessions wrote at the same time"},
+"sql-d-05":{"0":"Transfers lock accounts in request order, so opposite ones form a cycle","1":"deadlock_timeout is set too low, so Postgres reports cycles that would resolve"},
+"sql-d-07":{"2":"The foreign key check scans ledger_entry, which has no index on trade_id column","3":"The constraint is deferred, so Postgres runs the check again at commit time"},
+"sql-d-08":{"3":"The ALTER waits for an old transaction and later queries queue behind it","1":"The migration tool opened a second connection that deadlocked with the first one"},
+"sql-d-09":{"0":"OFFSET reads and discards skipped rows; keyset paging seeks to the last key","1":"The ORDER BY is not covered by any index, so each page has to sort everything"},
+"sql-d-10":{"1":"The planner treats columns as independent and multiplies their selectivities","0":"The table has never been vacuumed, so its row count was never recorded here"}
+}

@@ -1,0 +1,3 @@
+{"sql-q-19":{"2":"A unique key must include the partition key, so it is per partition","0":"Unique indexes are not supported on any partitioned table in Postgres"},
+"sql-d-07":{"2":"The foreign key check scans ledger_entry, which has no index on trade_id","3":"The constraint is deferred, so Postgres runs the check again at commit time"},
+"sql-d-10":{"1":"The planner treats columns as independent and multiplies selectivities","2":"The indexes on these columns are too large for the planner to consider them"}}

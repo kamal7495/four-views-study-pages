@@ -1,0 +1,545 @@
+{
+  "schemaVersion": 1,
+  "title": "What the planner is weighing",
+  "subtitle": "A simplified cost model of the 300,000-row trade table: sequential, index and bitmap scans, the price of each extra index, and partitioned retention.",
+  "theme": "lab",
+  "seed": 5,
+  "intro": {
+    "kicker": "PostgreSQL explorable",
+    "question": "Why does the planner pick the plan it picks, and what does each choice cost?",
+    "body": [
+      "Four short experiments. In each one you **predict** first, then watch the model, then change the inputs yourself.",
+      "The scan costs use the shape of PostgreSQL's own cost model (page cost, tuple cost, correlation, random_page_cost) on the lab's 300,000-row, 4,000-page table; the numbers are simplified and are not what EXPLAIN would print, though they come close for the lab's queries. The write and retention figures are calibrated to one measurement each from the lab and are illustrative beyond it."
+    ]
+  },
+  "model": {
+    "variables": [
+      {
+        "id": "sel",
+        "label": "Rows matched (% of table)",
+        "min": 0.1,
+        "max": 50,
+        "default": 1.3,
+        "step": 0.1,
+        "format": "dp1"
+      },
+      {
+        "id": "corr",
+        "label": "Correlation of column with disk order",
+        "min": 0,
+        "max": 1,
+        "default": 0.1,
+        "step": 0.05,
+        "format": "dp2"
+      },
+      {
+        "id": "rpc",
+        "label": "random_page_cost",
+        "min": 1,
+        "max": 8,
+        "default": 4,
+        "step": 0.1,
+        "format": "dp1"
+      },
+      {
+        "id": "idx",
+        "label": "Indexes on the table",
+        "min": 0,
+        "max": 10,
+        "default": 4,
+        "step": 1,
+        "format": "int"
+      },
+      {
+        "id": "hot",
+        "label": "HOT update (no indexed column changes)",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "step": 1,
+        "format": "int"
+      },
+      {
+        "id": "rowsK",
+        "label": "Rows per month (thousands)",
+        "min": 1,
+        "max": 5000,
+        "default": 32,
+        "step": 1,
+        "format": "compact"
+      },
+      {
+        "id": "months",
+        "label": "Months removed",
+        "min": 1,
+        "max": 12,
+        "default": 3,
+        "step": 1,
+        "format": "int"
+      },
+      {
+        "id": "winM",
+        "label": "Months in the query window",
+        "min": 1,
+        "max": 12,
+        "default": 1,
+        "step": 1,
+        "format": "int"
+      },
+      {
+        "id": "prune",
+        "label": "Partition pruning on",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "step": 1,
+        "format": "int"
+      }
+    ],
+    "formulas": [
+      {
+        "id": "mm",
+        "expr": "sel * 3000"
+      },
+      {
+        "id": "minP",
+        "expr": "mm / 75"
+      },
+      {
+        "id": "maxP",
+        "expr": "min(4000, 8000 * mm / (8000 + mm))"
+      },
+      {
+        "id": "seqCost",
+        "expr": "4000 + 300000 * 0.015",
+        "label": "Sequential scan cost",
+        "format": "int"
+      },
+      {
+        "id": "idxCost",
+        "expr": "(corr*corr * minP + (1 - corr*corr) * maxP) * rpc + mm * 0.0175 + 4",
+        "label": "Index scan cost",
+        "format": "int"
+      },
+      {
+        "id": "bmCost",
+        "expr": "maxP * (rpc - (rpc - 1) * sqrt(maxP / 4000)) + mm * 0.03 + 4",
+        "label": "Bitmap scan cost",
+        "format": "int"
+      },
+      {
+        "id": "best",
+        "expr": "min(seqCost, idxCost, bmCost)",
+        "label": "Cheapest plan cost",
+        "format": "int"
+      },
+      {
+        "id": "walRow",
+        "expr": "if(hot == 1, 160, 120 + 95 * idx)",
+        "label": "WAL bytes per updated row",
+        "format": "int"
+      },
+      {
+        "id": "walMB",
+        "expr": "walRow",
+        "label": "WAL per million updates",
+        "format": "int",
+        "unit": "MB"
+      },
+      {
+        "id": "deleteMs",
+        "expr": "rowsK * months * 0.148",
+        "label": "DELETE the old rows",
+        "format": "int",
+        "unit": "ms"
+      },
+      {
+        "id": "dropMs",
+        "expr": "1.7 * months",
+        "label": "DETACH and DROP partitions",
+        "format": "dp1",
+        "unit": "ms"
+      },
+      {
+        "id": "scanParts",
+        "expr": "if(prune == 1, winM, 19)",
+        "label": "Partitions scanned",
+        "format": "int"
+      },
+      {
+        "id": "scanRows",
+        "expr": "scanParts * rowsK * 1000",
+        "label": "Rows the query may read",
+        "format": "compact"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "scans",
+      "title": "Sequential, index or bitmap?",
+      "kicker": "Scan choice",
+      "body": [
+        "A query matching [[sel]]% of the table costs {seqCost} as a sequential scan, {idxCost} as a plain index scan and {bmCost} as a bitmap scan, when the ((correlation)) of the column with disk order is [[corr]]. The cheapest costs {best}.",
+        "The lab's week of trades (1.3%) on a column with correlation 1.0 was an index scan; its scattered account_id at 20% was a bitmap scan. Move the correlation and the match fraction and watch the lines cross."
+      ],
+      "start": {
+        "sel": 1.3,
+        "corr": 0.1
+      },
+      "visuals": [
+        {
+          "kind": "line",
+          "title": "Estimated cost by share of table matched",
+          "x": {
+            "id": "s",
+            "from": "0.1",
+            "to": "50",
+            "label": "% of rows matched",
+            "format": "dp1"
+          },
+          "series": [
+            {
+              "label": "Sequential scan",
+              "y": "4000 + 300000 * 0.015",
+              "color": "grey"
+            },
+            {
+              "label": "Index scan",
+              "y": "(corr*corr * (s*3000/75) + (1 - corr*corr) * min(4000, 8000*s*3000/(8000 + s*3000))) * rpc + s*3000*0.0175 + 4",
+              "color": "accent"
+            },
+            {
+              "label": "Bitmap scan",
+              "y": "min(4000, 8000*s*3000/(8000 + s*3000)) * (rpc - (rpc - 1) * sqrt(min(4000, 8000*s*3000/(8000 + s*3000)) / 4000)) + s*3000*0.03 + 4",
+              "color": "amber"
+            }
+          ],
+          "marker": "sel",
+          "markerLabel": "now",
+          "yLabel": "cost"
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Sequential",
+              "value": "seqCost",
+              "format": "int"
+            },
+            {
+              "label": "Index",
+              "value": "idxCost",
+              "format": "int"
+            },
+            {
+              "label": "Bitmap",
+              "value": "bmCost",
+              "format": "int"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "sel"
+        },
+        {
+          "kind": "slider",
+          "var": "corr"
+        }
+      ],
+      "predict": {
+        "prompt": "At 1.3% of rows matched, the column's correlation with disk order rises from 0.1 to 1.0 (the rows are stored in index order, like trade_date). The cheapest plan becomes...",
+        "options": [
+          {
+            "text": "The bitmap scan, as before",
+            "why": "With scattered rows the bitmap scan was cheapest; with rows in index order the index scan reads few, adjacent pages and beats it."
+          },
+          {
+            "text": "A plain index scan",
+            "correct": true,
+            "why": "Matching rows now sit on neighbouring pages, so an index scan reads only about 50 pages instead of thousands."
+          },
+          {
+            "text": "The sequential scan",
+            "why": "It reads all 4,000 pages whatever the correlation, so it only wins when most of the table matches."
+          }
+        ],
+        "set": {
+          "corr": "1"
+        },
+        "expect": "if(idxCost < bmCost, if(idxCost < seqCost, 1, 0), 0) == 1",
+        "notice": "At correlation {corr} the index scan costs {idxCost}, against {bmCost} for a bitmap scan and {seqCost} for a full scan. This is why the lab's trade_date index stayed cheap at half the table."
+      },
+      "takeaway": "Selectivity and correlation, not \"index good, scan bad\", decide the plan."
+    },
+    {
+      "id": "rpc",
+      "title": "random_page_cost: the SSD question",
+      "kicker": "Planner settings",
+      "body": [
+        "The default [[rpc]] of 4 says a random page read costs four times a sequential one, which suits spinning disks. At {rpc} the plain index scan costs {idxCost}, the bitmap scan {bmCost}, and a sequential scan {seqCost}.",
+        "On SSDs, values between 1.1 and 2 are common. Lowering it makes index plans look cheaper everywhere, so it changes many queries at once: measure before and after on real workloads."
+      ],
+      "start": {
+        "sel": 5,
+        "corr": 0.1,
+        "rpc": 4
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Estimated cost at this match fraction",
+          "format": "int",
+          "horizontal": true,
+          "bars": [
+            {
+              "label": "Sequential",
+              "value": "seqCost",
+              "color": "grey"
+            },
+            {
+              "label": "Index scan",
+              "value": "idxCost",
+              "color": "blue"
+            },
+            {
+              "label": "Bitmap",
+              "value": "bmCost",
+              "color": "amber"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "rpc"
+        },
+        {
+          "kind": "slider",
+          "var": "sel"
+        }
+      ],
+      "predict": {
+        "prompt": "With 5% of rows matched on a scattered column, you lower random_page_cost from 4 to 1.1. The plain index scan's estimated cost...",
+        "options": [
+          {
+            "text": "Stays about the same, since the same pages are read",
+            "why": "The pages read are the same, but each random read is priced at a quarter of the old cost, so the estimate falls."
+          },
+          {
+            "text": "Falls below the sequential scan's cost",
+            "correct": true,
+            "why": "The index scan is dominated by random page reads, so cutting their price from 4 to 1.1 drops it from about 16,000 to under 5,000."
+          },
+          {
+            "text": "Rises, because cheaper random reads mean more of them",
+            "why": "The count of pages stays the same; only the price per page changes."
+          }
+        ],
+        "set": {
+          "sel": "5",
+          "rpc": "1.1"
+        },
+        "expect": "idxCost < seqCost",
+        "notice": "At random_page_cost {rpc} the index scan costs {idxCost} against {seqCost} for a full scan. A planner setting is a global lever: check the other queries too."
+      },
+      "takeaway": "random_page_cost reprices every random read the planner considers; change it with measurements."
+    },
+    {
+      "id": "writes",
+      "title": "Every index is paid for on every write",
+      "kicker": "Index cost",
+      "body": [
+        "With {idx} indexes, an updated row writes about {walRow} bytes of WAL, or {walMB} MB per million updates. A ((HOT)) update (no indexed column changes and the row fits on its page) skips the index entries.",
+        "The model is calibrated to one lab measurement: updating 100 rows in a table with several indexes wrote 68,712 bytes of WAL (about 690 a row). Beyond that point it is an illustration, not a prediction."
+      ],
+      "start": {
+        "idx": 4,
+        "hot": 0
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "WAL bytes per updated row",
+          "format": "int",
+          "horizontal": true,
+          "bars": [
+            {
+              "label": "Now",
+              "value": "walRow",
+              "color": "violet"
+            },
+            {
+              "label": "HOT update",
+              "value": "160",
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "WAL per million updates",
+              "value": "walMB",
+              "format": "int",
+              "unit": "MB"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "idx"
+        },
+        {
+          "kind": "toggle",
+          "var": "hot"
+        }
+      ],
+      "predict": {
+        "prompt": "You add four more indexes to a table that has four (not HOT updates). WAL per updated row...",
+        "options": [
+          {
+            "text": "Barely changes, as indexes only matter for reads",
+            "why": "Every index entry that changes must be logged, so the write cost rises with each index."
+          },
+          {
+            "text": "Rises by roughly three quarters",
+            "correct": true,
+            "why": "From about 500 to 880 bytes in this model: each extra index adds a similar amount of logged work."
+          },
+          {
+            "text": "Falls, because queries need fewer full scans",
+            "why": "Reads may get faster, but the write path only gets heavier."
+          }
+        ],
+        "set": {
+          "idx": "8"
+        },
+        "expect": "walRow > 850",
+        "notice": "With {idx} indexes a row update logs {walRow} bytes. Drop indexes that pg_stat_user_indexes shows as unread, and keep updated columns out of indexes where you can."
+      },
+      "takeaway": "An unread index is pure write cost: log it, replicate it, vacuum it."
+    },
+    {
+      "id": "partition",
+      "title": "Retention and pruning with partitions",
+      "kicker": "Partitioning",
+      "body": [
+        "Removing [[months]] months with DELETE takes about {deleteMs} at [[rowsK]] thousand rows a month and leaves dead rows for VACUUM; dropping the partitions takes about {dropMs} whatever the volume. A query over [[winM]] months scans {scanParts} of 19 partitions, up to {scanRows} rows.",
+        "The model is calibrated to the lab (about 32,000 rows a month: 14 ms against 5 ms for three months) and assumes the DELETE grows in proportion to rows, which is the usual shape; treat large values as an illustration."
+      ],
+      "start": {
+        "rowsK": 32,
+        "months": 3,
+        "winM": 1,
+        "prune": 1
+      },
+      "visuals": [
+        {
+          "kind": "bars",
+          "title": "Removing the old months",
+          "format": "int",
+          "horizontal": true,
+          "bars": [
+            {
+              "label": "DELETE (ms)",
+              "value": "deleteMs",
+              "color": "red"
+            },
+            {
+              "label": "DETACH + DROP (ms)",
+              "value": "dropMs",
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "kind": "number",
+          "items": [
+            {
+              "label": "Partitions scanned",
+              "value": "scanParts",
+              "format": "int"
+            },
+            {
+              "label": "Rows possibly read",
+              "value": "scanRows",
+              "format": "compact"
+            }
+          ]
+        }
+      ],
+      "controls": [
+        {
+          "kind": "slider",
+          "var": "rowsK"
+        },
+        {
+          "kind": "slider",
+          "var": "months"
+        },
+        {
+          "kind": "slider",
+          "var": "winM"
+        },
+        {
+          "kind": "toggle",
+          "var": "prune"
+        }
+      ],
+      "predict": {
+        "prompt": "The ledger grows to 5 million rows a month. Removing three months by DELETE, compared with detaching and dropping the partitions, is about...",
+        "options": [
+          {
+            "text": "The same: both touch three months",
+            "why": "DELETE visits and logs every row; dropping a partition removes a file."
+          },
+          {
+            "text": "Hundreds of times slower by DELETE",
+            "correct": true,
+            "why": "DELETE scales with rows (seconds here), while the drop stays at a few milliseconds."
+          },
+          {
+            "text": "Twice as slow by DELETE",
+            "why": "The gap grows with volume; at this size it is far more than twice."
+          }
+        ],
+        "set": {
+          "rowsK": "5000"
+        },
+        "expect": "deleteMs > 2000",
+        "notice": "At {rowsK} thousand rows a month the DELETE takes about {deleteMs} and the drop {dropMs}, and the DELETE also leaves 15 million dead rows for VACUUM."
+      },
+      "takeaway": "Partition by time for pruning and for retention that costs milliseconds, not hours."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "HOT",
+      "definition": "Heap-only tuple: an update that keeps the new row version on the same page and changes no indexed column, so no index entries are written."
+    },
+    {
+      "term": "correlation",
+      "definition": "A planner statistic from -1 to 1 saying how closely the order of a column matches the physical order of rows in the table."
+    }
+  ],
+  "wrapUp": {
+    "heading": "What the numbers say",
+    "body": [
+      "The planner prices pages and rows: selectivity and correlation decide between sequential, index and bitmap scans, random_page_cost reprices every random read, every index adds a cost to each write, and time partitions turn retention into a cheap metadata change.",
+      "Use EXPLAIN (ANALYZE, BUFFERS) on your own tables to see the real numbers; this model only shows why they move."
+    ],
+    "next": [
+      "In step 1, find the match fraction at which the bitmap scan stops beating the sequential scan at correlation 0.1.",
+      "In step 2, find the random_page_cost at which the plain index scan beats the sequential scan at 5%.",
+      "In step 4, find the rows per month at which a three-month DELETE takes more than a minute."
+    ]
+  }
+}
