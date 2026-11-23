@@ -1,7 +1,7 @@
 {
   "name": "Prompt Engineering",
   "slug": "prompt-engineering",
-  "sub": "Prompt engineering for backend and AI engineers: the anatomy of a production prompt, clear instructions, delimiters and escaping, few-shot examples, reasoning, system prompts and the stateless API, sampling and stop reasons, structured outputs, validation and repair loops, tool use, context and prompt caching, cost, evaluation, prompt injection and prompts as versioned code. Fifteen concepts, a ten-step lab on a support-ticket triage task (offline, against a scripted stand-in for the model, so the numbers come from the harness code), a tool-use trace, 20 quiz questions and ten production failures.",
+  "sub": "Prompt engineering for backend and AI engineers: the anatomy of a production prompt, clear instructions, delimiters and escaping, few-shot examples, reasoning, system prompts and the stateless API, sampling and stop reasons, structured outputs, validation and repair loops, tool use, context and prompt caching, cost, evaluation, prompt injection and prompts as versioned code. Fifteen concepts, a ten-step lab on a support-ticket triage task (offline, against a scripted stand-in for the model, so the numbers come from the harness code), a tool-use trace, a scenario quiz, 20 quiz questions and ten production failures.",
   "palette": {
     "light": [
       "--bg:#F6F3EE; --surface:#FFFFFF; --ink:#1D1A16; --muted:#675F54; --line:#E0D9CD;",
@@ -66,6 +66,15 @@
       "json": "sequence.json",
       "heading": "Flow",
       "lead": "One tool-using triage request: a ticket with a hidden instruction, a prompt sent with stable text first, two parallel reads, an injected refund the harness refuses, and a final answer checked against a schema. Scripted model replies; built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the lead engineer taking an LLM ticket-triage feature to production: output validation, examples, untrusted text, failure handling, cost, releases, refunds and model upgrades. Built with the NthView Scenario Quiz view."
     }
   ]
 }

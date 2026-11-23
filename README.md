@@ -21,7 +21,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `aipdlc.html` | Simulate (Explorable), Decide (Scenario Quiz) | `src/aipdlc/`, lab in `src/labs/aipdlc/` (synthetic data) |
 | `rag-systems.html` | Explore (Explorable), Flow (Sequence) | `src/rag/`, lab in `src/labs/rag/` (synthetic corpus, standard-library Python) |
 | `model-context-protocol.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/mcp/`, lab in `src/labs/mcp/` (Python mcp SDK 2.3, protocols 2026-07-28 and 2025-11-25) |
-| `prompt-engineering.html` | Flow (Sequence) | `src/prompting/`, lab in `src/labs/prompting/` (offline, scripted model, no API key; uses the MCP lab's Python for `jsonschema`) |
+| `prompt-engineering.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/prompting/`, lab in `src/labs/prompting/` (offline, scripted model, no API key; uses the MCP lab's Python for `jsonschema`) |
 | `zero-to-hero.html` | Explore (Explorable), Flow (Sequence) | `src/karpathy/`, lab in `src/labs/karpathy/` (PyTorch on CPU; code written for the course) |
 | `sql-postgresql-17.html` | Explore (Explorable), Flow (Sequence) | `src/sql/`, lab in `src/labs/sql/` (real PostgreSQL 17.12, synthetic ledger) |
 | `java-5-to-17.html` | Explore (Explorable), Flow (Sequence) | `src/java17/`, lab in `src/labs/java17/` (run on JDK 17, Temurin 17.0.21, in `.tools/jdk17`) |
