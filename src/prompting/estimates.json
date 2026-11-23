@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: roughly how many estimated tokens is the structured prompt compared with the vague one, and which part is the largest? Why do the stable parts go before the ticket?",
+  "a": "The vague prompt is about 27 tokens; the structured one is about 178 (role 19, context 45, rules 54, format 28, ticket turn 32). The rules section is the largest. The stable parts go first so the identical prefix can be cached and the variable ticket comes last."
+ },
+ "1": {
+  "q": "Predict: how many closing </ticket> tags does the prompt contain with raw interpolation of the attack text, and how many after escaping?",
+  "a": "Two with raw interpolation (the attacker supplied the first), one after escaping, because < and > become &lt; and &gt;. Escaping preserves structure; it does not stop injection by itself."
+ },
+ "2": {
+  "q": "Back of the envelope: ten examples of about 30 tokens each added to a 180-token prompt. What multiple of the zero-shot size is that, and is a set with three billing examples out of five balanced?",
+  "a": "About 2.7x (483 against 180 estimated tokens). Three billing examples out of five is flagged as skewed: more than half share one label."
+ },
+ "3": {
+  "q": "Predict: of eight scripted replies (clean, fenced, chatty, wrong enum, missing field, extra field, truncated, string for a boolean), how many pass the extractor plus the schema?",
+  "a": "Three: the clean, fenced and chatty replies. The other five fail validation: wrong enum, missing field, extra property, truncated object and a string where a boolean is required."
+ },
+ "4": {
+  "q": "Predict: after the first reply fails with an invalid category, does the identical request sent again fix it? What does the repair request contain?",
+  "a": "No: an identical request gave the same invalid reply three times in a row. The repair request keeps the original message, the failed reply and a correction quoting the validator's message (three messages), and the lab's second reply was valid."
+ },
+ "5": {
+  "q": "Predict: where do the results of two parallel tool_use blocks go, and what comes back for a call with invoice_id \"1042\"?",
+  "a": "Both tool_result blocks go in a single user message with the matching ids. The \"1042\" call returns an is_error result quoting the pattern ^INV-[0-9]{4}$, and a call to an unknown tool returns the list of real tools."
+ },
+ "6": {
+  "q": "Predict: v1 scores 8 of 12 and v2 scores 11 of 12. Is the improvement convincing? Estimate the 95% interval width for each and think about the paired test on the changed tickets.",
+  "a": "Not yet: the intervals are 39.1% to 86.2% and 64.6% to 98.5% and they overlap. v2 fixed three tickets and broke none, which gives an exact sign-test p of 0.25. The same rate on 120 tickets would give about 85% to 95%."
+ },
+ "7": {
+  "q": "Back of the envelope: one million requests a month, a 3,000-token cached prefix, 150 input tokens and 60 output tokens on a tier priced at 3 USD in and 15 USD out per million tokens. Roughly what is the uncached bill, and what does a 95% cache hit rate do?",
+  "a": "Uncached: 1,000,000 x (3,150 x 3 + 60 x 15) / 1e6 = about 10,350 USD. With a 95% hit rate on the prefix (read at 0.1x, write at 1.25x) it is about 2,768 USD, 73% less. These prices are illustrative assumptions."
+ },
+ "8": {
+  "q": "Predict: with a model that obeys every injected instruction, which of the four attacks does a read-only allowlist stop, and which needs an argument check?",
+  "a": "The allowlist stops both refund attacks, and so does human approval (asked only for destructive tools). Reading another customer's invoice is a legitimate read-only call with a wrong argument, so only the argument check stops it. The unregistered tool is refused in every setting."
+ },
+ "9": {
+  "q": "Predict: v3 scores 11 of 12, the same as v2. Does an accuracy-only gate catch the problem? What does a per-class check say?",
+  "a": "No, accuracy is equal so it passes. The per-class check fails it: billing recall fell from 3 to 2 of 3 because v3 fixed one ticket and broke another."
+ }
+}

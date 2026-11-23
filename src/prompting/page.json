@@ -1,0 +1,71 @@
+{
+  "name": "Prompt Engineering",
+  "slug": "prompt-engineering",
+  "sub": "Prompt engineering for backend and AI engineers: the anatomy of a production prompt, clear instructions, delimiters and escaping, few-shot examples, reasoning, system prompts and the stateless API, sampling and stop reasons, structured outputs, validation and repair loops, tool use, context and prompt caching, cost, evaluation, prompt injection and prompts as versioned code. Fifteen concepts, a ten-step lab on a support-ticket triage task (offline, against a scripted stand-in for the model, so the numbers come from the harness code), a tool-use trace, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F6F3EE; --surface:#FFFFFF; --ink:#1D1A16; --muted:#675F54; --line:#E0D9CD;",
+      "--accent:#B4501D; --on-accent:#FFFFFF; --tint:#F8E7DB; --tag:#8F3F16;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#17140F; --code-head:#221E17; --code-ink:#F0EBE1; --code-dim:#AFA797;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#9A917F; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#14110D; --surface:#1D1914; --ink:#F0EBE1; --muted:#B1A897; --line:#332D24;",
+      "--accent:#F0955E; --on-accent:#2E1203; --tint:#3A2314; --tag:#F5B48C;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0C0A07; --code-head:#16130E;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fifteen concepts from the anatomy of a prompt to prompts as versioned code: clear instructions, delimiters, few-shot, reasoning, roles and state, sampling, structured outputs, repair, tool use, context and caching, cost, evals, injection and versioning. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Build a support-ticket triage harness in ten steps and predict each result before you run it: prompt assembly, escaping, few-shot cost, schema validation, repair, a tool-use loop, evaluation statistics, cost and caching, injection containment and a release gate. The lab runs offline with no API key against a scripted stand-in for the model, so every number comes from the harness code in src/labs/prompting (prompt sizes are estimates at about four characters per token, and prices are assumptions).",
+    "quiz": "Twenty questions on prompt structure, delimiters, examples, state, sampling, structured output, repair, tools, caching, cost, evaluation and injection. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: a fenced JSON reply, a forged closing tag, skewed examples, an unexpected field, identical retries, a missing tool result, a victory claim on twelve tickets, a cache that never hits, an injected refund and a release gate that hid a regression."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the harness",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to design, test and harden production prompts.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Prompt engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One tool-using triage request: a ticket with a hidden instruction, a prompt sent with stable text first, two parallel reads, an injected refund the harness refuses, and a final answer checked against a schema. Scripted model replies; built with the NthView Sequence view."
+    }
+  ]
+}

@@ -21,6 +21,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `aipdlc.html` | Simulate (Explorable), Decide (Scenario Quiz) | `src/aipdlc/`, lab in `src/labs/aipdlc/` (synthetic data) |
 | `rag-systems.html` | Explore (Explorable), Flow (Sequence) | `src/rag/`, lab in `src/labs/rag/` (synthetic corpus, standard-library Python) |
 | `model-context-protocol.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/mcp/`, lab in `src/labs/mcp/` (Python mcp SDK 2.3, protocols 2026-07-28 and 2025-11-25) |
+| `prompt-engineering.html` | Flow (Sequence) | `src/prompting/`, lab in `src/labs/prompting/` (offline, scripted model, no API key; uses the MCP lab's Python for `jsonschema`) |
 | `zero-to-hero.html` | Explore (Explorable), Flow (Sequence) | `src/karpathy/`, lab in `src/labs/karpathy/` (PyTorch on CPU; code written for the course) |
 | `sql-postgresql-17.html` | Explore (Explorable), Flow (Sequence) | `src/sql/`, lab in `src/labs/sql/` (real PostgreSQL 17.12, synthetic ledger) |
 | `java-5-to-17.html` | Explore (Explorable), Flow (Sequence) | `src/java17/`, lab in `src/labs/java17/` (run on JDK 17, Temurin 17.0.21, in `.tools/jdk17`) |
@@ -84,6 +85,7 @@ Validate a view's JSON before rebuilding, for example:
 `src/labs/` holds the projects used to check the lab steps against real output:
 
 - `mcp/`: the MCP lab. `./run-all.sh` (about 20 seconds) runs the stdio, HTTP, OAuth and agent steps and writes `out/all.txt`; then `src/mcp/build-data.sh`
+- `prompting/`: the prompt-engineering lab. `./run-all.sh` (under a second) runs eleven commands against a scripted model (no network, no key) and writes `out/all.txt`; then `src/prompting/build-data.sh`. Prompt sizes are estimates (about four characters per token) and prices are stated assumptions. A live-API variant needs an API key and the `anthropic` package and has not been run.
 - `karpathy/`: the Neural Networks and LLMs lab. `./run-all.sh` (about a minute on CPU) writes `out/all.txt`; then `src/karpathy/build-data.sh`
 - `sql/`: the SQL and PostgreSQL 17 lab. `./run-all.sh` starts the local server on port 54317, runs each command in `cmds/` and writes `out/all.txt`; then `src/sql/build-data.sh`
 - `spring/`: the Spring page lab (Spring Boot 4.1.2). `./mvnw test`

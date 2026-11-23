@@ -11,8 +11,9 @@ src/rag/build-data.sh
 src/sql/build-data.sh
 src/karpathy/build-data.sh
 src/mcp/build-data.sh
+src/prompting/build-data.sh
 src/java17/build-data.sh
-for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa aipdlc rag java17 sql karpathy mcp; do
+for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa aipdlc rag java17 sql karpathy mcp prompting; do
   "$NODE" src/engine/build-page.js "$d"
 done
 "$NODE" src/hub/build.js            # index.html + src/hub/out/four-views-library.html (run last: it reads the pages)

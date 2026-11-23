@@ -1,0 +1,15 @@
+{
+"prompting-q-01":{"3":"The rules, because constraints are easiest to follow when they come last in a prompt"},
+"prompting-q-02":{"2":"Add the word very before short so the model treats the length limit as more important to follow"},
+"prompting-q-03":{"0":"It makes prompt injection impossible, because the model ignores any text that has been escaped"},
+"prompting-q-04":{"3":"The model leans towards billing; the lab's majority-copy baseline scores only 3 of 12","1":"The model ignores the examples completely, since only the written rules count for anything"},
+"prompting-q-08":{"3":"Variation is reduced, not guaranteed away, so test stability and check supported parameters","2":"Temperature 0 is rejected by every current model, so the smallest allowed value must be used"},
+"prompting-q-09":{"3":"Switch to a different model for the remaining part of the object and join the two texts together"},
+"prompting-q-14":{"0":"A server crash with a full stack trace, so the developer sees what actually went wrong in the run"},
+"prompting-q-16":{"2":"Send the block only on every tenth call, and let the model remember it in between the calls"},
+"prompting-q-18":{"1":"Promising, but the intervals overlap (sign test p = 0.25): grow the set before claiming a win","2":"Meaningless, because a golden set of fewer than one hundred tickets cannot find any problem at all"},
+"prompting-d-01":{"0":"A markdown fence wraps the JSON, so strict parsing fails on the very first character","1":"The JSON is invalid because it uses double quotes where single quotes are required by JSON"},
+"prompting-d-02":{"2":"The category list is missing, so the model invents whatever label it happens to prefer"},
+"prompting-d-07":{"0":"The accuracy was computed on the wrong examples, so the whole result is invalid anyway"},
+"prompting-d-08":{"2":"The marker only works for output tokens, so the input is always billed at the full rate"}
+}
