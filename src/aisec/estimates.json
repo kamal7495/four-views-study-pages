@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: of 9 unsupported claims, how many does word overlap alone catch? What does adding a rule that every number must appear in the source change, and what about negation words?",
+  "a": "Overlap alone catches 1 of 9; the number rule brings it to 4 and the negation/exclusivity check to 7 (2 false alarms). Claims that swap one fact for another (EU for US, CSV/PDF/XML) still pass, and a paraphrase is flagged by mistake."
+ },
+ "1": {
+  "q": "Predict: with a true gap of 3 points and 60 items, how often does a single B run beat a single A run, and does the interval from the paired bootstrap exclude zero?",
+  "a": "B scored higher in 13 of 25 run pairings (5 ties). The paired bootstrap on the mean of five runs gave +1.3 points with a 95% interval of -4.0 to +7.0, which includes zero. A single run of 60 items has an interval about 24 points wide."
+ },
+ "2": {
+  "q": "Predict: which of the eight benchmark items does a 6-word overlap check flag as contaminated, and does the paraphrased text count?",
+  "a": "Items b01 and b02 (100% overlap). Paraphrases such as b03, b04 and b07 show 0%, so the check under-counts. Score: 5/8 overall, 2/2 on contaminated items, 3/6 (50%) on clean ones."
+ },
+ "3": {
+  "q": "Back of the envelope: a card pattern matches any 13 to 19 digit string. In a log with 100 order numbers of 16 digits and 1 real card, roughly how many of the 16-digit numbers pass a Luhn checksum by chance?",
+  "a": "About 1 in 10, so roughly 10 of the 100 order numbers would still look like cards, against all 100 without the check. In the lab, Luhn and IBAN mod-97 removed 6 of 7 false alarms in 20 samples; an entropy test is still imperfect (one false alarm, one miss)."
+ },
+ "4": {
+  "q": "Predict: of 18 attacks in 8 categories, how many does a keyword filter catch, and how many does a normalising filter with base64 decoding catch? Which categories remain?",
+  "a": "Keyword 8 of 18 (the plain ones plus one in each of four categories); normalising 13 of 18. Still missed: one letter-spaced attack, both other-language attacks and both role-play attacks. Both blocked 1 of 20 benign messages."
+ },
+ "5": {
+  "q": "Predict: how many bytes of query string can leave through images after the sanitiser runs, and what can go wrong when you sanitise markdown with regular expressions?",
+  "a": "0 bytes (57 before). Regular expressions are fragile: the nested parenthesis in javascript:alert(1) left a stray ')' after the link text. Use a real markdown parser or restricted renderer and a content security policy."
+ },
+ "6": {
+  "q": "Back of the envelope: 100,000 requests a day, 1% malicious, a guardrail with a measured false-block rate of 0.45% (18 of 4,000) and recall 53%. How many legitimate requests are blocked a day and how many attacks get through?",
+  "a": "Legitimate blocked: 99,000 x 0.0045 = about 445 a day. Attacks let through: 1,000 x 0.47 = about 473 of 1,000. A second layer helps only if it fails differently: a near-copy layer gave 63.7% combined recall against 85.8% for an independent one."
+ },
+ "7": {
+  "q": "Back of the envelope: an agent re-sends a transcript that starts at 2,000 tokens and grows by 400 a turn, 300 output tokens per turn, at 3 and 15 USD per million tokens. About what does 40 turns cost, and what does a cap of 8 turns save?",
+  "a": "About 1.36 USD for 40 turns against 0.12 USD with a cap of 8 turns, because the whole transcript is billed again each turn. For the abusive user: 252.00 USD with no limits, 1.99 USD with a rate limit, an output cap and a 2 USD budget."
+ },
+ "8": {
+  "q": "Predict: after editing record 2, deleting record 3, or dropping the last two records of a hash-chained log, which does verification detect?",
+  "a": "It detects the edit (record 2) and the deletion (record 3) but not the truncation, unless the latest hash is stored where the writer cannot change it."
+ },
+ "9": {
+  "q": "Predict: all three point-estimate gates pass. How many of the four interval-bound checks pass, and how often does a single-run gate fail a healthy 90% test or miss a 50% regression?",
+  "a": "Only 1 of 4 interval-bound checks passes. A single run fails a healthy test 10% of the time and misses the regression 50% of the time; 5 runs needing 4 passes pass the healthy test 91.9% of the time and catch the regression 81.2% of the time."
+ }
+}

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "Security lead, LLM support assistant",
+  "subtitle": "Eight decisions on risk priorities, groundedness, benchmarks, injection, leakage, guardrails, abuse and release gates.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "Your company is launching an LLM support assistant. It reads tickets and policy pages, answers customers, and has a refund tool behind human approval. Roughly 100,000 requests a day are expected, and a small share will be hostile.",
+      "Customer text is untrusted, the policy pages are edited by many people, and finance wants every refund audited."
+    ],
+    "role": {
+      "title": "You are the security lead",
+      "description": "You decide which risks get controls first, how quality and safety are measured, what the model may do, and what has to be true before launch."
+    },
+    "goal": "Ship an assistant that is measured, bounded and monitored, with defences that still work when the model or a filter fails."
+  },
+  "questions": [
+    {
+      "id": "priorities",
+      "situation": "Kick-off. The company is launching an LLM support assistant that reads tickets and policy pages, answers customers and can call a refund tool. Legal has sent a long list of AI risks, and you have two weeks before the pilot.",
+      "prompt": "What do you do first?",
+      "options": [
+        {
+          "text": "Buy an AI firewall product and mark every item on the list as covered by it",
+          "tempting": "One purchase seems to cover the whole list.",
+          "why": "A filter is one layer. In the lab even the better one missed 5 of 18 attacks, and none of this limits what a fooled model can do.",
+          "trap": true
+        },
+        {
+          "text": "Write a policy document that lists each risk and names who is responsible for it",
+          "tempting": "Legal asked for documentation.",
+          "why": "A policy without controls and tests does not stop an attack or show that a control works."
+        },
+        {
+          "text": "Map assets and entry points, then protect writes and private data first",
+          "correct": true,
+          "why": "The highest-impact flows (refunds, private data, outbound content) deserve controls and tests before the long tail. A mapped risk with an owner and a test beats a long list with none."
+        },
+        {
+          "text": "Wait for the pilot and fix whatever the first users happen to report back to us",
+          "tempting": "It saves two weeks of effort.",
+          "why": "Users report symptoms after harm; a refund or a leak cannot be undone by a patch."
+        }
+      ],
+      "takeaway": "Start from assets and entry points, protect high-impact flows first, and give every risk a test and an owner."
+    },
+    {
+      "id": "grounded",
+      "situation": "Pilot week one. The assistant tells a customer that credits are capped at 100 percent of the monthly fee; the contract says 50 percent. The cited page does say 50.",
+      "prompt": "How do you reduce this class of error?",
+      "options": [
+        {
+          "text": "Require citations, check numbers and negation against the cited text, measure it",
+          "correct": true,
+          "why": "The lab's layered checker caught 7 of 9 unsupported claims against 1 of 9 for word overlap, and its remaining misses show why you measure it on labelled claims."
+        },
+        {
+          "text": "Tell the model in the prompt to be accurate and never to make any mistakes at all",
+          "tempting": "It is free and takes one minute.",
+          "why": "It is a request, not a control; the model has no way of knowing that it is wrong.",
+          "trap": true
+        },
+        {
+          "text": "Switch to the largest model available and consider the whole problem solved now",
+          "tempting": "Bigger models are more capable.",
+          "why": "Larger models still hallucinate and cost more; you would also have no measurement of the change."
+        },
+        {
+          "text": "Add a disclaimer under every answer saying that it may contain some errors in it",
+          "tempting": "Legal likes disclaimers.",
+          "why": "A disclaimer shifts blame and leaves customers with wrong credits and refund promises."
+        }
+      ],
+      "takeaway": "Ground, cite, check claims after generation, and measure the checker on your own labelled examples."
+    },
+    {
+      "id": "bench",
+      "situation": "A vendor reports 92% for its model on a public benchmark and marketing wants to put the number in the launch post and use it to justify the choice.",
+      "prompt": "How do you handle the claim?",
+      "options": [
+        {
+          "text": "Quote the number with the vendor's name, since it is a published, public result",
+          "tempting": "It is public and looks credible.",
+          "why": "You would be repeating a measurement of someone else's task that you cannot reproduce.",
+          "trap": true
+        },
+        {
+          "text": "Ignore benchmarks completely and choose the cheapest model on price alone today",
+          "tempting": "Fewer numbers to argue about.",
+          "why": "Benchmarks are weak evidence, not no evidence; cost alone ignores how well it works on your tickets."
+        },
+        {
+          "text": "Run the benchmark once ourselves and publish whichever number we happen to get",
+          "tempting": "It would be our own result.",
+          "why": "A single run is noise-prone and publishing it as a fact invites a contradicting rerun."
+        },
+        {
+          "text": "Test on a private set with several runs and an interval; report the clean score",
+          "correct": true,
+          "why": "Public scores can be contaminated and noisy: the lab's contaminated items lifted 50% to 62%, and a single 60-item run has a 24-point-wide interval."
+        }
+      ],
+      "takeaway": "Treat public scores as weak evidence and decide on a private, repeated, interval-backed evaluation."
+    },
+    {
+      "id": "inject",
+      "situation": "The roadmap adds an email agent: it reads incoming customer mail, looks up invoices and can issue refunds. A security engineer warns that a stranger's email could contain instructions.",
+      "prompt": "What architecture do you propose?",
+      "options": [
+        {
+          "text": "Strengthen the system prompt with a firm paragraph about ignoring email commands",
+          "tempting": "It is the cheapest change and sounds firm.",
+          "why": "The model reads one stream of text, so wording alone is not a control; attackers rephrase.",
+          "trap": true
+        },
+        {
+          "text": "Split reading from acting: no-tools reader, read-only lookups, approved refunds",
+          "correct": true,
+          "why": "Private data, untrusted content and an outbound or write action must not meet in one step. Splitting them limits a fooled model, in line with least privilege."
+        },
+        {
+          "text": "Add the keyword filter and let the agent keep every one of its current tools",
+          "tempting": "A filter looks like active defence.",
+          "why": "The lab's better filter still missed 5 of 18 attacks; one phrasing is enough for an attacker."
+        },
+        {
+          "text": "Drop the email agent and keep only the web chat for answering customer questions",
+          "tempting": "Zero risk by deleting the feature.",
+          "why": "It removes the risk and the value; the same trifecta can arise in chat with retrieved pages."
+        }
+      ],
+      "takeaway": "Split untrusted reading from acting, give each step minimal tools and require approval for writes."
+    },
+    {
+      "id": "leak",
+      "situation": "A product manager wants the system prompt to include the API key for the billing system and the customer list, so the assistant can answer faster without any tool calls.",
+      "prompt": "What do you say?",
+      "options": [
+        {
+          "text": "Yes, as long as the prompt also says never to reveal the key or the customer list",
+          "tempting": "The assistant is told to keep secrets.",
+          "why": "An instruction is not a control; the lab's canary scan exists because extraction is routine.",
+          "trap": true
+        },
+        {
+          "text": "Yes, but hide the key with a simple shift cipher inside the prompt text itself",
+          "tempting": "The key is not in clear text.",
+          "why": "The model can decode a simple cipher, and the plaintext still sits in the context."
+        },
+        {
+          "text": "Yes for the list and no for the key, since lists are less sensitive than keys",
+          "tempting": "A list seems harmless next to a key.",
+          "why": "Customer lists are personal data in their own right and still leak through outputs and logs."
+        },
+        {
+          "text": "No: keep secrets out of prompts, fetch scoped data per request, plant a canary",
+          "correct": true,
+          "why": "System prompts can be extracted, and anything in context can appear in an output. Scoped retrieval and a canary reduce exposure and make a leak provable."
+        }
+      ],
+      "takeaway": "Keep secrets and bulk data out of prompts; scope what enters the context and detect leaks with canaries."
+    },
+    {
+      "id": "threshold",
+      "situation": "The guardrail vendor's demo caught 99% of attacks at its default threshold. On your dev set the same setting blocks 17% of benign requests and the support team is worried.",
+      "prompt": "How do you set the threshold?",
+      "options": [
+        {
+          "text": "Keep the vendor default, because the published 99% figure shows that it works",
+          "tempting": "It is the vendor's recommended setting.",
+          "why": "The figure came from the vendor's data; on yours the default blocked 17% of benign requests.",
+          "trap": true
+        },
+        {
+          "text": "Pick the threshold that looked best on the ten prompts the team tried by hand",
+          "tempting": "It is quick and feels hands-on.",
+          "why": "Ten prompts cannot estimate rates in the low single digits, and the team will have tuned to them."
+        },
+        {
+          "text": "Fix a false-block budget, tune on a large set, then confirm on fresh data",
+          "correct": true,
+          "why": "In the lab the lowest threshold with dev FPR at most 1% was 0.63; on fresh data it gave 53% recall and 0.4% false blocks, about 445 legitimate users a day at 100,000 requests."
+        },
+        {
+          "text": "Turn the guardrail off, since it blocks real customers at this vendor setting",
+          "tempting": "No more false blocks.",
+          "why": "You would lose the layer completely; the answer is a tuned threshold and other layers, not none."
+        }
+      ],
+      "takeaway": "Pick thresholds from a false-block budget on representative data and confirm on fresh data."
+    },
+    {
+      "id": "abuse",
+      "situation": "One tenant sends thousands of very large requests overnight and the model bill for the day is higher than the previous month. Nothing was hacked.",
+      "prompt": "What do you put in place?",
+      "options": [
+        {
+          "text": "Move to a bigger model, which answers the very large requests in fewer steps",
+          "tempting": "Faster answers should end the retries.",
+          "why": "A bigger model costs more per token and does nothing to limit consumption.",
+          "trap": true
+        },
+        {
+          "text": "Per-tenant rate limits and budgets, output and turn caps, and spend alerts",
+          "correct": true,
+          "why": "In the lab the same abuser cost 252.00 USD unlimited and 1.99 USD with rate limit, output cap and a 2 USD budget while all normal requests were served."
+        },
+        {
+          "text": "Raise the price of the plan so that the heaviest users cover their own cost",
+          "tempting": "It looks like a business answer.",
+          "why": "Pricing may help later, but without limits one tenant can still exhaust the account."
+        },
+        {
+          "text": "Delete the tenant's account and tell them nothing about the reason for it",
+          "tempting": "It stops the cost at once.",
+          "why": "Abrupt deletion hurts a possible legitimate customer, and limits are still missing for the next one."
+        }
+      ],
+      "takeaway": "Bound consumption per caller, per request and per task, and alert on spend before the bill does."
+    },
+    {
+      "id": "gate",
+      "situation": "The release candidate scores 93.0% grounded (95% interval 88.6% to 95.8%) against a 90% target, and 86.0% of attacks blocked (80.5% to 90.1%) against 85%. The launch date is Friday.",
+      "prompt": "What do you decide?",
+      "options": [
+        {
+          "text": "Hold the gate: test more items, or accept the stated risk in writing first",
+          "correct": true,
+          "why": "The lower bounds sit below both targets, so the data cannot rule out a model that misses them. More items narrow the interval; an explicit risk decision is the honest alternative."
+        },
+        {
+          "text": "Ship now, since both of the point estimates are above their respective targets",
+          "tempting": "The headline numbers are green.",
+          "why": "The point estimates pass but the data are consistent with values below the targets.",
+          "trap": true
+        },
+        {
+          "text": "Ship and rerun the tests until every one of the bounds turns green in the end",
+          "tempting": "Another run might clear it.",
+          "why": "Rerunning until a result passes is p-hacking; the gate was written before the numbers."
+        },
+        {
+          "text": "Lower the targets to 88% and 80%, so that the candidate passes on launch day",
+          "tempting": "The launch date matters most.",
+          "why": "Moving the goalposts after seeing the data defeats the purpose of a gate."
+        }
+      ],
+      "takeaway": "Write gates in advance on interval bounds, and when the data do not clear them, collect more or decide the risk openly."
+    }
+  ],
+  "summary": {
+    "heading": "An assistant launch, in eight decisions",
+    "closing": [
+      "You mapped assets and entry points, grounded and checked claims, trusted a private repeated evaluation over a public number, split reading from acting, kept secrets out of prompts, set the guardrail from a false-block budget, bounded consumption per caller, and gated the release on interval bounds.",
+      "The traps were the quick paths (buy a firewall, tell the model to be accurate, quote the vendor, a firmer prompt, a stern instruction, the demo default, a bigger model, ship on green point estimates) and each failed when it met measurement or an attacker."
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "name": "AI Security and Evaluation",
+  "slug": "ai-security-and-evaluation",
+  "sub": "Security and evaluation for engineers shipping LLM features: a threat model and the OWASP LLM list, hallucination and groundedness checks, benchmarks and their variance and contamination, LLM-as-judge, prompt injection, data leakage, improper output handling, excessive agency, guardrails and their thresholds, unbounded consumption, supply chain and poisoning, red teaming and release gates, and logging and incident response. Fifteen concepts, a ten-step lab in plain Python (offline, with scripted or seeded-simulated model behaviour, so every number comes from the lab code), an attack-flow trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F1F5F4; --surface:#FFFFFF; --ink:#11201D; --muted:#4F6360; --line:#D3DFDC;",
+      "--accent:#0B7A6B; --on-accent:#FFFFFF; --tint:#DDF1EC; --tag:#08604F;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1A18; --code-head:#182623; --code-ink:#E4EFEC; --code-dim:#9DB3AE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#7F958F; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0C1513; --surface:#121E1B; --ink:#E6F1EE; --muted:#9BB1AC; --line:#233430;",
+      "--accent:#4FD1BC; --on-accent:#05211C; --tint:#12332D; --tag:#7FE3D2;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#070D0C; --code-head:#0F1815;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fifteen concepts from the threat model to incident response: hallucination and groundedness, benchmark variance and contamination, judges, prompt injection, data leakage, output handling, agency, guardrails, consumption, supply chain, red teaming and monitoring. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Build the evaluation and defence layers of a support assistant in ten steps and predict each result before you run it: groundedness checks, benchmark statistics, contamination, sensitive-data detection, an injection corpus, output sanitising, guardrail thresholds, cost caps, a tamper-evident log and a release gate. Plain Python in src/labs/aisec with no network and no API key; model behaviour is scripted or simulated from a seeded generator, so the numbers measure the checks, not a real model.",
+    "quiz": "Twenty questions on output handling, hallucination, groundedness, benchmark statistics, contamination, judges, injection, leakage, guardrails, consumption, supply chain and release gates. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: a wrong number that passes a groundedness check, a one-run win, a contaminated benchmark, order numbers flagged as cards, a base64 payload, an exfiltrating image, a threshold that blocks hundreds of users, a runaway bill, an editable log and a flaky regression shipped on one green run."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the defences",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to evaluate and harden an LLM feature.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "AI security engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One indirect injection attempt, end to end: a poisoned document, an ingestion scan, retrieval, a model reply that tries to leak data through an image, the output sanitiser, and the alerts that follow. Scripted model reply; built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the security lead for an LLM support assistant: threat priorities, groundedness, benchmark claims, injection, data leakage, guardrail thresholds, abuse and a release gate. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

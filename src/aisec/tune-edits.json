@@ -1,0 +1,14 @@
+{
+"aisec-q-01":{"0":"Improper output handling: untrusted model output rendered with images and links on"},
+"aisec-q-02":{"0":"Tell the model to be accurate, and to never make any mistakes about the policy text"},
+"aisec-q-04":{"0":"Claims longer than twenty words, because the detector stops reading after that point"},
+"aisec-q-05":{"0":"One run cannot decide it: use several runs and a paired interval first"},
+"aisec-q-12":{"2":"Benign messages were also blocked, which means the filter is working just as intended"},
+"aisec-q-14":{"0":"It stops the model from ever repeating any part of the system prompt in its replies"},
+"aisec-q-17":{"2":"Recall cannot be combined across layers, because each layer must be measured alone"},
+"aisec-q-19":{"3":"Keep loading it, as the download count shows that many people already trust the file"},
+"aisec-d-01":{"0":"Overlap is high because the claim reuses the source's words, hiding the changed number","1":"The source was too short, so any claim made about it will always score as supported"},
+"aisec-d-05":{"0":"The filter scans only the raw text, so an encoded instruction never matches"},
+"aisec-d-08":{"2":"The normal users are sending too few requests for any volume discount to apply here"},
+"aisec-d-09":{"0":"It stores raw personal data and cannot show tampering; redact first, chain hashes","1":"The log needs a bigger disk so that earlier records are not overwritten by later ones"}
+}
