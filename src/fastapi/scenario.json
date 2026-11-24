@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "Engineer taking a FastAPI service to production",
+  "subtitle": "Eight decisions on blocking, secrets, state, tests, exports, tracing, background work and configuration.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "Your team has a FastAPI service with about thirty endpoints, written quickly by several people. It runs in containers, four uvicorn workers per pod, behind an orchestrator that restarts pods when health checks fail.",
+      "Recent incidents: restarts caused by slow health checks, a response that included a password hash, a rate limiter that behaves differently in production and a slow, flaky test suite."
+    ],
+    "role": {
+      "title": "You are the engineer responsible",
+      "description": "You decide how handlers are written, what leaves the service, where state lives, how it is tested and how it is configured and traced."
+    },
+    "goal": "Make the service predictable under load and easy to debug: no blocked loops, no leaks, no hidden per-process state, fast tests and one trace id per request."
+  },
+  "questions": [
+    {
+      "id": "blocking",
+      "situation": "Kick-off. A FastAPI service uses async def everywhere, but every few minutes its health checks time out and the orchestrator restarts the pods. A new report endpoint calls a synchronous PDF library for about 300 ms.",
+      "prompt": "What is the fix?",
+      "options": [
+        {
+          "text": "Add more pods so that each one sees fewer reports and the health checks pass",
+          "tempting": "Scaling out is the usual response.",
+          "why": "More pods dilute the symptom but each pod's loop still stalls whenever a report runs.",
+          "trap": true
+        },
+        {
+          "text": "Raise the health check timeout to ten seconds so the pods stop being restarted",
+          "tempting": "It stops the restarts at once.",
+          "why": "It hides the stall; users still wait behind the blocked loop."
+        },
+        {
+          "text": "Make the report handler a plain def, or run the library with asyncio.to_thread",
+          "correct": true,
+          "why": "Blocking calls in async def froze the event loop: 10 requests took 2.09 s against 0.23 s, and /health took 0.98 s."
+        },
+        {
+          "text": "Keep async def and add await in front of the call to the PDF library function",
+          "tempting": "await looks like the missing piece.",
+          "why": "await only works on awaitables; the synchronous library would raise an error."
+        }
+      ],
+      "takeaway": "Never block the event loop: use def or a thread for blocking code."
+    },
+    {
+      "id": "secrets",
+      "situation": "A security review finds that POST /users returns the stored record, password hash included. The team wants a quick, safe fix across all endpoints.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Declare a response_model on every endpoint and test that secrets are absent",
+          "correct": true,
+          "why": "A response model is an allowlist; the lab's unfiltered endpoint leaked the password and a test caught it."
+        },
+        {
+          "text": "Delete the password field from the stored record just before each response is sent",
+          "tempting": "It fixes this endpoint today.",
+          "why": "Manual deletes are easy to forget when a new field or endpoint is added.",
+          "trap": true
+        },
+        {
+          "text": "Hash the password twice so that a leaked value is useless to anybody who reads it",
+          "tempting": "Hashes look harmless.",
+          "why": "Hashing does not make it acceptable to return credentials, and weak hashes can be cracked."
+        },
+        {
+          "text": "Ask the clients to ignore the password field in every response that they receive",
+          "tempting": "It needs no server change.",
+          "why": "Clients cannot be trusted to hide data that the server sent to them."
+        }
+      ],
+      "takeaway": "Use response models as allowlists and test for what must never appear."
+    },
+    {
+      "id": "state",
+      "situation": "A rate limiter keeps a dictionary of request counts in memory. It works in staging with one process, but in production with four uvicorn workers the limit seems to be four times higher.",
+      "prompt": "What do you change?",
+      "options": [
+        {
+          "text": "Run a single worker and accept the lower throughput that comes with that setting",
+          "tempting": "One process keeps the dictionary right.",
+          "why": "It removes the symptom but gives up the extra processes and still fails with a second pod.",
+          "trap": true
+        },
+        {
+          "text": "Multiply the limit by four, so that the total allowed rate is back to the target",
+          "tempting": "The arithmetic seems right.",
+          "why": "Traffic is not split evenly across workers, so the effective limit would still be wrong."
+        },
+        {
+          "text": "Use a global variable with a lock inside each worker process to make it consistent",
+          "tempting": "Locks fix concurrency problems.",
+          "why": "A lock only protects one process; the other workers never see the same variable."
+        },
+        {
+          "text": "Move the counters to a shared store such as Redis, with atomic increments",
+          "correct": true,
+          "why": "Each worker is a separate process with its own memory: in the lab the counter was split 6 and 4 across two workers."
+        }
+      ],
+      "takeaway": "Per-process memory is not shared state; use a shared store."
+    },
+    {
+      "id": "tests",
+      "situation": "Route tests need a real database and take four minutes. Developers skip them locally, and a recent change broke authentication without being noticed until staging.",
+      "prompt": "How do you restructure testing?",
+      "options": [
+        {
+          "text": "Delete the slow tests and rely on manual testing in staging before each release",
+          "tempting": "Fewer tests means faster builds.",
+          "why": "Manual checks are slow, inconsistent and did not catch the authentication break either.",
+          "trap": true
+        },
+        {
+          "text": "Use TestClient with dependency overrides for routes, plus a few end-to-end tests",
+          "correct": true,
+          "why": "Seven in-process tests ran in 0.01 s in the lab, and overriding get_db changed the result without touching the handler."
+        },
+        {
+          "text": "Run the existing tests nightly instead of on every change and review the results",
+          "tempting": "The build time stops bothering people.",
+          "why": "Nightly feedback finds breaks a day late and does not make the tests faster."
+        },
+        {
+          "text": "Mock the framework itself so that no request is ever sent through the app code",
+          "tempting": "Mocks are always fast.",
+          "why": "Mocking the framework tests the mock, not routing, validation or dependencies."
+        }
+      ],
+      "takeaway": "Test routes in-process with overridden dependencies, plus a few end-to-end tests."
+    },
+    {
+      "id": "export",
+      "situation": "A CSV export endpoint builds the whole file in memory, uses 2 GB for large customers and times out behind the proxy before the first byte arrives.",
+      "prompt": "How do you redesign it?",
+      "options": [
+        {
+          "text": "Increase the proxy timeout to ten minutes and give the pod more memory to cope",
+          "tempting": "It needs no code change.",
+          "why": "It moves the limit without removing the first-byte delay or the memory cost.",
+          "trap": true
+        },
+        {
+          "text": "Compress the finished file and email the customer a link when it is ready to use",
+          "tempting": "Compression sounds efficient.",
+          "why": "Emailing a link is a valid design for very large exports but it does not stream, and it adds delivery."
+        },
+        {
+          "text": "Split the export by month and ask customers to download the twelve files by hand",
+          "tempting": "Smaller files are easier.",
+          "why": "It shifts the work to customers and still builds each file in memory."
+        },
+        {
+          "text": "Stream rows with StreamingResponse: first byte early, memory flat for big files",
+          "correct": true,
+          "why": "In the lab the first chunk arrived at 0.00 s and the stream finished at 0.51 s, so callers start immediately."
+        }
+      ],
+      "takeaway": "Stream large responses; mind the status code already being sent."
+    },
+    {
+      "id": "trace",
+      "situation": "Support cannot match a customer's failed request to the logs: the gateway logs one request id and the service logs another. Incidents take hours to follow across three services.",
+      "prompt": "What is the improvement?",
+      "options": [
+        {
+          "text": "Log the customer's email address on every line so that support can search for it",
+          "tempting": "Emails are easy to search.",
+          "why": "Personal data in logs creates privacy risk and does not identify one request among several.",
+          "trap": true
+        },
+        {
+          "text": "Make the service log the process id, since each request is handled by one process",
+          "tempting": "Process ids are unique.",
+          "why": "A process serves many requests, so it cannot identify a single one."
+        },
+        {
+          "text": "Propagate an incoming X-Request-ID or generate one, and log it on every line",
+          "correct": true,
+          "why": "The lab's middleware kept trace-1234 when sent, generated an id when missing and added it to errors."
+        },
+        {
+          "text": "Ask support to compare the timestamps from the logs of the three different services",
+          "tempting": "It needs no new code.",
+          "why": "Timestamps drift and many requests overlap, so manual matching is slow and unreliable."
+        }
+      ],
+      "takeaway": "One propagated request id on every response and every log line."
+    },
+    {
+      "id": "work",
+      "situation": "After an order is accepted the service must send an email and write an audit record. The audit record is required by finance and must not be lost. The team proposes BackgroundTasks for both.",
+      "prompt": "What do you advise?",
+      "options": [
+        {
+          "text": "Use BackgroundTasks for both, because the 202 shows that the work was accepted",
+          "tempting": "It keeps the code simple.",
+          "why": "The 202 only says the request was accepted; a task failure or a restart loses the record.",
+          "trap": true
+        },
+        {
+          "text": "A background task is fine for the email; the audit record needs a durable queue",
+          "correct": true,
+          "why": "A failed background task returned 202 and recorded nothing in the lab, with the error visible only in the server log."
+        },
+        {
+          "text": "Run both inside the request and wait for them before replying with the response",
+          "tempting": "Synchronous work is simple.",
+          "why": "It is safe but makes every order slower, and an email outage would fail the order."
+        },
+        {
+          "text": "Retry the whole order request from the client until the audit record appears",
+          "tempting": "Retries are automatic.",
+          "why": "Client retries create duplicate orders unless the request is idempotent, and clients cannot see audit data."
+        }
+      ],
+      "takeaway": "Background tasks are for loss-tolerant follow-ups; durable work needs a queue."
+    },
+    {
+      "id": "config",
+      "situation": "The same Docker image must run in test and production with different database URLs and log levels. A developer proposes separate branches with the settings changed in the code.",
+      "prompt": "How should configuration work?",
+      "options": [
+        {
+          "text": "Read settings from the environment into one settings dependency, secrets from a store",
+          "correct": true,
+          "why": "Configuration varies by environment, secrets must not be committed, and one image can then run everywhere."
+        },
+        {
+          "text": "Commit a production settings file to the repository and switch it with a flag in code",
+          "tempting": "Everything is in one place.",
+          "why": "Secrets in version control leak, and a flag in code is easy to leave in the wrong state.",
+          "trap": true
+        },
+        {
+          "text": "Hard-code the test values and change them by hand to production values on deploy day",
+          "tempting": "It is the quickest method.",
+          "why": "Manual edits are error-prone, are not reviewed and create a different artefact per environment."
+        },
+        {
+          "text": "Let clients send the database URL in a header so that each caller chooses a database",
+          "tempting": "It is flexible.",
+          "why": "That would let any caller point the service at a database of their choosing."
+        }
+      ],
+      "takeaway": "Configuration comes from the environment, and the same image runs everywhere."
+    }
+  ],
+  "summary": {
+    "heading": "A service you can run, in eight decisions",
+    "closing": [
+      "You kept the event loop free, used response models as allowlists, moved shared state out of process memory, tested in-process with overrides, streamed large responses, traced every request with one id, kept durable work out of background tasks, and configured the same image from the environment.",
+      "The traps were the quick paths (add pods, delete a field by hand, one worker, delete slow tests, raise a timeout, log emails, trust the 202, commit production settings) and each failed against a behaviour measured in the lab."
+    ]
+  }
+}

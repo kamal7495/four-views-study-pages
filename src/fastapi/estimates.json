@@ -1,0 +1,38 @@
+{
+ "0": {
+  "q": "Predict: which of /items/7, /items/abc, /items/0 and /items/7?limit=500 fail, with which status, and what does the OpenAPI document say about limit?",
+  "a": "/items/abc (int_parsing at path, item_id), /items/0 (ge=1) and limit=500 (le=100) all return 422; /items/7 returns 200. The document lists limit as an integer with minimum 1, maximum 100 and default 10, and /docs is an interactive page."
+ },
+ "1": {
+  "q": "Predict: the same user body sent to an endpoint with response_model=UserOut and to one without. Which fields come back, and what does a validator do to the name '  ada lovelace '?",
+  "a": "With the model: id, name, email. Without it: id, name, email and password. The validator cleans the name to 'Ada Lovelace'. A duplicate email becomes a 409 through the exception handler."
+ },
+ "2": {
+  "q": "Predict: with no X-User header, does the yield dependency get_db still run and clean up? What does an override do to db_users?",
+  "a": "Yes: events are [db open, db closed] with a 401; a success gives [db open, handler ran, db closed]. Overriding get_db changes db_users from 0 to 3 and clearing the override restores 0."
+ },
+ "3": {
+  "q": "Back of the envelope: 10 concurrent requests that each wait 0.2 s. How long should they take if they overlap, and how long if they run one after another? Which handler style causes the second?",
+  "a": "About 0.2 s overlapped and 2.0 s in sequence. def (threads) and async def with await took 0.23 s; async def with time.sleep took 2.09 s, and /health took 0.98 s while it ran."
+ },
+ "4": {
+  "q": "Predict: a background task that raises after the 202 is sent. What does the client see and what is recorded? When does lifespan code run?",
+  "a": "The client sees 202 and nothing else; no audit event is recorded and the error appears only in the server log. Lifespan code runs at startup (log: startup) and after SIGTERM (startup, shutdown)."
+ },
+ "5": {
+  "q": "Predict: does X-Request-ID appear on a 422 and on a response from an exception handler, and what does X-Process-Time-ms say for a 0.2 s handler?",
+  "a": "Yes on both; around 206 ms for the 0.2 s handler. An incoming trace-1234 is propagated. An unknown route gives 404 and DELETE on a GET-only route gives 405 with Allow: GET."
+ },
+ "6": {
+  "q": "Predict: five chunks 0.1 s apart. When does the first arrive and when is the stream complete? What would a client that reads the whole body see?",
+  "a": "The first at 0.00 s and the last at 0.41 s, complete at 0.51 s. A client that reads the whole body sees nothing until 0.51 s."
+ },
+ "7": {
+  "q": "Predict: seven in-process tests, one of which asserts that no endpoint returns a password. How many pass, and how long do they take compared with starting a server?",
+  "a": "Six pass and one fails (the unfiltered endpoint returns the password); the seven tests ran in about 0.01 s. Starting a real server took 0.13 s and a request to it 0.8 ms."
+ },
+ "8": {
+  "q": "Predict: uvicorn with 2 workers and an in-memory counter incremented 10 times. What values appear, and why does one httpx.Client see only one process?",
+  "a": "Values up to 6 from one process and up to 4 from the other (the split varies), though the total is 10. A client that reuses one connection is pinned to one worker, so the lab opens a new connection per request."
+ }
+}

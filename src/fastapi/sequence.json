@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "title": "One request through a FastAPI app",
+  "subtitle": "From the ASGI server through middleware, validation, dependencies and the handler to the response model, a background task and the lifespan around it. Timings and events follow the lab's tasks_app.py.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "net", "name": "Server" },
+    { "id": "app", "name": "Application" }
+  ],
+  "participants": [
+    { "id": "client", "name": "Client", "role": "HTTP", "kind": "person", "zone": "net" },
+    { "id": "uv", "name": "uvicorn", "role": "ASGI server, workers", "kind": "server", "zone": "net" },
+    { "id": "mw", "name": "Middleware", "role": "request id, timing", "kind": "app", "zone": "app" },
+    { "id": "route", "name": "Route", "role": "validation, Depends", "kind": "app", "zone": "app" },
+    { "id": "res", "name": "Resources", "role": "db session, pool", "kind": "service", "zone": "app" }
+  ],
+  "channels": [
+    { "id": "http", "name": "HTTP", "color": "blue" },
+    { "id": "call", "name": "In-process call", "color": "green" },
+    { "id": "life", "name": "Lifecycle", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "uv", "to": "res", "channel": "life",
+      "payload": "lifespan startup",
+      "title": "At startup the lifespan opens shared resources, once per worker",
+      "wire": "worker starts -> lifespan: startup -> pool and clients opened -> server accepts connections\n(uvicorn --workers 2 runs this in each of the two processes)",
+      "why": "Resources opened at import time have no shutdown hook, which the ((lifespan)) provides and break tests. In the lab the lifespan wrote startup while the server ran and shutdown after SIGTERM."
+    },
+    {
+      "from": "client", "to": "mw", "channel": "http",
+      "payload": "GET /me",
+      "title": "Middleware sees every request first",
+      "wire": "GET /me   X-User: ada   (no X-Request-ID)\nmiddleware: request id = e9635864 (generated), start timer",
+      "why": "A request id is generated when missing and propagated when sent (trace-1234 in the lab), so one request can be followed across services."
+    },
+    {
+      "from": "mw", "to": "route", "channel": "call",
+      "payload": "validate, resolve",
+      "title": "Routing validates parameters and builds the handler's arguments",
+      "wire": "path and query parameters parsed against their types; failures are 422 with the location and error type\ndependencies resolved: get_db (yield) -> current_user -> handler argument",
+      "why": "/items/abc failed with int_parsing at [path, item_id] before any handler code ran. Dependencies are resolved in order, and a failing one (no X-User, 401) still lets the yield dependency clean up.",
+      "check": {
+        "type": "choice",
+        "prompt": "A request has no X-User header. What happens to the database dependency?",
+        "options": [
+          { "text": "It still ran and was closed: events were [db open, db closed] with a 401", "correct": true, "why": "Right. Yield dependencies clean up whether the request succeeds or fails." },
+          { "text": "It never ran, because authentication failed first", "why": "get_db is a dependency of current_user, so it ran before the check." },
+          { "text": "It stays open until the worker restarts", "why": "The code after the yield runs when the request ends, so it is closed." }
+        ]
+      }
+    },
+    {
+      "from": "route", "to": "res", "channel": "call",
+      "payload": "def or async def",
+      "title": "The handler runs on the event loop or in a thread",
+      "wire": "async def + await       -> yields to the loop (10 requests: 0.23 s)\ndef                     -> worker thread (10 requests: 0.23 s)\nasync def + time.sleep  -> blocks the loop (10 requests: 2.09 s; /health 0.98 s)",
+      "why": "Inside async def only await things that yield; blocking code belongs in def or a thread. The ((ASGI)) server runs one event loop per worker, so a blocked loop makes every other request, including health checks, wait.",
+      "check": {
+        "type": "choice",
+        "prompt": "A handler must call a blocking synchronous library. What do you do?",
+        "options": [
+          { "text": "Use a plain def (thread pool) or asyncio.to_thread inside async def", "correct": true, "why": "Right. That keeps the event loop free for other requests." },
+          { "text": "Call it directly in async def, since async is faster", "why": "A blocking call in async def freezes the loop: 2.09 s against 0.23 s in the lab." },
+          { "text": "Increase the number of workers to hide it", "why": "More workers only multiply the problem; each blocked loop still stalls its own requests." }
+        ]
+      }
+    },
+    {
+      "from": "route", "to": "mw", "channel": "call",
+      "payload": "response_model",
+      "title": "The response model filters what leaves the service",
+      "wire": "stored: {id, name, email, password}  ->  response_model=UserOut  ->  {id, name, email}\nan endpoint without a response model returned the password",
+      "why": "The model is an allowlist for the output and also feeds the OpenAPI schema. A test that asserts what must not appear found the unfiltered endpoint."
+    },
+    {
+      "from": "mw", "to": "client", "channel": "http",
+      "payload": "200 + headers",
+      "title": "Headers are added on the way out, for errors too",
+      "wire": "200 OK   X-Request-ID: e9635864   X-Process-Time-ms: 206\n(also on 422, and on 409 produced by an exception handler)",
+      "why": "Registered exception handlers turn domain errors into responses in one place, and the middleware wraps those responses as well."
+    },
+    {
+      "from": "route", "to": "res", "channel": "life",
+      "payload": "background task",
+      "title": "A background task runs after the response, and cannot report failure",
+      "wire": "POST /orders-bg -> 202 in 0.00 s; the audit event appears 0.3 s later\nPOST /orders-bg-fail -> 202; the task raised; nothing recorded; error only in the log",
+      "why": "Background tasks suit small, loss-tolerant follow-ups. Work that must not be lost belongs in a durable queue with retries and monitoring.",
+      "check": {
+        "type": "choice",
+        "prompt": "Which job should NOT be a plain BackgroundTask?",
+        "options": [
+          { "text": "Charging a card after an order is accepted", "correct": true, "why": "Right. It must survive a restart and be retried, and a failure must be visible; use a queue." },
+          { "text": "Writing a debug line to an in-memory list", "why": "Losing it is harmless, which is what background tasks are suited for." },
+          { "text": "Refreshing a small cache entry", "why": "A missed refresh can be repaired on the next request." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "ASGI", "definition": "The asynchronous server gateway interface: the contract between a Python web application and a server such as uvicorn." },
+    { "term": "lifespan", "definition": "A context manager whose code runs at application startup and shutdown, used to open and close shared resources." }
+  ],
+  "closing": [
+    "The request path is short and each stage has one job: observe, validate, resolve, handle, filter, respond, and clean up. Most production problems are a stage doing someone else's job, such as blocking in the handler or leaking in the response.",
+    "Because the signature is the contract, validation, documentation and tests all come from the same declarations, and each stage can be tested on its own."
+  ]
+}

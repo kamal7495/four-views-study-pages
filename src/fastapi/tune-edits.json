@@ -1,0 +1,80 @@
+{
+ "fastapi-q-01": {
+  "0": "A web framework that adds Pydantic validation on top of Starlette"
+ },
+ "fastapi-q-03": {
+  "2": "The bounds are validated, documented in OpenAPI"
+ },
+ "fastapi-q-05": {
+  "0": "Returning fields that were not intended to leave the service"
+ },
+ "fastapi-q-06": {
+  "1": "Setup and cleanup are tied to the request"
+ },
+ "fastapi-q-07": {
+  "2": "A dependency can be replaced without changing the handler"
+ },
+ "fastapi-q-08": {
+  "3": "time.sleep blocks the single event loop"
+ },
+ "fastapi-q-09": {
+  "0": "A plain def (run in the thread pool)"
+ },
+ "fastapi-q-10": {
+  "1": "Nothing: the 202 was already sent"
+ },
+ "fastapi-q-11": {
+  "2": "In the lifespan: opened at startup, closed at shutdown"
+ },
+ "fastapi-q-13": {
+  "0": "Endpoints can raise a domain error and one place maps it to 409"
+ },
+ "fastapi-q-14": {
+  "1": "The first byte arrives at once, but the total is the same"
+ },
+ "fastapi-q-15": {
+  "2": "It runs in-process with no server or port, so tests are fast"
+ },
+ "fastapi-q-16": {
+  "3": "That endpoint returns the stored record with no response model"
+ },
+ "fastapi-q-17": {
+  "0": "Each worker is a separate process with its own memory"
+ },
+ "fastapi-q-18": {
+  "1": "The client reused one connection"
+ },
+ "fastapi-q-19": {
+  "2": "The liveness probe times out, so the pod looks dead"
+ },
+ "fastapi-q-20": {
+  "3": "The environment (or a secret store)"
+ },
+ "fastapi-d-01": {
+  "0": "A blocking call inside async def freezes the event loop; use def"
+ },
+ "fastapi-d-02": {
+  "1": "Without a response model the handler returns whatever it built"
+ },
+ "fastapi-d-03": {
+  "2": "Each worker is a separate process with its own COUNTER"
+ },
+ "fastapi-d-04": {
+  "3": "Override the dependency with a fake and clear it afterwards"
+ },
+ "fastapi-d-06": {
+  "1": "Propagate an incoming X-Request-ID, generate one only when missing"
+ },
+ "fastapi-d-07": {
+  "2": "Add Query(ge=1, le=100): limit=500 then returns 422"
+ },
+ "fastapi-d-08": {
+  "3": "Background tasks have no retries or reporting; use a durable queue"
+ },
+ "fastapi-d-09": {
+  "0": "Open the pool in the lifespan startup and close it in shutdown"
+ },
+ "fastapi-d-10": {
+  "1": "Register handlers that produce one documented error shape"
+ }
+}

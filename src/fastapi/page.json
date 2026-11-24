@@ -1,0 +1,80 @@
+{
+  "name": "FastAPI",
+  "slug": "fastapi",
+  "sub": "FastAPI for backend engineers, checked against a real service: Starlette, Pydantic and ASGI, typed parameters and generated OpenAPI, request and response models, dependency injection and test overrides, async def against def and the event loop, background tasks and the lifespan, middleware and exception handlers, streaming, in-process testing, workers and per-process state, and configuration and graceful shutdown. Twelve concepts, a nine-step lab of real requests to a local uvicorn server, a request-lifecycle trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F0F6F4; --surface:#FFFFFF; --ink:#0F2420; --muted:#4A6A64; --line:#D2E3DF;",
+      "--accent:#05896F; --on-accent:#FFFFFF; --tint:#D9F1EA; --tag:#046B58;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0D1A17; --code-head:#15261F; --code-ink:#E2F2EE; --code-dim:#97B5AE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#7E9D96; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#091512; --surface:#101F1B; --ink:#E2F2EE; --muted:#97B5AE; --line:#1F332E;",
+      "--accent:#3FD0B0; --on-accent:#04231C; --tint:#0F3329; --tag:#7FE5CE;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#060D0B; --code-head:#0D1815;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts from what FastAPI is to running it in production: typed parameters, models and response models, dependencies, async against def, background tasks and the lifespan, middleware, streaming, testing, workers and configuration. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Run a FastAPI service and probe it in nine steps, predicting each result first: typed parameters and the generated docs, Pydantic models and response_model, dependencies and overrides, def against async def (including a blocked event loop), background tasks and the lifespan, middleware and exception handlers, streaming, TestClient and two workers with per-process state. The service is src/labs/fastapi/tasks_app.py on uvicorn, installed with your approval (fastapi 0.165.0, uvicorn 0.54.0, httpx 0.28.1, pydantic 2.14.4).",
+    "quiz": "Twenty questions on typed parameters, models, dependencies, async and blocking, background tasks, lifespan, middleware, streaming, testing, workers and configuration. Pick an answer to see why.",
+    "debug": "Ten failures reproduced against the service: a blocked event loop, a leaked password, a per-process counter, a test that needs a database, a buffered stream, an untraceable request, an unbounded limit, a lost background task, a pool opened at import time and inconsistent error shapes."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Run the service",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to build, test and run FastAPI services.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "FastAPI engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One request through a FastAPI app: middleware, routing and validation, dependencies with cleanup, a handler on the event loop or in a thread, the response model, a background task after the response and the lifespan around it all. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the engineer taking a FastAPI service to production: blocking calls, secrets in responses, shared state, tests, large exports, tracing, background work and configuration. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+start_server(); c = httpx.Client(base_url=BASE, timeout=5)
+print("== request and response models ==")
+ok = {"name": "  ada lovelace ", "email": "ada@example.com", "password": "correct-horse"}
+r = c.post("/users", json=ok); print(show(r, keys=()))
+print("note: the name was cleaned by a validator, and the response has no password field")
+print()
+print("== the same body returned without a response model ==")
+r = c.post("/users/unfiltered", json=ok); print(show(r, keys=()))
+print("-> the password is in the response: a response model is an allowlist of what leaves the service")
+print()
+print("== validation, with one error per field ==")
+for label, body in (("short name, bad email, short password", {"name": "A", "email": "nope", "password": "short"}), ("missing fields", {"name": "Bob"}), ("extra unknown field is ignored", dict(ok, email="bob@example.com", admin=True))):
+    r = c.post("/users", json=body); print("%-38s %d %s" % (label, r.status_code, [(e["loc"][-1], e["type"]) for e in r.json()["detail"]] if r.status_code == 422 else r.json()))
+print()
+print("== a domain rule and an exception handler ==")
+print(show(c.post("/users", json=ok), keys=()))
+print(show(c.get("/conflict"), keys=()))

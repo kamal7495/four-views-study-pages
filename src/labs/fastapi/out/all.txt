@@ -1,0 +1,149 @@
+## params
+== path and query parameters are declared with types; FastAPI validates and documents them ==
+GET /items/7?q=drill&limit=3 -> 200  {"item_id":7,"q":"drill","limit":3}
+GET /items/7 -> 200  {"item_id":7,"q":null,"limit":10}
+GET /items/abc -> 422  {"detail":[{"type":"int_parsing","loc":["path","item_id"],"msg":"Input should be a valid integer, unable to parse string as an integer","...
+GET /items/0 -> 422  {"detail":[{"type":"greater_than_equal","loc":["path","item_id"],"msg":"Input should be greater than or equal to 1","input":"0","ctx":{"g...
+GET /items/7?limit=500 -> 422  {"detail":[{"type":"less_than_equal","loc":["query","limit"],"msg":"Input should be less than or equal to 100","input":"500","ctx":{"le":...
+GET /items/7?limit=ten -> 422  {"detail":[{"type":"int_parsing","loc":["query","limit"],"msg":"Input should be a valid integer, unable to parse string as an integer","i...
+
+== the validation error body FastAPI produces by default ==
+{'detail': [{'type': 'int_parsing', 'loc': ['path', 'item_id'], 'msg': 'Input should be a valid integer, unable to parse string as an integer', 'input': 'abc'}]}
+
+== documentation generated from the same declarations ==
+OpenAPI 3.1.0; GET /items/{item_id} parameters: [('item_id', 'path', 'integer', True), ('q', 'query', None, False), ('limit', 'query', 'integer', False)]
+limit schema: {'type': 'integer', 'maximum': 100, 'minimum': 1, 'default': 10, 'title': 'Limit'}
+GET /docs -> 200 text/html; charset=utf-8, 1012 bytes (interactive documentation page)
+
+## models
+== request and response models ==
+POST /users -> 201  {"id":1,"name":"Ada Lovelace","email":"ada@example.com"}
+note: the name was cleaned by a validator, and the response has no password field
+
+== the same body returned without a response model ==
+POST /users/unfiltered -> 201  {"id":0,"name":"Ada Lovelace","email":"ada@example.com","password":"correct-horse"}
+-> the password is in the response: a response model is an allowlist of what leaves the service
+
+== validation, with one error per field ==
+short name, bad email, short password  422 [('name', 'string_too_short'), ('email', 'string_pattern_mismatch'), ('password', 'string_too_short')]
+missing fields                         422 [('email', 'missing'), ('password', 'missing')]
+extra unknown field is ignored         201 {'id': 2, 'name': 'Ada Lovelace', 'email': 'bob@example.com'}
+
+== a domain rule and an exception handler ==
+POST /users -> 409  {"error":"conflict","detail":"email already registered"}
+GET /conflict -> 409  {"error":"conflict","detail":"order is already shipped"}
+
+## deps
+== dependencies: Depends builds the arguments of a handler ==
+GET /me -> 401  {"detail":"missing X-User"}
+events after a failed auth: ['db open', 'db closed']
+GET /me -> 200  {"name":"ada","db_users":0}
+events after a successful call: ['db open', 'handler ran', 'db closed']
+the dependency with yield opens a resource before the handler and closes it afterwards, even when authentication fails
+
+== replacing a dependency in a test (no server, no database) ==
+before override: {'name': 'ada', 'db_users': 0}
+with get_db overridden: {'name': 'ada', 'db_users': 3}
+overrides cleared: {'name': 'ada', 'db_users': 0}
+
+## concurrency
+10 concurrent requests, each of which waits 0.2 s
+endpoint               total time what it does
+sync                        0.23 s  def with time.sleep: runs in a worker thread (10 of 10 answered)
+async-awaiting              0.23 s  async def with await asyncio.sleep: yields to the event loop (10 of 10 answered)
+async-blocking              2.09 s  async def with time.sleep: blocks the event loop (10 of 10 answered)
+ideal for 10 parallel waits is about 0.2 s; 10 one after another would be 2.0 s
+
+== a health check while the event loop is blocked ==
+while 5 requests to async-awaiting         are running, /health took 0.01 s
+while 5 requests to async-blocking         are running, /health took 0.98 s
+
+## background
+== background tasks run after the response is sent ==
+POST /orders-bg -> 202  {"accepted":true} in 0.00 s; events right after the response: []
+events 0.5 s later: ['audit: order accepted']
+the handler returned immediately although the task needs 0.3 s; if the process dies first the task is lost and its failures are invisible to the caller, so use a queue for work that must not be lost
+a task that raises: POST /orders-bg-fail -> 202  {"accepted":true}, events afterwards: [] (the client saw a success; the error is only in the server log)
+
+== lifespan: startup and shutdown ==
+lifespan log while running: ['startup']
+lifespan log after SIGTERM: ['startup', 'shutdown']
+
+## middleware
+== middleware wraps every request ==
+GET /health -> 200 {'content-type': 'application/json', 'x-request-id': '6012d299', 'x-process-time-ms': '0'} {"status":"ok","pid":49494}
+GET /health -> 200 {'content-type': 'application/json', 'x-request-id': 'trace-1234', 'x-process-time-ms': '0'} {"status":"ok","pid":49494}   <- an incoming id is propagated
+GET /work/sync -> 200 {'content-type': 'application/json', 'x-request-id': '2507f89b', 'x-process-time-ms': '205'} {"done":true}   <- X-Process-Time-ms measures the whole handler (0.2 s of sleeping)
+GET /items/abc -> 422 {'x-request-id': 'aba7babb'} {"detail":[{"type":"int_parsing","loc":["path","item_id"],"msg":"Input should be a valid integer, unable to parse string as an integer","...   <- also added to error responses
+GET /conflict -> 409 {'x-request-id': '8f4ccbdd'} {"error":"conflict","detail":"order is already shipped"}   <- and to responses from exception handlers
+
+== exception handlers turn domain errors into responses ==
+GET /conflict -> 409  {"error":"conflict","detail":"order is already shipped"}
+the handler raised DomainError; the registered handler produced 409 and a stable body, with no try/except in the endpoint
+
+== unknown routes and wrong methods ==
+GET /nope -> 404  {"detail":"Not Found"}
+DELETE /health -> 405 {'allow': 'GET'} {"detail":"Method Not Allowed"}
+
+## streaming
+== streaming a response ==
+time to the first chunk 0.01 s, to the last 0.51 s; chunks arrived at [0.01, 0.11, 0.21, 0.31, 0.41]
+a client that waits for the whole body gets all 5 lines after 0.52 s: 'chunk 0 | chunk 1 | chunk 2 | chunk 3 | chunk 4 | '
+streaming lets the caller start work, or show progress, before the response is complete; the total time is unchanged
+
+## testing
+== tests with TestClient: no server process, no network ==
+health_ok                            pass 
+item_validation                      pass 
+user_response_has_no_password        pass 
+duplicate_email_conflicts            pass 
+auth_required                        pass 
+me_uses_overridden_db                pass 
+unfiltered_endpoint_hides_password   FAIL password present in ['id', 'name', 'email', 'password']
+7 tests, 6 passed, 1 failed; the 7 tests above ran in 0.01 s in one process
+the failing test is the point: it found the endpoint that returns the password
+
+== the same assertion against a running server ==
+starting a real server took 0.13 s; one request to it then took 0.8 ms; a TestClient call needs no startup at all
+
+## workers
+== uvicorn --workers 2: two processes, each with its own memory (one new connection per request, so the OS can spread them) ==
+40 requests to /health were served by 2 processes: {49503: 32, 49502: 8}
+10 POST /counter calls returned (n, pid): [(1, '502'), (1, '503'), (2, '503'), (3, '503'), (4, '503'), (5, '503'), (2, '502'), (6, '503'), (3, '502'), (4, '502')]
+per process the counters are {'502': [1, 2, 3, 4], '503': [1, 2, 3, 4, 5, 6]}; the true total is 10, so in-memory state is wrong as soon as there is more than one process
+shared state belongs in a database, a cache or a queue, not in a module-level variable
+
+## debug
+## d01  the health check that took a second
+while 5 requests to an async def endpoint with time.sleep were running, /health took 0.97 s (it takes about 0.01 s otherwise)
+
+## d02  the response that contained the password
+without a response model: ['id', 'name', 'email', 'password']
+with response_model=UserOut: ['id', 'name', 'email']
+
+## d03  the counter that is wrong with two workers
+with one worker the counter after 10 calls is 10
+with two workers the counters are [[1, 2, 3, 4, 5, 6, 7, 8, 9], [1]]
+
+## d04  the unit test that needs a database
+without an override /me reads the real store: db_users = 0
+with dependency_overrides: db_users = 3
+
+## d05  the client that waited for the whole stream
+first chunk after 0.00 s, complete after 0.51 s; a client that reads the whole body sees nothing for the full 0.51 s
+
+## d06  logs that cannot be correlated
+request id generated when missing: 1b2b3b98; propagated when sent: trace-1234
+
+## d07  the query parameter with no bound
+limit=500 with Query(le=100): 422; limit=100: 200
+
+## d08  a type that is not what the client sent
+GET /items/abc -> 422 int_parsing at ['path', 'item_id']
+
+## d09  a resource opened at import time instead of in the lifespan
+lifespan events are run by the server: startup recorded: True; an import-time connection would exist before the server (and in every worker process) and has no shutdown hook
+
+## d10  the background task that failed silently
+client saw 202 {"accepted":true}; events afterwards: [] (nothing recorded and nothing reported to the caller)
+
