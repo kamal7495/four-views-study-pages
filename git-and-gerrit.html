@@ -2980,7 +2980,8 @@ git push --force-with-lease         # force only if the remote is where I last s
   `[[merge]]: joins the histories with a merge commit that has two parents. History stays exactly as it happened. Non-destructive and safe on shared branches. If the target has not moved, Git simply fast-forwards and adds no commit.`,
   `[[rebase]]: replays your commits one by one on top of the new base. You get a straight line, but every replayed commit is a new commit with a new hash.`,
   `[[merge --squash]]: folds a whole branch into one commit on the target.`],
- after:[`A working rule: rebase your own local branch to bring it up to date, merge to integrate into shared branches, and never rebase commits other people already have.`],
+ after:[`A working rule: rebase your own local branch to bring it up to date, merge to integrate into shared branches, and never rebase commits other people already have. Two views of history explain the debate: a record of what happened (merge) or the story of how the work was made, tidied before publishing (rebase).`,
+  `[[rebase --onto]] moves a slice of commits to a new base: with client built on server built on master, git rebase --onto master server client replays only client's own commits (C8 and C9) onto master, leaving server alone. In a local demo, the replayed commits got new hashes (C9 changed from 437c2ac to ef602a5) and server kept its two commits. Rebase also skips a commit whose patch is already upstream: after the same change was cherry-picked onto main, rebasing feature onto main left 1 of its 2 commits.`],
  analogy:`Merge records that two timelines joined. Rebase is like re-applying your patches on a newer snapshot, the same as cherry-picking each commit in order.`,
  codes:[{file:'Terminal',lang:'sh',code:`# merge: bring main into the feature branch (adds a merge commit)
 git switch feature
@@ -2994,7 +2995,10 @@ git rebase main
 git switch main
 git merge --ff-only feature
 
-git merge --no-ff feature           # force a merge commit even when a fast-forward is possible`}],
+git merge --no-ff feature           # force a merge commit even when a fast-forward is possible
+
+# move only client's own commits (not server's) onto master
+git rebase --onto master server client`}],
  say:`Merge preserves history, and rebase rewrites it into a line. I rebase my own unpublished work and merge shared branches.`},
 
 {id:'conflicts',short:'Conflicts',title:`Resolving merge conflicts`,

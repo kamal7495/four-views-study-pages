@@ -1,0 +1,26 @@
+rng = np.random.default_rng(5)
+print("== ufuncs and sorting")
+x = np.array([3, 1, 2, 5, 4]); print("np.add.accumulate:", np.add.accumulate(x).tolist(), "| np.add.reduce:", int(np.add.reduce(x)), "| argsort:", np.argsort(x).tolist(), "| np.maximum(x, 3):", np.maximum(x, 3).tolist())
+print("== MultiIndex: two keys, then unstack")
+d = make_sales(200_000)
+g = d.groupby(["region", "qty"])["amount"].mean().round(1); print("index levels:", g.index.names, "| rows:", len(g))
+print("one slice, .loc['north']:", g.loc["north"].round(1).to_dict())
+u = g.unstack("qty"); print("unstacked shape:", u.shape, "| east, qty 1 and 5:", u.loc["east", [1, 5]].tolist())
+print("== time series: resample and rolling")
+idx = pd.date_range("2026-01-01", periods=60, freq="D")
+s = pd.Series(rng.integers(80, 120, 60), index=idx)
+w = s.resample("W").sum(); print("60 days resampled to weeks:", len(w), "rows | the first period holds only", int(s[:"2026-01-04"].count()), "days (2026-01-01 is a Thursday) | first full week sum:", int(w.iloc[1]))
+r = s.rolling(7).mean(); print("rolling(7) mean: first value at position", r.index.get_loc(r.first_valid_index()), "| missing at the start:", int(r.isna().sum()))
+print("shift(1) lags a day:", s.shift(1).iloc[1] == s.iloc[0], "| day-over-day change on day 2:", round(float(s.pct_change().iloc[1]), 4))
+print("== query() and eval() against masks")
+def t(f, rep=5):
+    best = 9e9
+    for _ in range(rep):
+        a = time.perf_counter(); r = f(); best = min(best, time.perf_counter() - a)
+    return best, r
+big = make_sales(2_000_000)
+tm, a = t(lambda: len(big[(big["amount"] > 100) & (big["qty"] == 3) & (big["region"] == "east")]))
+tq, b = t(lambda: len(big.query("amount > 100 and qty == 3 and region == 'east'")))
+print(f"2,000,000 rows: boolean mask {tm*1000:.1f} ms | query {tq*1000:.1f} ms | same rows: {a == b} ({a})")
+te, _ = t(lambda: (big["amount"] * big["qty"] + 1).sum()); tv, _ = t(lambda: big.eval("amount * qty + 1").sum())
+print(f"arithmetic: plain {te*1000:.1f} ms | eval {tv*1000:.1f} ms (numexpr is optional and is not installed, so eval brings no gain here)")

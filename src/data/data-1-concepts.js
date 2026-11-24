@@ -61,7 +61,7 @@ assert len(m) == len(orders) and m['amount'].sum() == orders['amount'].sum()`}],
 {id:'groupby',short:`Group and aggregate`,title:`groupby, aggregation and transform`,
  body:[
   `groupby splits by key, applies a function and combines. On 200,000 synthetic orders, region-level count, mean and sum took one line (about 50,000 rows each and means near 100), named aggregation gave revenue, orders and average per region, and transform('mean') added each row's group mean while keeping all 200,000 rows. pivot_table reshaped the same data by region and quantity.`,
-  `Averages need care. The mean of the four regional means (100.1577) differed from the overall mean (100.1571) because the groups have different sizes, so weight when you combine. Decide what a row is before grouping (an order, a customer, a day), and remember that groupby drops missing keys unless told otherwise.`],
+  `Averages need care. The mean of the four regional means (100.1577) differed from the overall mean (100.1571) because the groups have different sizes, so weight when you combine. Decide what a row is before grouping (an order, a customer, a day), and remember that groupby drops missing keys unless told otherwise. Group by two keys and the result has a MultiIndex (region and qty gave 20 rows, which unstack turned into a 4 by 5 table). For time series, a DatetimeIndex lets resample('W') aggregate to weeks (60 days gave 9 rows, the first holding only 4 days because 2026-01-01 is a Thursday) and rolling(7).mean() leaves the first 6 values missing; shift(1) lags by a day. On 2,000,000 rows query() took 18.5 ms against 45.0 ms for the equivalent mask, while eval gave no gain without the optional numexpr library.`],
  analogy:`Like sorting mail into pigeonholes, then summing each pigeonhole: the totals are right only if every letter has exactly one pigeonhole.`,
  codes:[
   {file:`Instead of: a loop over unique keys`,lang:`text`,code:`for r in df['region'].unique():
@@ -71,12 +71,12 @@ assert len(m) == len(orders) and m['amount'].sum() == orders['amount'].sum()`}],
 
 {id:'speed',short:`Vectorise`,title:`Vectorising instead of looping or apply`,
  body:[
-  `The same revenue sum (60,071,712) over 200,000 rows took about 60 ms with an itertuples loop, about 365 ms with apply(axis=1), 0.17 ms vectorised and 0.08 ms with NumPy's dot: roughly 340 times and 2,000 times faster than the loop and apply. String methods cost more than comparisons (22.9 ms against 4.0 ms), and building a DataFrame by concatenating one row 2,000 times took 91 ms against 0.14 ms for collecting a list and creating the frame once.`,
-  `Think in columns: use arithmetic on columns, boolean masks, where/clip/map and built-in .str and .dt methods, and fall back to apply only when no column operation exists. Sort an index before repeated lookups (0.011 ms in a sorted index against 0.14 ms unsorted for one key), and never grow a DataFrame row by row. Timings vary by machine, so measure.`],
+  `The same revenue sum (60,071,712) over 200,000 rows took about 60 ms with an itertuples loop, about 379 ms with apply(axis=1), 0.16 ms vectorised and 0.08 ms with NumPy's dot: roughly 380 times and 2,400 times faster than the loop and apply. String methods cost more than comparisons (22.7 ms against 4.1 ms), and building a DataFrame by concatenating one row 2,000 times took 93 ms against 0.14 ms for collecting a list and creating the frame once.`,
+  `Think in columns: use arithmetic on columns, boolean masks, where/clip/map and built-in .str and .dt methods, and fall back to apply only when no column operation exists. Sort an index before repeated lookups (0.012 ms in a sorted index against 0.14 ms unsorted for one key), and never grow a DataFrame row by row. Timings vary by machine, so measure.`],
  analogy:`Like painting a wall with a roller instead of a brush: one pass over the whole surface.`,
  codes:[
-  {file:`Instead of: row by row`,lang:`text`,code:`df.apply(lambda r: r['amount'] * r['qty'], axis=1).sum()        # 365 ms in the lab`},
-  {file:`Try: column arithmetic`,lang:`text`,code:`(df['amount'] * df['qty']).sum()        # 0.17 ms in the lab`}],
+  {file:`Instead of: row by row`,lang:`text`,code:`df.apply(lambda r: r['amount'] * r['qty'], axis=1).sum()        # 379 ms in the lab`},
+  {file:`Try: column arithmetic`,lang:`text`,code:`(df['amount'] * df['qty']).sum()        # 0.16 ms in the lab`}],
  say:`I vectorise with column operations, avoid apply(axis=1) and row-by-row growth, and measure before and after.`},
 
 {id:'features',short:`Feature engineering`,title:`Feature engineering: dates, missing values, encoding and scaling`,

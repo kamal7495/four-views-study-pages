@@ -38,5 +38,9 @@
  "9": {
   "q": "Back of the envelope: the standard deviation of q.k for unit-variance vectors of dimension 1,024, and the largest of 16 attention weights without and with the 1/sqrt(d) scaling?",
   "a": "sqrt(1,024) = 32 (measured 31.94); the largest weight averages 0.960 unscaled and about 0.246 scaled. The mean softmax Jacobian norm was 0.0533 unscaled and about 0.30 scaled, so the unscaled softmax passes almost no gradient."
+ },
+ "10": {
+  "q": "Predict: how many chord-test violations x^2 and x^4 - 3x^2 + x show, how many minima descent finds on each, and the multiplier of an inactive constraint.",
+  "a": "0 against thousands; one minimum against two; the multiplier is 0 when the constraint is inactive."
  }
 }

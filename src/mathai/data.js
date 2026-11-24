@@ -82,7 +82,7 @@ assert abs(a - n) / max(abs(a) + abs(n), 1e-12) < 1e-6`}],
 {id:'descent',short:'Gradient descent, rate',title:`Gradient descent, the learning rate and conditioning`,
  body:[
   `Gradient descent moves against the gradient: x becomes x minus the learning rate times the gradient. On a quadratic with curvature eigenvalues between 1 and kappa, the largest stable step is 2 divided by kappa; above that the iteration diverges, and the best fixed step is 2 / (1 + kappa), which still needs a number of iterations that grows with kappa. With kappa = 100 a step of 0.0199 converged in 1,375 steps and 0.0201 diverged after 2,777; 0.05 blew up in 20. The iterations to reach 1e-6 were 1 for kappa = 1, 71 for 10, 709 for 100 and 7,082 for 1,000.`,
-  `So a badly scaled problem is slow even with the best step, and a step that is slightly too large is a disaster rather than a small loss. That is why features are standardised, why learning-rate warm-up and decay help, and why the sensible search is on a log scale. Second-order (Newton) methods use curvature to solve the quadratic in one step but are expensive for big models.`],
+  `So a badly scaled problem is slow even with the best step, and a step that is slightly too large is a disaster rather than a small loss. That is why features are standardised, why learning-rate warm-up and decay help, and why the sensible search is on a log scale. Second-order (Newton) methods use curvature to solve the quadratic in one step but are expensive for big models. Convexity decides whether the start matters: x^2 and |x| passed the chord test (0 violations in 20,000 trials) and have one minimum, while x^4 - 3x^2 + x failed it 4,133 times and descent from four starts ended in two different minima (-3.5139 and -1.0702). With a constraint, the Lagrangian turns the problem into a stationarity condition: minimising x^2 + y^2 on x + y = 1 gave x = y = 0.5 with the objective gradient parallel to the constraint's, an inequality x <= 1 on (x - 2)^2 was active with multiplier 2.0 and x <= 3 inactive with multiplier 0, and ridge regression (lambda 1, 20 and 200) matched a norm-constrained fit of the same radius to within 1e-15, which is why a penalty and a budget are two views of one problem.`],
  analogy:`Like walking down a long, narrow valley with a fixed stride: a big stride bounces between the walls, a small one barely moves along the floor.`,
  codes:[
   {file:'Instead of: a learning rate chosen by feel, on unscaled features',lang:'py',code:`for t in range(steps): w -= 0.05 * grad(w)        # diverges when the largest curvature is above 40`},
@@ -738,7 +738,66 @@ d = 64    unscaled  mean largest weight 0.847, mean norm of the softmax Jacobian
 d = 64    scaled    mean largest weight 0.245, mean norm of the softmax Jacobian 0.3046
 d = 1024  unscaled  mean largest weight 0.960, mean norm of the softmax Jacobian 0.0533
 d = 1024  scaled    mean largest weight 0.246, mean norm of the softmax Jacobian 0.3049
-a saturated softmax passes almost no gradient back, which stalls training; scaling keeps it healthy`}}
+a saturated softmax passes almost no gradient back, which stalls training; scaling keeps it healthy`}},
+
+{title:`Constrain an optimisation: convexity, Lagrange multipliers and ridge`,
+ what:`Run the chord test for convexity, start gradient descent from four points on a convex and a non-convex function, solve an equality-constrained problem through its stationarity system, check an active and an inactive inequality constraint and compare ridge regression with a norm-constrained fit. Predict how many minima each function has and what the multiplier is when the constraint is inactive.`,
+ files:[{name:`cmds/constrained.py`,lang:`py`,code:`from common import *
+rng = np.random.default_rng(4)
+print("== convexity: the chord test f(t a + (1-t) b) <= t f(a) + (1-t) f(b)")
+def chord_violations(f, n=20000):
+    a, b, t = rng.uniform(-3, 3, n), rng.uniform(-3, 3, n), rng.uniform(0, 1, n)
+    return int((f(t * a + (1 - t) * b) > t * f(a) + (1 - t) * f(b) + 1e-12).sum()), n
+for name, f in [("x^2", lambda x: x ** 2), ("|x|", np.abs), ("x^4 - 3x^2 + x", lambda x: x ** 4 - 3 * x ** 2 + x)]:
+    v, n = chord_violations(f); print(f"  {name:16s} chord violations {v:5d} of {n}  -> {'convex' if v == 0 else 'not convex'}")
+print("== gradient descent from several starts: one minimum for convex, several for non-convex")
+g = lambda x: 4 * x ** 3 - 6 * x + 1
+for x0 in (-2.0, -0.2, 0.2, 2.0):
+    x = x0
+    for _ in range(2000): x -= 0.01 * g(x)
+    print(f"  start {x0:5.1f} -> x = {x:7.4f}, f = {x ** 4 - 3 * x ** 2 + x:7.4f}")
+print("== equality constraint: minimise x^2 + y^2 subject to x + y = 1")
+# Lagrangian L = x^2 + y^2 + lam (x + y - 1): grad = 0 gives 2x + lam = 0, 2y + lam = 0, x + y = 1
+A = np.array([[2, 0, 1], [0, 2, 1], [1, 1, 0.0]]); sol = np.linalg.solve(A, np.array([0, 0, 1.0]))
+print("  solving the stationarity system:", dict(zip(["x", "y", "lambda"], sol.round(4).tolist())), "| objective", round(float(sol[0] ** 2 + sol[1] ** 2), 4))
+print("  gradient of f is (2x, 2y) =", (2 * sol[:2]).round(3).tolist(), "= -lambda times the constraint gradient (1, 1) =", (-sol[2] * np.ones(2)).round(3).tolist())
+print("== inequality constraint x <= c on f(x) = (x - 2)^2: active or inactive?")
+for c in (1.0, 3.0):
+    xs = min(2.0, c); lam = max(0.0, -2 * (xs - 2)) if xs == c else 0.0
+    print(f"  c = {c}: solution x = {xs} (constraint {'active' if xs == c else 'inactive'}), multiplier = {lam:.1f}")
+print("== ridge regression is a constrained problem: minimise squared error subject to |w|^2 <= r^2")
+X = rng.normal(size=(60, 5)); w_true = np.array([3.0, -2.0, 0.5, 0.0, 1.0]); y = X @ w_true + rng.normal(size=60)
+w_ols = np.linalg.solve(X.T @ X, X.T @ y); print("  unconstrained least squares |w| =", round(float(np.linalg.norm(w_ols)), 4))
+for lam in (1.0, 20.0, 200.0):
+    w_r = np.linalg.solve(X.T @ X + lam * np.eye(5), X.T @ y); r = np.linalg.norm(w_r)
+    w = np.zeros(5)
+    for _ in range(20000):                       # projected gradient descent onto the ball of radius r
+        w = w - 1e-3 * (X.T @ (X @ w - y))
+        n = np.linalg.norm(w)
+        if n > r: w = w * (r / n)
+    print(f"  lambda {lam:6.1f}: ridge |w| = {r:.4f} | constrained solution with radius {r:.4f} differs by {np.abs(w - w_r).max():.1e}")`}],
+ hood:`x^2 and |x| had 0 chord violations in 20,000 trials while x^4 - 3x^2 + x had 4,133, and descent from four starts reached two different minima (f = -3.5139 and -1.0702). Minimising x^2 + y^2 on x + y = 1 gave x = y = 0.5 with objective 0.5, and the gradient (1, 1) was parallel to the constraint gradient. For (x - 2)^2 with x <= 1 the constraint was active with multiplier 2.0, and with x <= 3 it was inactive with multiplier 0. Ridge solutions with lambda 1, 20 and 200 (|w| 3.6962, 2.7238, 0.7990) matched a norm-constrained fit of the same radius to within 1e-15.`,
+ run:{cmd:`$ python lab.py constrained
+== convexity: the chord test f(t a + (1-t) b) <= t f(a) + (1-t) f(b)
+  x^2              chord violations     0 of 20000  -> convex
+  |x|              chord violations     0 of 20000  -> convex
+  x^4 - 3x^2 + x   chord violations  4133 of 20000  -> not convex
+== gradient descent from several starts: one minimum for convex, several for non-convex
+  start  -2.0 -> x = -1.3008, f = -3.5139
+  start  -0.2 -> x = -1.3008, f = -3.5139
+  start   0.2 -> x =  1.1309, f = -1.0702
+  start   2.0 -> x =  1.1309, f = -1.0702
+== equality constraint: minimise x^2 + y^2 subject to x + y = 1
+  solving the stationarity system: {'x': 0.5, 'y': 0.5, 'lambda': -1.0} | objective 0.5
+  gradient of f is (2x, 2y) = [1.0, 1.0] = -lambda times the constraint gradient (1, 1) = [1.0, 1.0]
+== inequality constraint x <= c on f(x) = (x - 2)^2: active or inactive?
+  c = 1.0: solution x = 1.0 (constraint active), multiplier = 2.0
+  c = 3.0: solution x = 2.0 (constraint inactive), multiplier = 0.0
+== ridge regression is a constrained problem: minimise squared error subject to |w|^2 <= r^2
+  unconstrained least squares |w| = 3.7683
+  lambda    1.0: ridge |w| = 3.6962 | constrained solution with radius 3.6962 differs by 1.3e-15
+  lambda   20.0: ridge |w| = 2.7238 | constrained solution with radius 2.7238 differs by 6.7e-16
+  lambda  200.0: ridge |w| = 0.7990 | constrained solution with radius 0.7990 differs by 1.1e-16`}}
 ];
 /* ---------- QUIZ data ---------- */
 var QUIZ=[

@@ -1,7 +1,7 @@
 {
   "name": "Data Engineering with NumPy and Pandas",
   "slug": "data-engineering-numpy-pandas",
-  "sub": "Data engineering for AI work, checked by running it: NumPy arrays and broadcasting, dtypes and memory, reading messy CSV files, cleaning with counted rules, joins, groupby, vectorisation, feature engineering, leakage and validation splits, reproducible pipelines with quality checks and pandas 3 copy semantics. Twelve concepts, an eleven-step lab on pandas 3.1.1 and NumPy 2.5 with synthetic data and fixed seeds, a trace of one nightly data job, a scenario quiz, 20 quiz questions and ten data failures.",
+  "sub": "Data engineering for AI work, checked by running it: NumPy arrays and broadcasting, dtypes and memory, reading messy CSV files, cleaning with counted rules, joins, groupby, vectorisation, feature engineering, leakage and validation splits, reproducible pipelines with quality checks and pandas 3 copy semantics. Twelve concepts, a twelve-step lab on pandas 3.1.1 and NumPy 2.5 with synthetic data and fixed seeds, a trace of one nightly data job, a scenario quiz, 20 quiz questions and ten data failures.",
   "palette": {
     "light": [
       "--bg:#F6F4F8; --surface:#FFFFFF; --ink:#1E1428; --muted:#665A78; --line:#E4DEEC;",
@@ -24,7 +24,7 @@
   "debugKey": "debug",
   "leads": {
     "learn": "Twelve concepts from arrays to pipelines: broadcasting, dtypes, messy input, cleaning, joins, groupby, vectorisation, features, leakage, pipelines, copy semantics and quality checks. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
-    "build": "Run the data work in eleven steps and predict each result first: arrays, dtypes and memory, a messy CSV, counted cleaning, joins that change totals, groupby, vectorising, features, leakage, a validated pipeline and copy semantics. The lab (src/labs/data) uses pandas 3.1.1 and NumPy 2.5 on synthetic data with fixed seeds; timings vary a little between machines.",
+    "build": "Run the data work in twelve steps and predict each result first: arrays, dtypes and memory, a messy CSV, counted cleaning, joins that change totals, groupby, vectorising, features, leakage, a validated pipeline and copy semantics. The lab (src/labs/data) uses pandas 3.1.1 and NumPy 2.5 on synthetic data with fixed seeds; timings vary a little between machines.",
     "quiz": "Twenty questions on broadcasting, views, dtypes, memory, read rules, dates, imputation, joins, group means, apply cost, encoding, leakage, time splits, pipelines and chained assignment. Pick an answer to see why.",
     "debug": "Ten failures reproduced in the lab: a join that raised the total, an average dragged down by zeros, a model that looked perfect, a slow apply, a memory error, an update that never happened, a weekend flag for a missing date, a forecast that broke in production, a silent schema change and a leaky scaler."
   },

@@ -3651,7 +3651,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
 (function(){
 "use strict";
 var VIEWS=["learn","build","flow","decide","quiz","debug"];
-var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Fifteen concepts from vectors to attention: dot products and cosine, high dimensions, matrices and rank, conditioning, SVD, derivatives and gradient checks, gradient descent and conditioning, momentum and Adam, Bayes, Monte Carlo, maximum likelihood and cross-entropy, intervals and multiple testing, floating point and the maths of attention. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.","build":"Run the mathematics in ten steps and predict each result before you run it: dot product against cosine and the geometry of high dimensions, shapes, rank and conditioning, the SVD, finite differences and a checked backward pass, optimisers and the learning rate, Bayes' rule and simulation, cross-entropy and KL divergence, interval coverage and multiple tests, floating-point failures, and why attention divides by the square root of d. Everything is numpy in src/labs/mathai with seeded simulations and exact arithmetic.","quiz":"Twenty questions on similarity, rank, conditioning, SVD, gradients, step sizes, optimisers, Bayes, Monte Carlo, cross-entropy, intervals, multiple tests and attention. Pick an answer to see why.","debug":"Ten failures reproduced in the lab: retrieval that returns the longest documents, neighbours that stop discriminating, a normal-equations fit that fails, a gradient check with a tiny step, a learning rate above the stability limit, slow training on raw features, a base-rate misreading, an interval that is wrong half the time, a NaN softmax and a winner out of twenty tests."},"learnButton":"Run the maths","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the failures","verdicts":["Ready to read, debug and design AI systems with the maths behind them.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn and the Lab, then retry."],"ranks":["Maths-fluent engineer","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct."};
+var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Fifteen concepts from vectors to attention: dot products and cosine, high dimensions, matrices and rank, conditioning, SVD, derivatives and gradient checks, gradient descent and conditioning, momentum and Adam, Bayes, Monte Carlo, maximum likelihood and cross-entropy, intervals and multiple testing, floating point and the maths of attention. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.","build":"Run the mathematics in eleven steps and predict each result before you run it: dot product against cosine and the geometry of high dimensions, shapes, rank and conditioning, the SVD, finite differences and a checked backward pass, optimisers and the learning rate, Bayes' rule and simulation, cross-entropy and KL divergence, interval coverage and multiple tests, floating-point failures, and why attention divides by the square root of d. Everything is numpy in src/labs/mathai with seeded simulations and exact arithmetic.","quiz":"Twenty questions on similarity, rank, conditioning, SVD, gradients, step sizes, optimisers, Bayes, Monte Carlo, cross-entropy, intervals, multiple tests and attention. Pick an answer to see why.","debug":"Ten failures reproduced in the lab: retrieval that returns the longest documents, neighbours that stop discriminating, a normal-equations fit that fails, a gradient check with a tiny step, a learning rate above the stability limit, slow training on raw features, a base-rate misreading, an interval that is wrong half the time, a NaN softmax and a winner out of twenty tests."},"learnButton":"Run the maths","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the failures","verdicts":["Ready to read, debug and design AI systems with the maths behind them.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn and the Lab, then retry."],"ranks":["Maths-fluent engineer","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct."};
 var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function $(s,r){return (r||document).querySelector(s);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -3874,7 +3874,7 @@ assert abs(a - n) / max(abs(a) + abs(n), 1e-12) < 1e-6`}],
 {id:'descent',short:'Gradient descent, rate',title:`Gradient descent, the learning rate and conditioning`,
  body:[
   `Gradient descent moves against the gradient: x becomes x minus the learning rate times the gradient. On a quadratic with curvature eigenvalues between 1 and kappa, the largest stable step is 2 divided by kappa; above that the iteration diverges, and the best fixed step is 2 / (1 + kappa), which still needs a number of iterations that grows with kappa. With kappa = 100 a step of 0.0199 converged in 1,375 steps and 0.0201 diverged after 2,777; 0.05 blew up in 20. The iterations to reach 1e-6 were 1 for kappa = 1, 71 for 10, 709 for 100 and 7,082 for 1,000.`,
-  `So a badly scaled problem is slow even with the best step, and a step that is slightly too large is a disaster rather than a small loss. That is why features are standardised, why learning-rate warm-up and decay help, and why the sensible search is on a log scale. Second-order (Newton) methods use curvature to solve the quadratic in one step but are expensive for big models.`],
+  `So a badly scaled problem is slow even with the best step, and a step that is slightly too large is a disaster rather than a small loss. That is why features are standardised, why learning-rate warm-up and decay help, and why the sensible search is on a log scale. Second-order (Newton) methods use curvature to solve the quadratic in one step but are expensive for big models. Convexity decides whether the start matters: x^2 and |x| passed the chord test (0 violations in 20,000 trials) and have one minimum, while x^4 - 3x^2 + x failed it 4,133 times and descent from four starts ended in two different minima (-3.5139 and -1.0702). With a constraint, the Lagrangian turns the problem into a stationarity condition: minimising x^2 + y^2 on x + y = 1 gave x = y = 0.5 with the objective gradient parallel to the constraint's, an inequality x <= 1 on (x - 2)^2 was active with multiplier 2.0 and x <= 3 inactive with multiplier 0, and ridge regression (lambda 1, 20 and 200) matched a norm-constrained fit of the same radius to within 1e-15, which is why a penalty and a budget are two views of one problem.`],
  analogy:`Like walking down a long, narrow valley with a fixed stride: a big stride bounces between the walls, a small one barely moves along the floor.`,
  codes:[
   {file:'Instead of: a learning rate chosen by feel, on unscaled features',lang:'py',code:`for t in range(steps): w -= 0.05 * grad(w)        # diverges when the largest curvature is above 40`},
@@ -4530,7 +4530,66 @@ d = 64    unscaled  mean largest weight 0.847, mean norm of the softmax Jacobian
 d = 64    scaled    mean largest weight 0.245, mean norm of the softmax Jacobian 0.3046
 d = 1024  unscaled  mean largest weight 0.960, mean norm of the softmax Jacobian 0.0533
 d = 1024  scaled    mean largest weight 0.246, mean norm of the softmax Jacobian 0.3049
-a saturated softmax passes almost no gradient back, which stalls training; scaling keeps it healthy`}}
+a saturated softmax passes almost no gradient back, which stalls training; scaling keeps it healthy`}},
+
+{title:`Constrain an optimisation: convexity, Lagrange multipliers and ridge`,
+ what:`Run the chord test for convexity, start gradient descent from four points on a convex and a non-convex function, solve an equality-constrained problem through its stationarity system, check an active and an inactive inequality constraint and compare ridge regression with a norm-constrained fit. Predict how many minima each function has and what the multiplier is when the constraint is inactive.`,
+ files:[{name:`cmds/constrained.py`,lang:`py`,code:`from common import *
+rng = np.random.default_rng(4)
+print("== convexity: the chord test f(t a + (1-t) b) <= t f(a) + (1-t) f(b)")
+def chord_violations(f, n=20000):
+    a, b, t = rng.uniform(-3, 3, n), rng.uniform(-3, 3, n), rng.uniform(0, 1, n)
+    return int((f(t * a + (1 - t) * b) > t * f(a) + (1 - t) * f(b) + 1e-12).sum()), n
+for name, f in [("x^2", lambda x: x ** 2), ("|x|", np.abs), ("x^4 - 3x^2 + x", lambda x: x ** 4 - 3 * x ** 2 + x)]:
+    v, n = chord_violations(f); print(f"  {name:16s} chord violations {v:5d} of {n}  -> {'convex' if v == 0 else 'not convex'}")
+print("== gradient descent from several starts: one minimum for convex, several for non-convex")
+g = lambda x: 4 * x ** 3 - 6 * x + 1
+for x0 in (-2.0, -0.2, 0.2, 2.0):
+    x = x0
+    for _ in range(2000): x -= 0.01 * g(x)
+    print(f"  start {x0:5.1f} -> x = {x:7.4f}, f = {x ** 4 - 3 * x ** 2 + x:7.4f}")
+print("== equality constraint: minimise x^2 + y^2 subject to x + y = 1")
+# Lagrangian L = x^2 + y^2 + lam (x + y - 1): grad = 0 gives 2x + lam = 0, 2y + lam = 0, x + y = 1
+A = np.array([[2, 0, 1], [0, 2, 1], [1, 1, 0.0]]); sol = np.linalg.solve(A, np.array([0, 0, 1.0]))
+print("  solving the stationarity system:", dict(zip(["x", "y", "lambda"], sol.round(4).tolist())), "| objective", round(float(sol[0] ** 2 + sol[1] ** 2), 4))
+print("  gradient of f is (2x, 2y) =", (2 * sol[:2]).round(3).tolist(), "= -lambda times the constraint gradient (1, 1) =", (-sol[2] * np.ones(2)).round(3).tolist())
+print("== inequality constraint x <= c on f(x) = (x - 2)^2: active or inactive?")
+for c in (1.0, 3.0):
+    xs = min(2.0, c); lam = max(0.0, -2 * (xs - 2)) if xs == c else 0.0
+    print(f"  c = {c}: solution x = {xs} (constraint {'active' if xs == c else 'inactive'}), multiplier = {lam:.1f}")
+print("== ridge regression is a constrained problem: minimise squared error subject to |w|^2 <= r^2")
+X = rng.normal(size=(60, 5)); w_true = np.array([3.0, -2.0, 0.5, 0.0, 1.0]); y = X @ w_true + rng.normal(size=60)
+w_ols = np.linalg.solve(X.T @ X, X.T @ y); print("  unconstrained least squares |w| =", round(float(np.linalg.norm(w_ols)), 4))
+for lam in (1.0, 20.0, 200.0):
+    w_r = np.linalg.solve(X.T @ X + lam * np.eye(5), X.T @ y); r = np.linalg.norm(w_r)
+    w = np.zeros(5)
+    for _ in range(20000):                       # projected gradient descent onto the ball of radius r
+        w = w - 1e-3 * (X.T @ (X @ w - y))
+        n = np.linalg.norm(w)
+        if n > r: w = w * (r / n)
+    print(f"  lambda {lam:6.1f}: ridge |w| = {r:.4f} | constrained solution with radius {r:.4f} differs by {np.abs(w - w_r).max():.1e}")`}],
+ hood:`x^2 and |x| had 0 chord violations in 20,000 trials while x^4 - 3x^2 + x had 4,133, and descent from four starts reached two different minima (f = -3.5139 and -1.0702). Minimising x^2 + y^2 on x + y = 1 gave x = y = 0.5 with objective 0.5, and the gradient (1, 1) was parallel to the constraint gradient. For (x - 2)^2 with x <= 1 the constraint was active with multiplier 2.0, and with x <= 3 it was inactive with multiplier 0. Ridge solutions with lambda 1, 20 and 200 (|w| 3.6962, 2.7238, 0.7990) matched a norm-constrained fit of the same radius to within 1e-15.`,
+ run:{cmd:`$ python lab.py constrained
+== convexity: the chord test f(t a + (1-t) b) <= t f(a) + (1-t) f(b)
+  x^2              chord violations     0 of 20000  -> convex
+  |x|              chord violations     0 of 20000  -> convex
+  x^4 - 3x^2 + x   chord violations  4133 of 20000  -> not convex
+== gradient descent from several starts: one minimum for convex, several for non-convex
+  start  -2.0 -> x = -1.3008, f = -3.5139
+  start  -0.2 -> x = -1.3008, f = -3.5139
+  start   0.2 -> x =  1.1309, f = -1.0702
+  start   2.0 -> x =  1.1309, f = -1.0702
+== equality constraint: minimise x^2 + y^2 subject to x + y = 1
+  solving the stationarity system: {'x': 0.5, 'y': 0.5, 'lambda': -1.0} | objective 0.5
+  gradient of f is (2x, 2y) = [1.0, 1.0] = -lambda times the constraint gradient (1, 1) = [1.0, 1.0]
+== inequality constraint x <= c on f(x) = (x - 2)^2: active or inactive?
+  c = 1.0: solution x = 1.0 (constraint active), multiplier = 2.0
+  c = 3.0: solution x = 2.0 (constraint inactive), multiplier = 0.0
+== ridge regression is a constrained problem: minimise squared error subject to |w|^2 <= r^2
+  unconstrained least squares |w| = 3.7683
+  lambda    1.0: ridge |w| = 3.6962 | constrained solution with radius 3.6962 differs by 1.3e-15
+  lambda   20.0: ridge |w| = 2.7238 | constrained solution with radius 2.7238 differs by 6.7e-16
+  lambda  200.0: ridge |w| = 0.7990 | constrained solution with radius 0.7990 differs by 1.1e-16`}}
 ];
 /* ---------- QUIZ data ---------- */
 var QUIZ=[
@@ -4684,6 +4743,7 @@ STEPS[6].estimate = {"q":"Predict: the maximum-likelihood variance of samples of
 STEPS[7].estimate = {"q":"Predict: Wald interval coverage for a true rate of 2% with 40 trials, and the chance of at least one 'significant' result in 20 null tests at 5%.","a":"About 55% for Wald (Wilson 95.7%); and 1 - 0.95^20 = 64.2% (simulated 64.6%), reduced to 4.9% by Bonferroni at 0.0025."};
 STEPS[8].estimate = {"q":"Predict: which of softmax([1000, 1001, 1002]), log(softmax([0, -800])) and the variance of data around 1e9 computed as E[x^2] - E[x]^2 goes wrong, and what is the fix?","a":"All three: NaN, -inf and 384.0 (true variance 1). Subtract the maximum before exponentials, use log-sum-exp for log-probabilities, and use a two-pass or Welford variance."};
 STEPS[9].estimate = {"q":"Back of the envelope: the standard deviation of q.k for unit-variance vectors of dimension 1,024, and the largest of 16 attention weights without and with the 1/sqrt(d) scaling?","a":"sqrt(1,024) = 32 (measured 31.94); the largest weight averages 0.960 unscaled and about 0.246 scaled. The mean softmax Jacobian norm was 0.0533 unscaled and about 0.30 scaled, so the unscaled softmax passes almost no gradient."};
+STEPS[10].estimate = {"q":"Predict: how many chord-test violations x^2 and x^4 - 3x^2 + x show, how many minima descent finds on each, and the multiplier of an inactive constraint.","a":"0 against thousands; one minimum against two; the multiplier is 0 when the constraint is inactive."};
 
 /* ---------- level: scaffolds help novices and hurt experts (expertise reversal) ---------- */
 var LV='x';try{LV=localStorage.getItem('sv-level')==='l'?'l':'x';}catch(e){}

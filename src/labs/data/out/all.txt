@@ -101,14 +101,14 @@ west    101.0   99.6  101.3
 mean of the region means: 100.1577 | overall mean: 100.1571 | differ: True
 
 ## speed
-itertuples loop     58.9 ms | apply(axis=1)    366.1 ms | vectorised   0.17 ms | numpy dot   0.07 ms
+itertuples loop     59.3 ms | apply(axis=1)    379.3 ms | vectorised   0.16 ms | numpy dot   0.07 ms
 same answer: 60071712.0 60071712.0 60071712.0 60071712.0
-vectorised is 343x faster than the loop and 2,133x faster than apply(axis=1)
-string method chain 22.8 ms | comparison 4.01 ms
+vectorised is 379x faster than the loop and 2,425x faster than apply(axis=1)
+string method chain 22.7 ms | comparison 4.08 ms
 filter by mask 0.11 ms | lookup by (unsorted) index 0.15 ms | same rows: True
 lookup in a sorted index 0.012 ms
 == growing a DataFrame row by row
-2,000 concats in a loop 92 ms | build a list, make the frame once 0.14 ms
+2,000 concats in a loop 93 ms | build a list, make the frame once 0.14 ms
 
 ## features
 == date features
@@ -164,4 +164,19 @@ modifying a subset leaves the parent alone: parent a = [1, -2, 3] | subset a = [
 modifying an extracted column leaves the frame alone: df a = [1, -2, 3] | column a = [42, -2, 3]
 the NumPy array from a column is read-only here: True
 assign returns a new frame; original columns: ['a', 'b'] | new: ['a', 'b', 'c']
+
+## timeseries
+== ufuncs and sorting
+np.add.accumulate: [3, 4, 6, 11, 15] | np.add.reduce: 15 | argsort: [1, 2, 0, 4, 3] | np.maximum(x, 3): [3, 3, 3, 5, 4]
+== MultiIndex: two keys, then unstack
+index levels: ['region', 'qty'] | rows: 20
+one slice, .loc['north']: {1: 100.0, 2: 100.5, 3: 101.0, 4: 100.1, 5: 99.7}
+unstacked shape: (4, 5) | east, qty 1 and 5: [100.9, 98.7]
+== time series: resample and rolling
+60 days resampled to weeks: 9 rows | the first period holds only 4 days (2026-01-01 is a Thursday) | first full week sum: 686
+rolling(7) mean: first value at position 6 | missing at the start: 6
+shift(1) lags a day: True | day-over-day change on day 2: 0.0566
+== query() and eval() against masks
+2,000,000 rows: boolean mask 45.0 ms | query 18.5 ms | same rows: True (40554)
+arithmetic: plain 1.8 ms | eval 3.5 ms (numexpr is optional and is not installed, so eval brings no gain here)
 

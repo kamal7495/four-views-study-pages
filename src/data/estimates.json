@@ -25,7 +25,7 @@
  },
  "6": {
   "q": "Predict: how much faster column arithmetic is than apply(axis=1) on 200,000 rows.",
-  "a": "About 2,000 times faster (365 ms against 0.17 ms)."
+  "a": "About 2,400 times faster (379 ms against 0.16 ms)."
  },
  "7": {
   "q": "Predict: what a missing date does to a weekend flag, and how skew changes under log1p.",
@@ -42,5 +42,9 @@
  "10": {
   "q": "Predict: whether a chained assignment changes the original frame under copy-on-write.",
   "a": "No; use .loc."
+ },
+ "11": {
+  "q": "Predict: how many rows 60 daily values give when resampled to weeks, how many values rolling(7) leaves missing, and whether query() beats a boolean mask.",
+  "a": "9 weekly rows (the first period is partial), 6 missing values, and here query was a little faster (26 ms against 44 ms) with the same rows."
  }
 }

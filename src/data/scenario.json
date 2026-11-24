@@ -98,7 +98,7 @@
         {
           "text": "Rewrite it as column operations and measure again",
           "correct": true,
-          "why": "The same sum took 365 ms with apply and 0.17 ms vectorised."
+          "why": "The same sum took 379 ms with apply and 0.16 ms vectorised."
         }
       ],
       "takeaway": "Vectorise before scaling hardware."

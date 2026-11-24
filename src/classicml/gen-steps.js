@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const LAB = path.join(__dirname, '..', 'labs', 'classicml');
 const rd = f => fs.readFileSync(path.join(LAB, f), 'utf8').replace(/\s+$/, '');
 const out = {};
-const NAMES = 'regress|regularize|classify|trees|cluster|cv|imbalance|calibrate|compare|slices|debug';
+const NAMES = 'regress|regularize|classify|trees|cluster|cv|imbalance|calibrate|compare|slices|debug|svm';
 rd('out/all.txt').split(new RegExp('^## (' + NAMES + ')\\n', 'm')).slice(1).reduce((k, v, i, a) => { if (i % 2 === 0) out[v] = a[i + 1].replace(/\s+$/, ''); return k; }, 0);
 const cut = (src, a, b) => { const i = src.indexOf(a), j = b ? src.indexOf(b, i + a.length) : src.length; if (i < 0 || j < 0) throw new Error('marker ' + a); return src.slice(i, j).replace(/\s+$/, ''); };
 const esc = s => s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/<\/script/gi, '<\\/script');
@@ -61,7 +61,12 @@ const steps = [
    what: 'Evaluate the boosted model on slices (region, low income, young and older applicants) with recall intervals, compute the population stability index of each input between months 1-12 and 13-24, and track the AUC, mean score and default rate by two-month period after training. Predict which slice is weakest and which input drifted.',
    files: [cmdf('slices')],
    hood: 'Overall held-out AUC was 0.776, but for incomes under 28k (123 rows, 22 defaults) it was 0.603, and recall by region ran from 46.2% to 80.0% with intervals such as 23.2% to 70.9% on a dozen or so defaults, too wide to rank the regions. The debt ratio had a PSI of 0.138 (the watch band) while the other inputs were below 0.01. After training the AUC ranged from 0.714 to 0.792 by period, and the mean score of 0.069 to 0.090 stayed close to default rates of 0.068 to 0.085, apart from the last period (0.090 against 0.070).',
-   run: { cmd: run('slices') } }
+   run: { cmd: run('slices') } },
+ { title: 'Maximise a margin: hinge loss, the C setting and the kernel idea',
+   what: 'Compare the hinge and logistic losses, fit a linear soft-margin SVM by sub-gradient descent at three values of C, drop every point beyond the margin and refit, try a ring that no line separates with and without a squared-radius feature, and rescale one feature by 100. Predict what a larger C does to the margin width and which points decide the boundary.',
+   files: [cmdf('svm')],
+   hood: 'The hinge loss is exactly 0 at margin 1 and above (the logistic loss is still 0.313 there). With C = 0.01, 1 and 100 the margin width 2/|w| was 201.66, 3.86 and 1.35 and the points on or inside the margin fell from 200 to 160 to 80, while test accuracy stayed near 0.85 on this overlapping data (0.848, 0.842, 0.846). Refitting on only the 160 points on or inside the margin gave test accuracy 0.843 against 0.842 for all 200. A linear SVM reached 0.7 training accuracy on a ring and 1.0 after adding x1^2 + x2^2; multiplying one feature by 100 dropped test accuracy from 0.842 to 0.733.',
+   run: { cmd: run('svm') } }
 ];
 let js = '/* ---------- BUILD data ---------- */\nvar STEPS=[\n';
 js += steps.map(s => '{title:`' + esc(s.title) + '`,\n what:`' + esc(s.what) + '`,\n files:[' + s.files.map(x => '{name:`' + esc(x.name) + '`,lang:`' + x.lang + '`,code:`' + esc(x.code) + '`}').join(',\n  ') + '],\n hood:`' + esc(s.hood) + '`,\n run:{cmd:`' + esc(s.run.cmd) + '`}}').join(',\n\n');

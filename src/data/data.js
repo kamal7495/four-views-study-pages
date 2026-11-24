@@ -61,7 +61,7 @@ assert len(m) == len(orders) and m['amount'].sum() == orders['amount'].sum()`}],
 {id:'groupby',short:`Group and aggregate`,title:`groupby, aggregation and transform`,
  body:[
   `groupby splits by key, applies a function and combines. On 200,000 synthetic orders, region-level count, mean and sum took one line (about 50,000 rows each and means near 100), named aggregation gave revenue, orders and average per region, and transform('mean') added each row's group mean while keeping all 200,000 rows. pivot_table reshaped the same data by region and quantity.`,
-  `Averages need care. The mean of the four regional means (100.1577) differed from the overall mean (100.1571) because the groups have different sizes, so weight when you combine. Decide what a row is before grouping (an order, a customer, a day), and remember that groupby drops missing keys unless told otherwise.`],
+  `Averages need care. The mean of the four regional means (100.1577) differed from the overall mean (100.1571) because the groups have different sizes, so weight when you combine. Decide what a row is before grouping (an order, a customer, a day), and remember that groupby drops missing keys unless told otherwise. Group by two keys and the result has a MultiIndex (region and qty gave 20 rows, which unstack turned into a 4 by 5 table). For time series, a DatetimeIndex lets resample('W') aggregate to weeks (60 days gave 9 rows, the first holding only 4 days because 2026-01-01 is a Thursday) and rolling(7).mean() leaves the first 6 values missing; shift(1) lags by a day. On 2,000,000 rows query() took 18.5 ms against 45.0 ms for the equivalent mask, while eval gave no gain without the optional numexpr library.`],
  analogy:`Like sorting mail into pigeonholes, then summing each pigeonhole: the totals are right only if every letter has exactly one pigeonhole.`,
  codes:[
   {file:`Instead of: a loop over unique keys`,lang:`text`,code:`for r in df['region'].unique():
@@ -71,12 +71,12 @@ assert len(m) == len(orders) and m['amount'].sum() == orders['amount'].sum()`}],
 
 {id:'speed',short:`Vectorise`,title:`Vectorising instead of looping or apply`,
  body:[
-  `The same revenue sum (60,071,712) over 200,000 rows took about 60 ms with an itertuples loop, about 365 ms with apply(axis=1), 0.17 ms vectorised and 0.08 ms with NumPy's dot: roughly 340 times and 2,000 times faster than the loop and apply. String methods cost more than comparisons (22.9 ms against 4.0 ms), and building a DataFrame by concatenating one row 2,000 times took 91 ms against 0.14 ms for collecting a list and creating the frame once.`,
-  `Think in columns: use arithmetic on columns, boolean masks, where/clip/map and built-in .str and .dt methods, and fall back to apply only when no column operation exists. Sort an index before repeated lookups (0.011 ms in a sorted index against 0.14 ms unsorted for one key), and never grow a DataFrame row by row. Timings vary by machine, so measure.`],
+  `The same revenue sum (60,071,712) over 200,000 rows took about 60 ms with an itertuples loop, about 379 ms with apply(axis=1), 0.16 ms vectorised and 0.08 ms with NumPy's dot: roughly 380 times and 2,400 times faster than the loop and apply. String methods cost more than comparisons (22.7 ms against 4.1 ms), and building a DataFrame by concatenating one row 2,000 times took 93 ms against 0.14 ms for collecting a list and creating the frame once.`,
+  `Think in columns: use arithmetic on columns, boolean masks, where/clip/map and built-in .str and .dt methods, and fall back to apply only when no column operation exists. Sort an index before repeated lookups (0.012 ms in a sorted index against 0.14 ms unsorted for one key), and never grow a DataFrame row by row. Timings vary by machine, so measure.`],
  analogy:`Like painting a wall with a roller instead of a brush: one pass over the whole surface.`,
  codes:[
-  {file:`Instead of: row by row`,lang:`text`,code:`df.apply(lambda r: r['amount'] * r['qty'], axis=1).sum()        # 365 ms in the lab`},
-  {file:`Try: column arithmetic`,lang:`text`,code:`(df['amount'] * df['qty']).sum()        # 0.17 ms in the lab`}],
+  {file:`Instead of: row by row`,lang:`text`,code:`df.apply(lambda r: r['amount'] * r['qty'], axis=1).sum()        # 379 ms in the lab`},
+  {file:`Try: column arithmetic`,lang:`text`,code:`(df['amount'] * df['qty']).sum()        # 0.16 ms in the lab`}],
  say:`I vectorise with column operations, avoid apply(axis=1) and row-by-row growth, and measure before and after.`},
 
 {id:'features',short:`Feature engineering`,title:`Feature engineering: dates, missing values, encoding and scaling`,
@@ -371,16 +371,16 @@ def grow(n=2000):
     return len(d)
 t_g, _ = t(grow, 1); t_l, _ = t(lambda: len(pd.DataFrame({"a": [i for i in range(2001)]})), 3)
 print(f"2,000 concats in a loop {t_g*1000:.0f} ms | build a list, make the frame once {t_l*1000:.2f} ms")`}],
- hood:`About 60 ms (loop), 365 ms (apply), 0.17 ms (vectorised) and 0.08 ms (np.dot) for 60,071,712. Concat in a loop took 91 ms against 0.14 ms for building once. A sorted index looked up in 0.011 ms.`,
+ hood:`About 60 ms (loop), 379 ms (apply), 0.16 ms (vectorised) and 0.08 ms (np.dot) for 60,071,712. Concat in a loop took 93 ms against 0.14 ms for building once. A sorted index looked up in 0.012 ms.`,
  run:{cmd:`$ python lab.py speed
-itertuples loop     58.9 ms | apply(axis=1)    366.1 ms | vectorised   0.17 ms | numpy dot   0.07 ms
+itertuples loop     59.3 ms | apply(axis=1)    379.3 ms | vectorised   0.16 ms | numpy dot   0.07 ms
 same answer: 60071712.0 60071712.0 60071712.0 60071712.0
-vectorised is 343x faster than the loop and 2,133x faster than apply(axis=1)
-string method chain 22.8 ms | comparison 4.01 ms
+vectorised is 379x faster than the loop and 2,425x faster than apply(axis=1)
+string method chain 22.7 ms | comparison 4.08 ms
 filter by mask 0.11 ms | lookup by (unsorted) index 0.15 ms | same rows: True
 lookup in a sorted index 0.012 ms
 == growing a DataFrame row by row
-2,000 concats in a loop 92 ms | build a list, make the frame once 0.14 ms`}},
+2,000 concats in a loop 93 ms | build a list, make the frame once 0.14 ms`}},
 
 {title:`Engineer features`,
  what:`Derive date, missing-value, encoding and scaling features from the cleaned file, and test skew and outlier sensitivity.`,
@@ -535,7 +535,51 @@ one .loc assignment -> b is [1, 0, 1]
 modifying a subset leaves the parent alone: parent a = [1, -2, 3] | subset a = [999, 3]
 modifying an extracted column leaves the frame alone: df a = [1, -2, 3] | column a = [42, -2, 3]
 the NumPy array from a column is read-only here: True
-assign returns a new frame; original columns: ['a', 'b'] | new: ['a', 'b', 'c']`}}
+assign returns a new frame; original columns: ['a', 'b'] | new: ['a', 'b', 'c']`}},
+
+{title:`Index by several keys and by time`,
+ what:`Use ufuncs and argsort, group by two keys and unstack, resample and roll a daily series, and compare query() and eval() with masks on 2,000,000 rows. Predict how many rows weekly resampling gives and how many values rolling(7) leaves missing.`,
+ files:[{name:`timeseries.py`,lang:`py`,code:`rng = np.random.default_rng(5)
+print("== ufuncs and sorting")
+x = np.array([3, 1, 2, 5, 4]); print("np.add.accumulate:", np.add.accumulate(x).tolist(), "| np.add.reduce:", int(np.add.reduce(x)), "| argsort:", np.argsort(x).tolist(), "| np.maximum(x, 3):", np.maximum(x, 3).tolist())
+print("== MultiIndex: two keys, then unstack")
+d = make_sales(200_000)
+g = d.groupby(["region", "qty"])["amount"].mean().round(1); print("index levels:", g.index.names, "| rows:", len(g))
+print("one slice, .loc['north']:", g.loc["north"].round(1).to_dict())
+u = g.unstack("qty"); print("unstacked shape:", u.shape, "| east, qty 1 and 5:", u.loc["east", [1, 5]].tolist())
+print("== time series: resample and rolling")
+idx = pd.date_range("2026-01-01", periods=60, freq="D")
+s = pd.Series(rng.integers(80, 120, 60), index=idx)
+w = s.resample("W").sum(); print("60 days resampled to weeks:", len(w), "rows | the first period holds only", int(s[:"2026-01-04"].count()), "days (2026-01-01 is a Thursday) | first full week sum:", int(w.iloc[1]))
+r = s.rolling(7).mean(); print("rolling(7) mean: first value at position", r.index.get_loc(r.first_valid_index()), "| missing at the start:", int(r.isna().sum()))
+print("shift(1) lags a day:", s.shift(1).iloc[1] == s.iloc[0], "| day-over-day change on day 2:", round(float(s.pct_change().iloc[1]), 4))
+print("== query() and eval() against masks")
+def t(f, rep=5):
+    best = 9e9
+    for _ in range(rep):
+        a = time.perf_counter(); r = f(); best = min(best, time.perf_counter() - a)
+    return best, r
+big = make_sales(2_000_000)
+tm, a = t(lambda: len(big[(big["amount"] > 100) & (big["qty"] == 3) & (big["region"] == "east")]))
+tq, b = t(lambda: len(big.query("amount > 100 and qty == 3 and region == 'east'")))
+print(f"2,000,000 rows: boolean mask {tm*1000:.1f} ms | query {tq*1000:.1f} ms | same rows: {a == b} ({a})")
+te, _ = t(lambda: (big["amount"] * big["qty"] + 1).sum()); tv, _ = t(lambda: big.eval("amount * qty + 1").sum())
+print(f"arithmetic: plain {te*1000:.1f} ms | eval {tv*1000:.1f} ms (numexpr is optional and is not installed, so eval brings no gain here)")`}],
+ hood:`add.accumulate gave [3, 4, 6, 11, 15] and argsort [1, 2, 0, 4, 3]. Grouping by region and qty gave a 20-row MultiIndex that unstacked to a 4 by 5 table. 60 days became 9 weekly rows (the first period held only 4 days) and rolling(7) left 6 missing values at the start. query took 18.5 ms against 45.0 ms for the mask on the same 40,554 rows; eval gave no gain without numexpr.`,
+ run:{cmd:`$ python lab.py timeseries
+== ufuncs and sorting
+np.add.accumulate: [3, 4, 6, 11, 15] | np.add.reduce: 15 | argsort: [1, 2, 0, 4, 3] | np.maximum(x, 3): [3, 3, 3, 5, 4]
+== MultiIndex: two keys, then unstack
+index levels: ['region', 'qty'] | rows: 20
+one slice, .loc['north']: {1: 100.0, 2: 100.5, 3: 101.0, 4: 100.1, 5: 99.7}
+unstacked shape: (4, 5) | east, qty 1 and 5: [100.9, 98.7]
+== time series: resample and rolling
+60 days resampled to weeks: 9 rows | the first period holds only 4 days (2026-01-01 is a Thursday) | first full week sum: 686
+rolling(7) mean: first value at position 6 | missing at the start: 6
+shift(1) lags a day: True | day-over-day change on day 2: 0.0566
+== query() and eval() against masks
+2,000,000 rows: boolean mask 45.0 ms | query 18.5 ms | same rows: True (40554)
+arithmetic: plain 1.8 ms | eval 3.5 ms (numexpr is optional and is not installed, so eval brings no gain here)`}}
 ];
 /* ---------- QUIZ data ---------- */
 var QUIZ=[
@@ -577,10 +621,10 @@ var QUIZ=[
  exp:`The lab's transform kept all 200,000 rows with each row's group mean; agg collapsed to four groups.`},
 {id:'data-q-13',short:`apply cost`,q:`Why is df.apply(f, axis=1) slow on 200,000 rows?`,
  opts:["It copies the whole table into a file on disk for every row","It sorts the rows first, which is the slowest step of the call","It runs on a single bit of memory, which cannot hold 200,000 rows","A column operation, since apply calls Python once per row"],ans:3,
- exp:`apply took about 365 ms against 0.17 ms for column arithmetic with the same answer.`},
+ exp:`apply took about 379 ms against 0.16 ms for column arithmetic with the same answer.`},
 {id:'data-q-14',short:`Growing frames`,q:`What is the fast way to build a table from 2,000 generated rows?`,
  opts:["Call pd.concat in a loop, appending one row on each iteration","Collect rows in a list, then create the DataFrame once","Use df.loc[len(df)] = row in a loop so that no copy is made","Write each row to a CSV file and read the file back every time"],ans:1,
- exp:`The loop of concats took 91 ms against 0.14 ms for one construction from a list; every concat copies the data.`},
+ exp:`The loop of concats took 93 ms against 0.14 ms for one construction from a list; every concat copies the data.`},
 {id:'data-q-15',short:`Encoding`,q:`Country has three unordered values. Which encoding is appropriate for a linear model?`,
  opts:["A single integer column 0, 1, 2, since integers are compact","The country name as text passed straight into the model","One-hot columns, since no order should be implied","The row index of each country in the alphabetical country list"],ans:2,
  exp:`A numeric code implies an order and a distance that do not exist. get_dummies gave c_GB, c_IN and c_US.`},
@@ -621,11 +665,11 @@ after cleaning: mean amount 1,016.96`,
  opts:["The model has not trained for enough epochs on the data yet","The held-out set is not large enough for accuracy to be shown","The feature is derived from the outcome: leakage","The learning rate is too low, so the loss never goes down"],ans:2,
  exp:`A feature that encodes the label cannot exist at prediction time; the lab's leaked feature gave 1.000 against an honest 0.852.`},
 {id:'data-d-04',title:`A job that took seconds now takes minutes`,
- symptom:`df.apply(lambda r: r['amount'] * r['qty'], axis=1)   -> 365 ms for 200,000 rows
+ symptom:`df.apply(lambda r: r['amount'] * r['qty'], axis=1)   -> 379 ms for 200,000 rows
 (the table grew tenfold last month)`,
  file:`metrics.py`,lang:`py`,code:`revenue = df.apply(lambda r: r['amount'] * r['qty'], axis=1).sum()        # look here`,
  opts:["Add more memory to the machine so that apply can keep up","Convert the DataFrame to a list of dicts and loop in Python","Run apply twice and keep the faster of the two results","Replace the row-wise apply with column arithmetic"],ans:3,
- exp:`apply runs Python once per row; (df.amount * df.qty).sum() gave the same answer in 0.17 ms.`},
+ exp:`apply runs Python once per row; (df.amount * df.qty).sum() gave the same answer in 0.16 ms.`},
 {id:'data-d-05',title:`Memory error loading the file`,
  symptom:`MemoryError while reading sales.csv (200,000 rows would use 15.5 MB, but a 5 GB version is planned)`,
  file:`load.py`,lang:`py`,code:`df = pd.read_csv('sales.csv')        # look here: all columns, default dtypes`,

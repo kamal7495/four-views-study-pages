@@ -81,7 +81,7 @@
   "title": "Measure vectorisation",
   "cmd": "speed",
   "what": "Compute the same revenue sum with an itertuples loop, apply(axis=1), column arithmetic and np.dot; then time string methods, index lookups and growing a frame by concat.",
-  "hood": "About 60 ms (loop), 365 ms (apply), 0.17 ms (vectorised) and 0.08 ms (np.dot) for 60,071,712. Concat in a loop took 91 ms against 0.14 ms for building once. A sorted index looked up in 0.011 ms.",
+  "hood": "About 60 ms (loop), 379 ms (apply), 0.16 ms (vectorised) and 0.08 ms (np.dot) for 60,071,712. Concat in a loop took 93 ms against 0.14 ms for building once. A sorted index looked up in 0.012 ms.",
   "files": [
    {
     "name": "speed.py",
@@ -138,6 +138,19 @@
    {
     "name": "copies.py",
     "path": "cmds/copies.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Index by several keys and by time",
+  "cmd": "timeseries",
+  "what": "Use ufuncs and argsort, group by two keys and unstack, resample and roll a daily series, and compare query() and eval() with masks on 2,000,000 rows. Predict how many rows weekly resampling gives and how many values rolling(7) leaves missing.",
+  "hood": "add.accumulate gave [3, 4, 6, 11, 15] and argsort [1, 2, 0, 4, 3]. Grouping by region and qty gave a 20-row MultiIndex that unstacked to a 4 by 5 table. 60 days became 9 weekly rows (the first period held only 4 days) and rolling(7) left 6 missing values at the start. query took 18.5 ms against 45.0 ms for the mask on the same 40,554 rows; eval gave no gain without numexpr.",
+  "files": [
+   {
+    "name": "timeseries.py",
+    "path": "cmds/timeseries.py",
     "lang": "py"
    }
   ]

@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const LAB = path.join(__dirname, '..', 'labs', 'mathai');
 const rd = f => fs.readFileSync(path.join(LAB, f), 'utf8').replace(/\s+$/, '');
 const out = {};
-const NAMES = 'vectors|matrices|svd|gradients|optim|prob|dist|stats|numerics|attention|debug';
+const NAMES = 'vectors|matrices|svd|gradients|optim|prob|dist|stats|numerics|attention|debug|constrained';
 rd('out/all.txt').split(new RegExp('^## (' + NAMES + ')\\n', 'm')).slice(1).reduce((k, v, i, a) => { if (i % 2 === 0) out[v] = a[i + 1].replace(/\s+$/, ''); return k; }, 0);
 const esc = s => s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/<\/script/gi, '<\\/script');
 const f = (name, code, lang) => ({ name, lang: lang || 'py', code });
@@ -60,7 +60,12 @@ const steps = [
    what: 'Build batched attention scores with a causal mask and check the shapes, measure the standard deviation of query-key dot products against the dimension, compare the largest attention weight with and without the 1/sqrt(d) factor, and measure the norm of the softmax Jacobian in both cases. Predict the largest weight at d = 1,024 without scaling.',
    files: [cmdf('attention')],
    hood: 'Q, K and V of shape (2, 5, 8) give scores and weights of shape (2, 5, 5), rows summing to 1, with exactly 0 weight on later tokens under the causal mask. The standard deviation of q.k was 2.00, 4.00, 8.04, 16.02 and 31.94 for d = 4, 16, 64, 256 and 1,024 (the square root of d). The mean largest of 16 weights was 0.422, 0.687, 0.845, 0.924 and 0.960 unscaled and 0.234 to 0.249 scaled. The mean norm of the softmax Jacobian fell from 0.3257 at d = 4 to 0.0533 at d = 1,024 unscaled and stayed near 0.30 when scaled: a saturated softmax passes almost no gradient.',
-   run: { cmd: run('attention') } }
+   run: { cmd: run('attention') } },
+ { title: 'Constrain an optimisation: convexity, Lagrange multipliers and ridge',
+   what: 'Run the chord test for convexity, start gradient descent from four points on a convex and a non-convex function, solve an equality-constrained problem through its stationarity system, check an active and an inactive inequality constraint and compare ridge regression with a norm-constrained fit. Predict how many minima each function has and what the multiplier is when the constraint is inactive.',
+   files: [cmdf('constrained')],
+   hood: 'x^2 and |x| had 0 chord violations in 20,000 trials while x^4 - 3x^2 + x had 4,133, and descent from four starts reached two different minima (f = -3.5139 and -1.0702). Minimising x^2 + y^2 on x + y = 1 gave x = y = 0.5 with objective 0.5, and the gradient (1, 1) was parallel to the constraint gradient. For (x - 2)^2 with x <= 1 the constraint was active with multiplier 2.0, and with x <= 3 it was inactive with multiplier 0. Ridge solutions with lambda 1, 20 and 200 (|w| 3.6962, 2.7238, 0.7990) matched a norm-constrained fit of the same radius to within 1e-15.',
+   run: { cmd: run('constrained') } }
 ];
 let js = '/* ---------- BUILD data ---------- */\nvar STEPS=[\n';
 js += steps.map(s => '{title:`' + esc(s.title) + '`,\n what:`' + esc(s.what) + '`,\n files:[' + s.files.map(x => '{name:`' + esc(x.name) + '`,lang:`' + x.lang + '`,code:`' + esc(x.code) + '`}').join(',\n  ') + '],\n hood:`' + esc(s.hood) + '`,\n run:{cmd:`' + esc(s.run.cmd) + '`}}').join(',\n\n');

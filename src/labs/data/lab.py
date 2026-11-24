@@ -1,7 +1,7 @@
 """Data engineering lab (NumPy and pandas).  Usage: python lab.py <command>   Data are synthetic, generated with fixed seeds."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); os.chdir(HERE)
-COMMANDS = ["arrays", "dtypes", "messy", "clean", "merge", "groupby", "speed", "features", "leakage", "pipeline", "copies"]
+COMMANDS = ["arrays", "dtypes", "messy", "clean", "merge", "groupby", "speed", "features", "leakage", "pipeline", "copies", "timeseries"]
 cmd = sys.argv[1] if len(sys.argv) > 1 else ""
 if cmd not in COMMANDS:
     print("usage: python lab.py " + "|".join(COMMANDS)); sys.exit(1)

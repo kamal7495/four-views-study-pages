@@ -139,7 +139,7 @@
       "channel": "data",
       "payload": "cleaned frame",
       "title": "Aggregate and vectorise",
-      "wire": "groupby('region').agg(revenue=..., orders=...)\ncolumn arithmetic 0.17 ms against apply(axis=1) 365 ms for the same 60,071,712",
+      "wire": "groupby('region').agg(revenue=..., orders=...)\ncolumn arithmetic 0.16 ms against apply(axis=1) 379 ms for the same 60,071,712",
       "why": "Use column operations (the same arithmetic ((broadcasting)) makes cheap) and named aggregations. Weight when combining group means (100.1577 against 100.1571)."
     },
     {

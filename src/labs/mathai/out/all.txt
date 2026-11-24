@@ -282,3 +282,25 @@ a saturated softmax passes almost no gradient back, which stalls training; scali
 ## d10  twenty experiments, one winner
   with 20 independent tests at alpha 0.05 and nothing real going on, P(at least one 'significant') = 0.642; simulated 0.637
 
+## constrained
+== convexity: the chord test f(t a + (1-t) b) <= t f(a) + (1-t) f(b)
+  x^2              chord violations     0 of 20000  -> convex
+  |x|              chord violations     0 of 20000  -> convex
+  x^4 - 3x^2 + x   chord violations  4133 of 20000  -> not convex
+== gradient descent from several starts: one minimum for convex, several for non-convex
+  start  -2.0 -> x = -1.3008, f = -3.5139
+  start  -0.2 -> x = -1.3008, f = -3.5139
+  start   0.2 -> x =  1.1309, f = -1.0702
+  start   2.0 -> x =  1.1309, f = -1.0702
+== equality constraint: minimise x^2 + y^2 subject to x + y = 1
+  solving the stationarity system: {'x': 0.5, 'y': 0.5, 'lambda': -1.0} | objective 0.5
+  gradient of f is (2x, 2y) = [1.0, 1.0] = -lambda times the constraint gradient (1, 1) = [1.0, 1.0]
+== inequality constraint x <= c on f(x) = (x - 2)^2: active or inactive?
+  c = 1.0: solution x = 1.0 (constraint active), multiplier = 2.0
+  c = 3.0: solution x = 2.0 (constraint inactive), multiplier = 0.0
+== ridge regression is a constrained problem: minimise squared error subject to |w|^2 <= r^2
+  unconstrained least squares |w| = 3.7683
+  lambda    1.0: ridge |w| = 3.6962 | constrained solution with radius 3.6962 differs by 1.3e-15
+  lambda   20.0: ridge |w| = 2.7238 | constrained solution with radius 2.7238 differs by 6.7e-16
+  lambda  200.0: ridge |w| = 0.7990 | constrained solution with radius 0.7990 differs by 1.1e-16
+

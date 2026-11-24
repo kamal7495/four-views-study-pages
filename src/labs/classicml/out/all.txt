@@ -291,3 +291,22 @@ class-weighted model: AUC 0.721, mean predicted default probability 0.408, obser
 ## d10  a good average hides a weak slice
 held-out AUC overall 0.776; for income under 28k (123 rows, 22 defaults) 0.603
 
+## svm
+== hinge loss: zero once a point is beyond the margin, linear inside it
+  margin y*f(x) = -1.0 -> hinge max(0, 1 - m) = 2.0 | logistic loss = 1.313
+  margin y*f(x) =  0.0 -> hinge max(0, 1 - m) = 1.0 | logistic loss = 0.693
+  margin y*f(x) =  0.5 -> hinge max(0, 1 - m) = 0.5 | logistic loss = 0.474
+  margin y*f(x) =  1.0 -> hinge max(0, 1 - m) = 0.0 | logistic loss = 0.313
+  margin y*f(x) =  2.0 -> hinge max(0, 1 - m) = 0.0 | logistic loss = 0.127
+== the effect of C on a linear soft-margin SVM (200 training points, 2,000 test points)
+  C =   0.01: |w| =  0.01 | margin width 2/|w| = 201.66 | points on or inside the margin = 200 | train acc 0.850 | test acc 0.848
+  C =   1.00: |w| =  0.52 | margin width 2/|w| =  3.86 | points on or inside the margin = 160 | train acc 0.840 | test acc 0.842
+  C = 100.00: |w| =  1.48 | margin width 2/|w| =  1.35 | points on or inside the margin =  80 | train acc 0.850 | test acc 0.846
+== only the support vectors matter: delete every point beyond the margin and refit
+  kept 160 of 200 points | test accuracy full 0.842 vs support points only 0.843
+== a linear model cannot separate a ring; a feature map (the kernel idea) can
+  linear SVM on (x1, x2): train accuracy 0.7
+  add the feature x1^2 + x2^2:   train accuracy 1.0
+== scaling matters: the same data with the second feature multiplied by 100 (learning rate lowered to 1e-4 to stay stable)
+  test accuracy unscaled 0.842 | after the 100x feature 0.733 (standardise features before a margin-based model)
+

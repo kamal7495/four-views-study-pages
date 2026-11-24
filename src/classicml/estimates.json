@@ -38,5 +38,9 @@
  "9": {
   "q": "Predict: the boosted model's overall AUC is 0.776. Which slice is weakest, and which input drifted between months 1-12 and 13-24 (PSI rule of thumb: below 0.1 stable, 0.1 to 0.25 watch, above 0.25 investigate)?",
   "a": "Incomes under 28k score AUC 0.603 on only 22 defaults (recall intervals by region are very wide). The debt ratio has a PSI of 0.138 (the watch band); the other inputs are below 0.01."
+ },
+ "10": {
+  "q": "Predict: what a larger C does to the margin width, whether points beyond the margin change the fit, and whether a line can separate a ring.",
+  "a": "A larger C gives a narrower margin and fewer points inside it; points beyond the margin do not matter; a line cannot separate a ring until a feature such as x1^2 + x2^2 is added."
  }
 }

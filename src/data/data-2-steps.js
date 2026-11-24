@@ -234,16 +234,16 @@ def grow(n=2000):
     return len(d)
 t_g, _ = t(grow, 1); t_l, _ = t(lambda: len(pd.DataFrame({"a": [i for i in range(2001)]})), 3)
 print(f"2,000 concats in a loop {t_g*1000:.0f} ms | build a list, make the frame once {t_l*1000:.2f} ms")`}],
- hood:`About 60 ms (loop), 365 ms (apply), 0.17 ms (vectorised) and 0.08 ms (np.dot) for 60,071,712. Concat in a loop took 91 ms against 0.14 ms for building once. A sorted index looked up in 0.011 ms.`,
+ hood:`About 60 ms (loop), 379 ms (apply), 0.16 ms (vectorised) and 0.08 ms (np.dot) for 60,071,712. Concat in a loop took 93 ms against 0.14 ms for building once. A sorted index looked up in 0.012 ms.`,
  run:{cmd:`$ python lab.py speed
-itertuples loop     58.9 ms | apply(axis=1)    366.1 ms | vectorised   0.17 ms | numpy dot   0.07 ms
+itertuples loop     59.3 ms | apply(axis=1)    379.3 ms | vectorised   0.16 ms | numpy dot   0.07 ms
 same answer: 60071712.0 60071712.0 60071712.0 60071712.0
-vectorised is 343x faster than the loop and 2,133x faster than apply(axis=1)
-string method chain 22.8 ms | comparison 4.01 ms
+vectorised is 379x faster than the loop and 2,425x faster than apply(axis=1)
+string method chain 22.7 ms | comparison 4.08 ms
 filter by mask 0.11 ms | lookup by (unsorted) index 0.15 ms | same rows: True
 lookup in a sorted index 0.012 ms
 == growing a DataFrame row by row
-2,000 concats in a loop 92 ms | build a list, make the frame once 0.14 ms`}},
+2,000 concats in a loop 93 ms | build a list, make the frame once 0.14 ms`}},
 
 {title:`Engineer features`,
  what:`Derive date, missing-value, encoding and scaling features from the cleaned file, and test skew and outlier sensitivity.`,
@@ -398,5 +398,49 @@ one .loc assignment -> b is [1, 0, 1]
 modifying a subset leaves the parent alone: parent a = [1, -2, 3] | subset a = [999, 3]
 modifying an extracted column leaves the frame alone: df a = [1, -2, 3] | column a = [42, -2, 3]
 the NumPy array from a column is read-only here: True
-assign returns a new frame; original columns: ['a', 'b'] | new: ['a', 'b', 'c']`}}
+assign returns a new frame; original columns: ['a', 'b'] | new: ['a', 'b', 'c']`}},
+
+{title:`Index by several keys and by time`,
+ what:`Use ufuncs and argsort, group by two keys and unstack, resample and roll a daily series, and compare query() and eval() with masks on 2,000,000 rows. Predict how many rows weekly resampling gives and how many values rolling(7) leaves missing.`,
+ files:[{name:`timeseries.py`,lang:`py`,code:`rng = np.random.default_rng(5)
+print("== ufuncs and sorting")
+x = np.array([3, 1, 2, 5, 4]); print("np.add.accumulate:", np.add.accumulate(x).tolist(), "| np.add.reduce:", int(np.add.reduce(x)), "| argsort:", np.argsort(x).tolist(), "| np.maximum(x, 3):", np.maximum(x, 3).tolist())
+print("== MultiIndex: two keys, then unstack")
+d = make_sales(200_000)
+g = d.groupby(["region", "qty"])["amount"].mean().round(1); print("index levels:", g.index.names, "| rows:", len(g))
+print("one slice, .loc['north']:", g.loc["north"].round(1).to_dict())
+u = g.unstack("qty"); print("unstacked shape:", u.shape, "| east, qty 1 and 5:", u.loc["east", [1, 5]].tolist())
+print("== time series: resample and rolling")
+idx = pd.date_range("2026-01-01", periods=60, freq="D")
+s = pd.Series(rng.integers(80, 120, 60), index=idx)
+w = s.resample("W").sum(); print("60 days resampled to weeks:", len(w), "rows | the first period holds only", int(s[:"2026-01-04"].count()), "days (2026-01-01 is a Thursday) | first full week sum:", int(w.iloc[1]))
+r = s.rolling(7).mean(); print("rolling(7) mean: first value at position", r.index.get_loc(r.first_valid_index()), "| missing at the start:", int(r.isna().sum()))
+print("shift(1) lags a day:", s.shift(1).iloc[1] == s.iloc[0], "| day-over-day change on day 2:", round(float(s.pct_change().iloc[1]), 4))
+print("== query() and eval() against masks")
+def t(f, rep=5):
+    best = 9e9
+    for _ in range(rep):
+        a = time.perf_counter(); r = f(); best = min(best, time.perf_counter() - a)
+    return best, r
+big = make_sales(2_000_000)
+tm, a = t(lambda: len(big[(big["amount"] > 100) & (big["qty"] == 3) & (big["region"] == "east")]))
+tq, b = t(lambda: len(big.query("amount > 100 and qty == 3 and region == 'east'")))
+print(f"2,000,000 rows: boolean mask {tm*1000:.1f} ms | query {tq*1000:.1f} ms | same rows: {a == b} ({a})")
+te, _ = t(lambda: (big["amount"] * big["qty"] + 1).sum()); tv, _ = t(lambda: big.eval("amount * qty + 1").sum())
+print(f"arithmetic: plain {te*1000:.1f} ms | eval {tv*1000:.1f} ms (numexpr is optional and is not installed, so eval brings no gain here)")`}],
+ hood:`add.accumulate gave [3, 4, 6, 11, 15] and argsort [1, 2, 0, 4, 3]. Grouping by region and qty gave a 20-row MultiIndex that unstacked to a 4 by 5 table. 60 days became 9 weekly rows (the first period held only 4 days) and rolling(7) left 6 missing values at the start. query took 18.5 ms against 45.0 ms for the mask on the same 40,554 rows; eval gave no gain without numexpr.`,
+ run:{cmd:`$ python lab.py timeseries
+== ufuncs and sorting
+np.add.accumulate: [3, 4, 6, 11, 15] | np.add.reduce: 15 | argsort: [1, 2, 0, 4, 3] | np.maximum(x, 3): [3, 3, 3, 5, 4]
+== MultiIndex: two keys, then unstack
+index levels: ['region', 'qty'] | rows: 20
+one slice, .loc['north']: {1: 100.0, 2: 100.5, 3: 101.0, 4: 100.1, 5: 99.7}
+unstacked shape: (4, 5) | east, qty 1 and 5: [100.9, 98.7]
+== time series: resample and rolling
+60 days resampled to weeks: 9 rows | the first period holds only 4 days (2026-01-01 is a Thursday) | first full week sum: 686
+rolling(7) mean: first value at position 6 | missing at the start: 6
+shift(1) lags a day: True | day-over-day change on day 2: 0.0566
+== query() and eval() against masks
+2,000,000 rows: boolean mask 45.0 ms | query 18.5 ms | same rows: True (40554)
+arithmetic: plain 1.8 ms | eval 3.5 ms (numexpr is optional and is not installed, so eval brings no gain here)`}}
 ];
