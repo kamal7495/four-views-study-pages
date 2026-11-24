@@ -1,0 +1,17 @@
+{
+ "full fine-tune, loss on answers only": {
+  "em": 277,
+  "n": 300,
+  "val": 4.165817654132843
+ },
+ "full fine-tune, loss on every token": {
+  "em": 247,
+  "n": 300,
+  "val": 3.854878556728363
+ },
+ "answers only + 50% Shakespeare replay": {
+  "em": 73,
+  "n": 300,
+  "val": 1.8699918776750564
+ }
+}

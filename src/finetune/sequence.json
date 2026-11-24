@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "title": "From curated data to a served adapter",
+  "subtitle": "One fine-tuning release, end to end: data, masked training of a LoRA adapter, a gate on held-out data, registration against an exact base model, routed serving and rollback. Counts follow the lab's toy character model; names and wording are illustrative.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "build", "name": "Build" },
+    { "id": "run", "name": "Run" }
+  ],
+  "participants": [
+    { "id": "eng", "name": "Engineer", "role": "owns the tuning job", "kind": "person", "zone": "build" },
+    { "id": "data", "name": "Data store", "role": "curated examples", "kind": "service", "zone": "build" },
+    { "id": "trainer", "name": "Trainer", "role": "LoRA job", "kind": "server", "zone": "build" },
+    { "id": "registry", "name": "Registry", "role": "adapter + base hash", "kind": "service", "zone": "run" },
+    { "id": "gateway", "name": "Serving gateway", "role": "base + adapters", "kind": "app", "zone": "run" }
+  ],
+  "channels": [
+    { "id": "data", "name": "Data", "color": "blue" },
+    { "id": "train", "name": "Training and eval", "color": "green" },
+    { "id": "ship", "name": "Release", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "eng", "to": "data", "channel": "data",
+      "payload": "curate examples",
+      "title": "Start with data you would be happy to see repeated back",
+      "wire": "1,600 examples of  up: <word>\\n<WORD>\\n   (held-out test words are never in this set)\nchecks: deduplicate, scan for personal data and licences, hold out a test set before any training",
+      "why": "The model learns whatever the data does, including its mistakes: in the lab 30% wrong answers cut exact match from 81.7% to 37.0%. Quality and a clean held-out set come before any training run.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is the test set carved out before training starts?",
+        "options": [
+          { "text": "So the final score is measured on examples the model could not have memorised", "correct": true, "why": "Right. With 100 examples the lab model got 95% on its training words and 1% on new ones; only held-out data shows the difference." },
+          { "text": "Because training needs a smaller data set", "why": "Size is not the reason; the test set is for honest measurement." },
+          { "text": "So the trainer can train faster", "why": "Speed does not depend on the held-out set." }
+        ]
+      }
+    },
+    {
+      "from": "data", "to": "trainer", "channel": "data",
+      "payload": "formatted, masked",
+      "title": "Format the examples and mask the prompt",
+      "wire": "stream: up: sweet\\nSWEET\\nup: gloves\\nGLOVES\\n ...\nloss mask: 0 on 'up: sweet\\n', 1 on 'SWEET\\n'",
+      "why": "Training only on the answer characters, with a ((loss mask)) of 0 on the prompt, made the same job reach 92.3% exact match in the lab against 82.3% when the loss covered every token. Use the model's own chat template, so the format at training and serving time is identical."
+    },
+    {
+      "from": "trainer", "to": "trainer", "channel": "train",
+      "payload": "LoRA, r=16",
+      "title": "Train a small adapter on a frozen base",
+      "wire": "freeze 211,777 base parameters; add A (r x in) and B (out x r), B = 0, to q and v\ntrainable: 40,960 parameters (19.3%); lr 2e-3; 600 steps; seed fixed\nbefore step 1: output identical to the base model",
+      "why": "Only A and B of the ((LoRA)) adapter are trained and stored. Starting B at zero means the adapted model begins exactly as the base model, so training moves away from a known good point.",
+      "check": {
+        "type": "choice",
+        "prompt": "In the lab, LoRA with rank 1 reached 0.0% exact match and rank 16 reached 81.7%. What does that say?",
+        "options": [
+          { "text": "The adapter must be big enough for the change you need; rank is a tuned setting, not a constant", "correct": true, "why": "Right. This model is tiny (hidden size 64), so a low rank has little room; ranks that work for large models are not a rule here." },
+          { "text": "LoRA does not work", "why": "It worked at rank 16 and with all linear layers at rank 4 (83.3%)." },
+          { "text": "Rank has no effect", "why": "The three ranks gave 0.0%, 24.3% and 81.7%." }
+        ]
+      }
+    },
+    {
+      "from": "trainer", "to": "eng", "channel": "train",
+      "payload": "held-out eval",
+      "title": "Evaluate on held-out data, across seeds, and on general traffic",
+      "wire": "task: exact match on 300 held-out words, repeated for several seeds, with an interval\ngeneral: loss on the original task (Shakespeare validation) with the adapter on and off\ngate written before the numbers",
+      "why": "A tuned model is checked on two things: whether it learned the task and whether it still does what it did before. In the lab the tuned models forgot the original text (loss from 1.83 to over 4) unless the adapter was switched off.",
+      "check": {
+        "type": "choice",
+        "prompt": "The tuned model scores 82% on the new task. What else must the gate look at?",
+        "options": [
+          { "text": "General behaviour with the adapter on and off, and variance across seeds", "correct": true, "why": "Right. A win on the new task can hide forgetting, and a single seed can hide variance." },
+          { "text": "Nothing: 82% is above the target", "why": "A point estimate on one task and one run is not enough; check intervals, regression and seeds." },
+          { "text": "Only the training loss curve", "why": "Training loss measures fit to the training data, not generalisation or forgetting." }
+        ]
+      }
+    },
+    {
+      "from": "eng", "to": "registry", "channel": "ship",
+      "payload": "adapter + base hash",
+      "title": "Register the adapter against the exact base it was trained on",
+      "wire": "adapter: 163,840 bytes (19% of the 847,108-byte base), rank 16, targets q v\nbase: sha256 of the base weights  (the adapter is only valid for this one)\neval report, data version, seed, code commit",
+      "why": "An adapter is a delta on one specific set of weights. In the lab the same adapter on a different base with the same architecture lost its skill. Pin the base by hash, and record data, code and results with it."
+    },
+    {
+      "from": "registry", "to": "gateway", "channel": "ship",
+      "payload": "load + route",
+      "title": "The gateway keeps one base and routes by task",
+      "wire": "one base in memory; adapter 'up' and adapter 'rot' loaded as small slots\nrequest task=up -> adapter up | task=rot -> adapter rot | anything else -> adapters off (base behaviour)",
+      "why": "Routing keeps general traffic on the untouched base, which solved the forgetting problem in the lab, and storing ten adapters costs about 1.6 MB where ten full copies cost about 8.5 MB. Merging an adapter into the weights removes the extra computation for a single-task deployment."
+    },
+    {
+      "from": "gateway", "to": "eng", "channel": "ship",
+      "payload": "monitor, roll back",
+      "title": "Monitor the signals that matter and keep the old version to hand",
+      "wire": "metrics: task success on a sampled, human-checked stream, refusal and format-error rates, latency, cost per call\nrollback: switch the route to the previous adapter, or to the base, in one config change",
+      "why": "Quality can drift as inputs change, and every new base model makes the old adapter obsolete. Keep the previous version deployable, and feed every failure back into the training and test data.",
+      "check": {
+        "type": "choice",
+        "prompt": "The provider releases a new base model. What happens to your adapter?",
+        "options": [
+          { "text": "It is tied to the old base and must be retrained and re-evaluated for the new one", "correct": true, "why": "Right. An adapter is a delta on specific weights; plan the retraining cadence into the cost of fine-tuning." },
+          { "text": "It keeps working on any base with the same name", "why": "Not guaranteed; even a changed version of a base can break it." },
+          { "text": "It improves automatically", "why": "Nothing retrains it; you have to do it." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "LoRA", "definition": "Low-rank adaptation: freeze the base weights and train two small matrices A and B whose product is added to selected layers." },
+    { "term": "loss mask", "definition": "A 0 or 1 per token that says whether it counts toward the training loss; usually 1 only on the answer tokens." }
+  ],
+  "closing": [
+    "A fine-tuning release is a data release, a training run, an evaluation and a deployment, each of which has its own way to fail quietly. The gate and the routing are what turn a training run into something you can ship and roll back.",
+    "Everything in the chain is tied to one base model: the adapter, the evaluation and the monitoring all have to be redone when it changes."
+  ]
+}

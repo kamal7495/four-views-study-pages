@@ -1,0 +1,1 @@
+{"finetune-d-08":{"3":"The adapter never trained against the quantisation error of the model that was served","0":"Quantised models cannot be fine-tuned at all, so every result above is nothing but a fluke"}}

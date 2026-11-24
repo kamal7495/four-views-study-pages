@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: the base model has never seen the format 'up: sweet'. What exact-match score does it get on 300 held-out words for the uppercase task and for ROT13, and what does it write after the prompt?",
+  "a": "0 of 300 on both tasks. After 'up: sweet' it just keeps writing Shakespeare-style text ('The the strue the world the st'). Its validation loss on held-out Shakespeare is 1.831 against 4.174 for uniform guessing."
+ },
+ "1": {
+  "q": "Predict: full fine-tuning on 1,600 examples for 600 steps. Which of the three variants (answers only, every token, answers plus 50% Shakespeare replay) scores best on the task, and which keeps the Shakespeare loss closest to the base 1.831?",
+  "a": "Answers only is best on the task (277/300 = 92.3%; every token 82.3%). Both forget badly (Shakespeare loss 4.166 and 3.855). Replay keeps the loss at 1.870 but drops the task to 24.3% in the same 600 steps."
+ },
+ "2": {
+  "q": "Back of the envelope: each attention head's query projection in this model maps 64 inputs to 16 outputs. How many parameters does the layer have, and how many does a rank-16 LoRA adapter add? Then predict which rank in {1, 4, 16} first gets above 50% exact match.",
+  "a": "The layer has 64 x 16 = 1,024 parameters; a rank-16 adapter adds 16 x (64 + 16) = 1,280, more than the layer itself, so on layers this small LoRA saves nothing (it saves when the rank is far below the layer sizes, as in large models). Only rank 16 got above 50% (81.7%); rank 1 scored 0.0% and rank 4 scored 24.3%. Rank 4 on all linear layers scored 83.3%."
+ },
+ "3": {
+  "q": "Predict: does LoRA want a higher or lower learning rate than full fine-tuning? At 1e-4, roughly what does each score?",
+  "a": "Higher. At 1e-4 full fine-tuning reached 31.7% and LoRA 0.0%; LoRA needed about 3e-3 (84.3%) while full tuning was best at 3e-4 to 1e-3 (92.3% to 93.3%). Full tuning's Shakespeare loss reached 6.39 at 3e-3, worse than uniform guessing."
+ },
+ "4": {
+  "q": "Predict: with 100 training examples, what is the exact match on the training words and on 300 held-out words? And what does 30% label noise do to the 1,600-example result?",
+  "a": "About 95.0% on training words against 1.0% on new words (memorising). With 1,600 clean examples the two are 84.3% and 81.7%. At 30% wrong answers held-out exact match fell from 81.7% to 37.0%."
+ },
+ "5": {
+  "q": "Back of the envelope: 786,432 bytes of fp32 linear weights stored in 4-bit blocks of 64 with one fp16 scale per block. Roughly how many bytes, and how much does exact match cost when the adapter is trained on that base?",
+  "a": "4 bits is an eighth of 32 bits: 786,432 / 8 = 98,304 bytes for the weights, plus 3,072 fp16 scales (6,144 bytes), 104,448 bytes in all, 7.5 times smaller. Exact match fell from 81.7% to 77.0%, with the same 40,960 trainable parameters."
+ },
+ "6": {
+  "q": "Back of the envelope: full fine-tuning of 7 billion parameters in mixed precision needs weights (2 bytes), gradients (2), Adam moments (8) and an fp32 master copy (4) per parameter. How many gigabytes? What does LoRA at rank 16 on all linear layers need?",
+  "a": "(2 + 2 + 8 + 4) x 7e9 = 112 GB before activations. LoRA keeps the 14 GB 16-bit base plus state for about 40 million trainable parameters, about 14.6 GB; a 4-bit base brings it to about 4.4 GB. These use an assumed architecture."
+ },
+ "7": {
+  "q": "Predict: three seeds of the same LoRA run. How far apart could the best and worst held-out scores be, and what is the mean?",
+  "a": "81.7%, 73.0% and 73.0%: a spread of 8.7 points, mean 75.9%, pooled 95% interval 73.0% to 78.6%. Full fine-tuning gave 92.3%, 92.0% and 90.0%."
+ },
+ "8": {
+  "q": "Predict: an 'up' adapter on a shared base. What does it score on the 'rot' task, and what is the Shakespeare loss with the adapters switched off?",
+  "a": "0.0% on 'rot' (the 'rot' adapter scored 36.3% on its own task). With adapters off the loss is exactly the base model's 1.831; with the 'up' adapter on it is 4.057. Each adapter is 163,840 bytes, 19% of the base."
+ },
+ "9": {
+  "q": "Predict: which of the three candidates (merged LoRA, full fine-tune, routed adapter) passes all three gates: lower bound on exact match at least 80%, general loss within 0.30 of the base, every seed at least 80%?",
+  "a": "None. The full fine-tune passes the task and stability gates (lower bound 89.4%, worst seed 90.0%) but its loss rose by 2.48. The merged LoRA fails all three. The routed adapter keeps general loss at +0.00 but its single-seed lower bound is 76.9%. The remedy is more capacity or data, not a looser gate."
+ }
+}

@@ -1,0 +1,80 @@
+{
+  "name": "Fine-Tuning LLMs",
+  "slug": "fine-tuning-llms",
+  "sub": "Fine-tuning for engineers who ship language-model features: when to tune instead of prompting or retrieving, training data and formats, supervised fine-tuning and loss masking, full tuning and forgetting, LoRA and its settings, QLoRA and quantisation, memory arithmetic, data size and noise, seeds, preference tuning, distillation, evaluation gates, serving adapters and cost. Fifteen concepts, a ten-step lab on a small GPT that you train and tune on CPU with PyTorch (LoRA and 4-bit quantisation written from scratch, every number from a recorded run), a release-flow trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F5F3F8; --surface:#FFFFFF; --ink:#1B1626; --muted:#5E566E; --line:#DDD7E8;",
+      "--accent:#6A3FC4; --on-accent:#FFFFFF; --tint:#EBE3FA; --tag:#52309C;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#16121F; --code-head:#201A2E; --code-ink:#ECE7F5; --code-dim:#A89FBC;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8B829C; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#100D18; --surface:#181424; --ink:#EDE8F6; --muted:#ABA2BE; --line:#2E2840;",
+      "--accent:#B79BF2; --on-accent:#1E0E44; --tint:#2A1F47; --tag:#CDB8F7;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#09070E; --code-head:#120F1B;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fifteen concepts from the decision to tune to governance: when to tune, data and formats, SFT and loss masks, forgetting, LoRA and its settings, QLoRA, memory math, data size, seeds, preference tuning, distillation, evaluation gates, serving and cost. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Fine-tune a small GPT in ten steps and predict each result before you run it: a base model and a task it cannot do, full tuning with a loss mask, LoRA written from scratch, learning-rate sweeps, data size and noise, a 4-bit frozen base, memory and break-even arithmetic, seeds, two adapters on one base and release gates. Everything runs on CPU with PyTorch from the Karpathy lab (src/labs/finetune); the model is tiny (211,777 parameters), so the settings that work here are not recipes for large models.",
+    "quiz": "Twenty questions on when to tune, data, loss masks, forgetting, LoRA, QLoRA, memory, data size, seeds, preference tuning, gates and serving. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: a loss on the prompt, catastrophic forgetting, a rank that is too small, a learning rate that is too low, memorised examples, noisy labels, an adapter on the wrong base, quantising after the merge, a single seed and a suite that tests only the new task."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Tune the model",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to plan, run and ship a fine-tune.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Fine-tuning engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One fine-tuning release: curated data, a masked LoRA training run, a gate on held-out data and general behaviour, registration against a pinned base, routed serving and rollback. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the lead engineer for a tuning project: whether to tune, data, method, learning rate, evaluation, quantisation, serving and retraining. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "Lead engineer, tuning project",
+  "subtitle": "Eight decisions for taking a fine-tuning idea from proposal to a served, evaluated adapter.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "Your company runs a customer support assistant on a hosted model. Quality is acceptable but answers are sometimes off-brand, and a long prompt is paid for on every call. A proposal to fine-tune an open 7-billion-parameter model has reached your desk.",
+      "You have one 24 GB GPU, 300 reviewed example replies, an export of 40,000 old tickets of mixed quality, and a golden evaluation set for the current assistant."
+    ],
+    "role": {
+      "title": "You are the lead engineer",
+      "description": "You decide whether to tune at all, on which data and with which method, how it is evaluated, and how it is served and maintained."
+    },
+    "goal": "Ship a tuned model only if it beats the measured baseline on held-out data, keeps its old abilities, fits the budget and can be rolled back."
+  },
+  "questions": [
+    {
+      "id": "whether",
+      "situation": "Kick-off. A support assistant answers questions about a product with weekly changing pricing and a house style for replies. Customers complain that answers are sometimes wrong about prices and sometimes off-brand. Someone says: 'Let's fine-tune.'",
+      "prompt": "What do you do first?",
+      "options": [
+        {
+          "text": "Fine-tune on the price list every week so that the new prices are stored inside the model",
+          "tempting": "It sounds like the thorough fix.",
+          "why": "Facts in weights go stale, cannot be cited and are hard to remove; retrieval gives current, citable numbers.",
+          "trap": true
+        },
+        {
+          "text": "Rewrite the system prompt with more rules and skip any measurement of the results",
+          "tempting": "Prompts are cheap to change.",
+          "why": "Prompt work is the right first step, but without a measured baseline you cannot tell whether it fixed anything."
+        },
+        {
+          "text": "Measure prompting plus retrieval on a golden set; tune only for a remaining style gap",
+          "correct": true,
+          "why": "Prices are changing facts and belong in retrieval; style is a behaviour that tuning can help. A measured baseline shows which gap is which and whether tuning is worth its cost."
+        },
+        {
+          "text": "Wait for a bigger model to be released and use it for every request that comes in",
+          "tempting": "Someone else solves the problem.",
+          "why": "A bigger model may help but costs more, and it does not fix stale prices without retrieval."
+        }
+      ],
+      "takeaway": "Measure prompting and retrieval first; tune for behaviour gaps that remain, not for changing facts."
+    },
+    {
+      "id": "data",
+      "situation": "You have two data sources for style tuning: 300 replies written and reviewed by senior agents, and 40,000 past replies exported from the ticket system, some written by interns, some auto-generated.",
+      "prompt": "Which do you train on first?",
+      "options": [
+        {
+          "text": "Train on the 300 reviewed replies with a held-out test set, then grow with review",
+          "correct": true,
+          "why": "Label quality dominates: 30% wrong answers cut the lab's held-out exact match from 81.7% to 37.0%. Start small and clean, and grow while the held-out metric improves."
+        },
+        {
+          "text": "Train on all 40,000, because volume smooths out the mistakes in individual replies",
+          "tempting": "More data usually helps.",
+          "why": "Noise in the labels does not average out; the model learns the mistakes and the inconsistency.",
+          "trap": true
+        },
+        {
+          "text": "Mix both together in equal parts, to keep the cost of reviewing the data down",
+          "tempting": "It looks like a balanced compromise.",
+          "why": "Mixing in unreviewed data brings the noise back and makes it hard to see what helped."
+        },
+        {
+          "text": "Use the 40,000, filtered to the oldest agents' replies, on the ground of experience",
+          "tempting": "Experience should mean quality.",
+          "why": "Seniority is not a quality check, and the export still holds inconsistent and outdated replies."
+        }
+      ],
+      "takeaway": "Review a small set first; label quality beats volume, and the test set is held out before training."
+    },
+    {
+      "id": "method",
+      "situation": "The team has one 24 GB GPU and wants to tune a 7-billion-parameter open model. A teammate proposes full fine-tuning in mixed precision.",
+      "prompt": "Which method do you choose?",
+      "options": [
+        {
+          "text": "Full fine-tuning with a very small batch, so that the whole run will fit in the 24 GB",
+          "tempting": "Batch size sounds like the memory knob.",
+          "why": "Weights, gradients and optimizer state alone are far beyond 24 GB; a small batch does not shrink them.",
+          "trap": true
+        },
+        {
+          "text": "Train a smaller random model from scratch on the 300 example replies instead",
+          "tempting": "A smaller model needs less memory.",
+          "why": "From-scratch training on a few hundred examples cannot give general language ability."
+        },
+        {
+          "text": "Skip tuning and ask the provider for a bigger GPU allocation for next quarter",
+          "tempting": "Hardware would remove the problem.",
+          "why": "Waiting is possible, but the adapter route needs no new hardware and lets you measure the gain now."
+        },
+        {
+          "text": "LoRA on a 4-bit base (QLoRA-style), accepting a small quality cost, then evaluate",
+          "correct": true,
+          "why": "Full mixed-precision tuning needs about 112 GB before activations; a 4-bit base with an adapter needs about 4.4 GB. In the lab the 4-bit base cost about five points (77.0% against 81.7%)."
+        }
+      ],
+      "takeaway": "Match the method to the memory budget: adapters on a quantised base fit where full tuning cannot."
+    },
+    {
+      "id": "rate",
+      "situation": "The first LoRA run, copied from a blog post for a different model, ends with a falling loss but scores 0% on the held-out set. The learning rate was 1e-4.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Train ten times as many steps at 1e-4, since the loss is still going down fine",
+          "tempting": "The loss curve looks healthy.",
+          "why": "More steps at a far-too-low rate burn compute and may still leave the task unlearned.",
+          "trap": true
+        },
+        {
+          "text": "Sweep the learning rate and rank on held-out data; LoRA often needs a higher rate",
+          "correct": true,
+          "why": "In the lab LoRA scored 0.0% at 1e-4 and 84.3% at 3e-3, while full tuning needed about ten times less. A falling training loss did not show the task was unlearned."
+        },
+        {
+          "text": "Conclude that LoRA does not work for this task, and switch to full tuning instead",
+          "tempting": "A clean alternative is available.",
+          "why": "One setting failing is not evidence about the method; the adapter worked at a higher rate."
+        },
+        {
+          "text": "Increase the dataset tenfold, since the model must be short of training data now",
+          "tempting": "More data is the usual remedy.",
+          "why": "Data was not the limit here; the rate left the task unlearned even with 1,600 examples."
+        }
+      ],
+      "takeaway": "Treat rank and learning rate as settings to sweep on held-out data, not values to copy."
+    },
+    {
+      "id": "eval",
+      "situation": "The tuned adapter scores 82% on the new task on one run. The product owner wants to ship. A regression test suite exists for the old assistant behaviour, but it has not been run on the tuned model.",
+      "prompt": "What do you require before shipping?",
+      "options": [
+        {
+          "text": "Nothing more, because 82% is above the target that the team had agreed on for the task",
+          "tempting": "The number clears the bar.",
+          "why": "A single run on the new task alone cannot show variance or forgetting.",
+          "trap": true
+        },
+        {
+          "text": "A second run with the same seed to confirm the 82% figure that was reported",
+          "tempting": "Reproducing the number feels like confirmation.",
+          "why": "A repeat with the same seed returns the same number; it adds no information about variance."
+        },
+        {
+          "text": "A review of the training loss curve by the owner of the project before release",
+          "tempting": "Curves are easy to read.",
+          "why": "The loss shows fit to the training data, not generalisation, forgetting or variance."
+        },
+        {
+          "text": "Several seeds, the old regression suite with adapter on and off, and gates set first",
+          "correct": true,
+          "why": "The lab's three LoRA seeds scored 81.7%, 73.0% and 73.0%, and the tuned model's general loss rose from 1.831 to 4.057 with the adapter on. One run and one task hide both."
+        }
+      ],
+      "takeaway": "Evaluate on held-out data, across seeds, and on old behaviour with the adapter on and off."
+    },
+    {
+      "id": "quant",
+      "situation": "To save serving cost the team merges the trained adapter into the weights and quantises the whole model to 4 bits in a final export step. A quick sample of outputs looks fine.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Ship the export, since a quick sample of outputs looks fine to the team reviewing it",
+          "tempting": "The samples are green.",
+          "why": "A handful of samples cannot show a forty-point loss on held-out words.",
+          "trap": true
+        },
+        {
+          "text": "Quantise to 2 bits instead, since a smaller model must be cheaper to serve at scale",
+          "tempting": "Smaller models cost less.",
+          "why": "Lower precision adds more error and the cost saving may not justify the quality loss."
+        },
+        {
+          "text": "Evaluate the exported model on held-out data; consider tuning on the quantised base",
+          "correct": true,
+          "why": "In the lab merge-then-quantise fell from 81.7% to 37.0%, while training on the 4-bit base reached 77.0%. You must measure the model you ship."
+        },
+        {
+          "text": "Skip quantisation and serve the fp32 model without checking what it will cost",
+          "tempting": "It is the safest-sounding path.",
+          "why": "It may be fine, but you would not know the cost-quality trade-off you gave up."
+        }
+      ],
+      "takeaway": "Evaluate the exact artefact you serve; quantise before tuning if you can."
+    },
+    {
+      "id": "serve",
+      "situation": "Three teams want adapters for invoice parsing, ticket summaries and email drafts. The platform team asks how to serve them, and the base model vendor will release a new version next quarter.",
+      "prompt": "How do you design serving?",
+      "options": [
+        {
+          "text": "Merge all three adapters into one model so that every request gets all of the skills",
+          "tempting": "One model is simpler to run.",
+          "why": "Merging different tasks into one set of weights can make them interfere, and it removes your ability to switch one off.",
+          "trap": true
+        },
+        {
+          "text": "One pinned base, adapters routed by task, a registry with the base hash, a rollback",
+          "correct": true,
+          "why": "In the lab each adapter was 19% of the base, ten adapters took about a fifth of ten full copies, and an adapter on a different base scored 0.0%. Pin and register to survive base changes."
+        },
+        {
+          "text": "Serve the adapters on whichever newest base the vendor releases next quarter",
+          "tempting": "The newest base should be the best.",
+          "why": "An adapter is tied to the weights it was trained on; a new base needs retraining and evaluation first."
+        },
+        {
+          "text": "Run three separate full copies of the model, one for each team, with no sharing",
+          "tempting": "Complete isolation is easy to reason about.",
+          "why": "It works but costs about five times the storage, and each copy needs its own upgrade and rollback."
+        }
+      ],
+      "takeaway": "Pin the base, route adapters by task, record everything in a registry, and keep a rollback."
+    },
+    {
+      "id": "payoff",
+      "situation": "Finance asks whether the tuning project will pay back. The tuned model would replace a 2,500-token prompt that currently runs on about 100,000 calls a month at an assumed 3 USD per million input tokens.",
+      "prompt": "What do you tell them?",
+      "options": [
+        {
+          "text": "Compute it: at that volume the saving misses serving and retraining, so wait",
+          "correct": true,
+          "why": "In the lab's assumed numbers 100,000 calls a month left a net of minus 550 USD a month, while 2,000,000 calls paid back in about a day. Volume, serving and retraining decide it."
+        },
+        {
+          "text": "It always pays back eventually, since a shorter prompt must be cheaper to run",
+          "tempting": "Shorter prompts cost less per call.",
+          "why": "Savings must exceed extra serving, retraining and data costs; at low volume they do not.",
+          "trap": true
+        },
+        {
+          "text": "Tune now anyway, because the technology will certainly be needed in the future",
+          "tempting": "It builds capability in the team.",
+          "why": "Doing the work early adds retraining costs with each new base and no benefit meanwhile."
+        },
+        {
+          "text": "Estimate the saving only, and ignore serving and retraining as small costs",
+          "tempting": "They look small next to the headline number.",
+          "why": "Serving and a retrain every base change are recurring costs that can exceed the saving."
+        }
+      ],
+      "takeaway": "Compute the break-even with volume, serving and retraining before committing."
+    }
+  ],
+  "summary": {
+    "heading": "A tuning project, in eight decisions",
+    "closing": [
+      "You measured the prompting and retrieval baseline first, started with a small reviewed set, matched the method to the memory budget, swept the learning rate, evaluated across seeds and on old behaviour, checked the exact artefact you serve, pinned the base behind routed adapters, and computed the payback.",
+      "The traps were the quick paths (tune for prices, scale up noisy data, shrink the batch, run longer at a bad rate, trust one run, ship the export, merge everything, assume it always pays back) and each failed when it met a measurement."
+    ]
+  }
+}

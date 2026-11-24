@@ -37,3 +37,5 @@ src/labs/mcp/.venv-agent/
 src/labs/mcp/**/__pycache__/
 src/labs/mcp/inspector/
 __pycache__/
+
+src/labs/finetune/ckpt/

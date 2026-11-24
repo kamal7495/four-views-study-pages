@@ -1,0 +1,10 @@
+{
+ "LoRA r=16 on the fp32 base": {
+  "em": 245,
+  "n": 300
+ },
+ "LoRA r=16 on the 4-bit base (QLoRA-style)": {
+  "em": 231,
+  "n": 300
+ }
+}

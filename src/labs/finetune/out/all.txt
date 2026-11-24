@@ -1,0 +1,188 @@
+## base
+base model: 211,777 parameters, character vocabulary 65, trained on TinyShakespeare (1,115,394 characters)
+validation loss on held-out Shakespeare windows: 1.831 nats per character (uniform guessing would be 4.174)
+task words: 8035 training words, 300 held-out test words (never trained on)
+
+task 'up' example: 'up: sweet\n' -> 'SWEET\n'
+task 'rot' example: 'rot: sweet\n' -> 'fjrrg\n'
+
+base model, task 'up', exact match on 300 held-out words: 0/300 = 0.0%
+base model, task 'rot', exact match on 300 held-out words: 0/300 = 0.0%
+what the base model writes after the prompt 'up: sweet\n': 'The the strue the world the st'
+
+## sft
+SFT data: 1600 examples of task 'up', 28850 characters, 39% of them are answer characters (the rest are prompts)
+one training window of 64 characters, answer characters in capitals:
+  ain|TRAIN|up: slily|SLILY|up: rises|RISES|up: key|KEY|up: hits|H
+
+setup                                   steps final loss  exact match Shakes val  seconds
+full fine-tune, loss on answers only      600      0.291 277/300 = 92.3%      4.166       11
+full fine-tune, loss on every token       600      0.872 247/300 = 82.3%      3.855       11
+answers only + 50% Shakespeare replay     600      1.462 73/300 = 24.3%      1.870       11
+base model, no fine-tuning                  -          - 0/300 = 0.0%      1.831
+
+after tuning (answers only, no replay), 'up: sweet\n' -> 'SWEET\n' | a word never seen in training, 'up: forsooth\n' -> 'FORSOOTH\n'
+the same tuned model asked for Shakespeare-style text from the start of a line: 'SEN\nSTIL\nTED\nTED\nTED\nTED\nTED\nTED\nTED\nTED'
+
+## lora
+base model: 211,777 parameters. LoRA freezes all of them and adds W + (alpha/r) * B @ A to chosen linear layers (A: r x in, B: out x r, B starts at zero)
+before training, max |logit difference| between the adapted model and the base model: 0.0e+00 (B is zero)
+
+setup                  trainable of model  exact match Shakes val  seconds
+LoRA r=1, q and v          2,560    1.21% 0/300 = 0.0%      4.578       12
+LoRA r=4, q and v         10,240    4.84% 73/300 = 24.3%      4.714       11
+LoRA r=16, q and v        40,960   19.34% 245/300 = 81.7%      4.057       11
+LoRA r=4, all linear      27,648   13.06% 250/300 = 83.3%      4.278       14
+full fine-tune (step 2)   211,777  100.00% 277/300 = 92.3%      4.166
+
+after merging the adapter into the weights: max |logit difference| 3.2e-05, parameters back to 211,777, no extra layers at inference
+merged model exact match: 73/300 = 24.3%
+
+## lrate
+learning-rate sweep, 1600 examples, 600 steps, base Shakespeare validation loss 1.831
+
+full fine-tune         lr  final loss  exact match  Shakes val
+                     3e-05       2.057         0.3%       3.253
+                     1e-04       0.732        31.7%       3.689
+                     3e-04       0.291        92.3%       4.166
+                     1e-03       0.270        93.3%       5.830
+                     3e-03       0.285        90.3%       6.387
+
+LoRA r=16, q and v     lr  final loss  exact match  Shakes val
+                     1e-04       2.497         0.0%       4.841
+                     3e-04       1.762         1.0%       3.818
+                     1e-03       0.624        50.0%       3.739
+                     3e-03       0.410        84.3%       4.329
+                     1e-02       0.401        83.0%       5.278
+
+## data
+LoRA r=16 on q and v, 600 steps, lr 2e-03. Test = 300 held-out words; train = up to 300 words that were in the training set
+
+examples  final loss  exact match (test)  exact match (train words)
+      25       0.083     0.0% ( 0.0- 1.3%)    84.0%
+     100       0.319     1.0% ( 0.3- 2.9%)    95.0%
+     400       0.419    54.0% (48.3-59.6%)    89.0%
+    1600       0.461    81.7% (76.9-85.6%)    84.3%
+    6400       0.475    79.0% (74.0-83.2%)    83.0%
+
+1,600 examples, a share of answers replaced by the answer for a different word of the same length:
+label noise  final loss  exact match (test)
+         0%       0.461    81.7%
+        10%       0.772    71.3%
+        30%       1.357    37.0%
+        50%       1.754    15.7%
+
+## quant
+4-bit blockwise quantisation of every linear layer except the output head (block of 64 weights, one fp16 scale per block; simplified uniform levels, not NF4)
+linear layers quantised: 60 | relative weight error per layer: mean 11.8%, worst 14.6%
+linear weight memory: 786,432 bytes in fp32 -> 104,448 bytes packed in 4 bits plus scales (7.5x smaller)
+Shakespeare validation loss: base 1.831 -> quantised 1.863
+
+setup                               exact match Shakes val
+LoRA r=16 on the fp32 base                81.7%      4.057
+LoRA r=16 on the 4-bit base (QLoRA-style)        77.0%      4.379
+trainable parameters are identical in both (40,960); only the frozen base differs
+
+## memory
+== measured on the toy model (fp32 everywhere, Adam) ==
+full fine-tune : weights 847,108 B + gradients 847,108 B + Adam states 1,694,216 B = 3,388,432 B (16 bytes per parameter)
+LoRA r=16 q,v  : frozen weights 847,108 B + trainable 40,960 params x 16 B = 1,502,468 B (44% of full fine-tune)
+
+== arithmetic for a 7-billion-parameter model, ASSUMED architecture (32 layers, hidden 4096, MLP 11008, 4 attention + 3 MLP matrices per layer) ==
+weights in 16-bit: 14 GB | gradients in 16-bit: 14 GB | Adam moments in 32-bit: 56 GB | fp32 master copy: 28 GB
+full fine-tune, mixed precision: 112 GB before activations
+LoRA r=8  on all linear layers:  20.0 M trainable (0.29% of the model); 16-bit base 14 GB + adapter training state 0.32 GB = 14.3 GB
+LoRA r=16 on all linear layers:  40.0 M trainable (0.57% of the model); 16-bit base 14 GB + adapter training state 0.64 GB = 14.6 GB
+LoRA r=64 on all linear layers: 159.9 M trainable (2.28% of the model); 16-bit base 14 GB + adapter training state 2.56 GB = 16.6 GB
+QLoRA-style r=16: 4-bit base 3.7 GB (incl. fp16 block scales) + adapter state 0.64 GB = 4.4 GB before activations
+activations and the optimizer's temporary buffers come on top and grow with batch size and sequence length; at long sequences they can dominate
+
+== when does fine-tuning pay for itself? ASSUMED numbers, replace with yours ==
+a long prompt of 2500 tokens that the tuned model no longer needs: 2,000,000 calls a month x 2500 tokens x 3.0 USD per million = 15000 USD a month saved
+one-off tuning run 400 USD, extra serving cost 1200 USD a month, 3 retrains a year (new base model or data)
+net saving per month 13700 USD; the one-off tuning cost is recovered in about 1 days
+at 100,000 calls a month instead, the net is -550 USD a month (never pays back)
+
+## seeds
+1600 examples, 600 steps. Same data; only the seed (adapter initialisation and batch order) changes
+
+setup                seed  exact match (test)  exact match (train words)  Shakes val
+LoRA r=16, q and v      0               81.7%                     84.3%       4.057
+LoRA r=16, q and v      1               73.0%                     83.3%       4.107
+LoRA r=16, q and v      2               73.0%                     83.3%       3.927
+full fine-tune          0               92.3%                     97.3%       4.166
+full fine-tune          1               92.0%                     96.3%       4.271
+full fine-tune          2               90.0%                     97.3%       4.315
+LoRA r=16        mean exact match 75.9% (range 73.0% to 81.7% across seeds); pooled 95% interval 73.0% to 78.6%
+full fine-tune   mean exact match 91.4% (range 90.0% to 92.3% across seeds); pooled 95% interval 89.4% to 93.1%
+
+## adapters
+two adapters trained on the same frozen base (tasks 'up' and 'rot' = ROT13)
+  adapter 'up': 64 tensors, 163,840 bytes (19% of the 847,108-byte base)
+  adapter 'rot': 64 tensors, 163,840 bytes (19% of the 847,108-byte base)
+
+exact match on 300 held-out words, one shared base, adapter chosen per request:
+adapter loaded            task up   task rot
+'up' adapter                81.7%       0.0%
+'rot' adapter                0.0%      36.3%
+none                         0.0%       0.0%   (scale 0: adapters switched off)
+
+Shakespeare validation loss with the adapters switched off: 1.831 (base model 1.831): general traffic is untouched
+with the 'up' adapter on: 4.057
+storage for 10 tasks: 1,638,400 bytes as adapters vs 8,471,080 bytes as ten full copies of the model
+
+## gate
+release gates for a tuned model, written before the numbers (all thresholds are choices for this lab):
+  G1 task: lower 95% bound of exact match on held-out words >= 80%
+  G2 general: Shakespeare validation loss may rise by at most 0.30 nats over the base (1.831)
+  G3 stability: every seed must reach exact match >= 80%
+
+LoRA r=16, merged into the base    pooled EM 75.9% (lower bound 73.0%) -> G1 FAIL | worst-case Shakes val 4.107 (+2.28) -> G2 FAIL | worst seed 73.0% -> G3 FAIL
+full fine-tune                     pooled EM 91.4% (lower bound 89.4%) -> G1 PASS | worst-case Shakes val 4.315 (+2.48) -> G2 FAIL | worst seed 90.0% -> G3 PASS
+LoRA r=16 as a swappable adapter   EM 81.7% (lower bound 76.9%) -> G1 FAIL | general route val 1.831 (+0.00) -> G2 PASS | single seed, no G3 evidence
+
+reading: no candidate passes every gate. The full fine-tune meets the task gates but forgets the original text (G2). The adapter protects general traffic when it is routed per task, but its task score is not yet high enough (G1) and three seeds averaged 75.9% for the merged variant. The next step is more capacity or data for the adapter (for example all linear layers, which reached 83.3% at rank 4), then a rerun of the gates, not relaxing them
+
+## debug
+## d01  loss computed on the prompt as well
+answers only: 277/300 = 92.3% exact match; every token: 247/300 = 82.3% exact match (same data, same steps)
+
+## d02  the tuned model forgot everything else
+Shakespeare validation loss: base 1.831 -> full fine-tune 4.166 (uniform guessing is 4.174)
+
+## d03  the adapter rank is too small
+  LoRA r=1, q and v    0/300 = 0.0%
+  LoRA r=4, q and v    73/300 = 24.3%
+  LoRA r=16, q and v   245/300 = 81.7%
+
+## d04  the learning rate was copied from a different setup
+  full fine-tune lr 0.0003  exact match  92.3%  Shakes val 4.166
+  full fine-tune lr 0.001   exact match  93.3%  Shakes val 5.830
+  full fine-tune lr 0.003   exact match  90.3%  Shakes val 6.387
+
+## d05  too few examples
+     25 examples: exact match on new words   0.0%, on training words  84.0%
+    100 examples: exact match on new words   1.0%, on training words  95.0%
+    400 examples: exact match on new words  54.0%, on training words  89.0%
+   1600 examples: exact match on new words  81.7%, on training words  84.3%
+
+## d06  noisy labels
+    0% wrong answers: exact match  81.7%
+   10% wrong answers: exact match  71.3%
+   30% wrong answers: exact match  37.0%
+   50% wrong answers: exact match  15.7%
+
+## d07  an adapter used on the wrong base model
+  adapter on the base it was trained on: 245/300 = 81.7%
+  the same adapter on a different base (same architecture, other weights): 0/300 = 0.0%
+
+## d08  fine-tuned on a base that was then quantised
+  4-bit base with no tuning: 0/300 = 0.0%; LoRA trained on the 4-bit base (step 6): 231/300 = 77.0%
+  adapter merged into the weights and then quantised to 4 bits: 111/300 = 37.0% (quantising after the merge, with no adapter-aware training)
+
+## d09  one seed reported as the result
+  LoRA r=16, three seeds: 81.7%, 73.0%, 73.0%
+
+## d10  a tuned model is checked only on its own task
+  with the 'up' adapter on: exact match on task 'up' 81.7%, general Shakespeare loss 4.057; with the adapters off: loss 1.831 (base 1.831)
+  a test suite that only runs the new task would report a clear win and miss the 2.23 nat rise in general loss

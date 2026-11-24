@@ -1,0 +1,22 @@
+{
+ "LoRA r=1, q and v": {
+  "em": 0,
+  "n": 300,
+  "params": 2560
+ },
+ "LoRA r=4, q and v": {
+  "em": 73,
+  "n": 300,
+  "params": 10240
+ },
+ "LoRA r=16, q and v": {
+  "em": 245,
+  "n": 300,
+  "params": 40960
+ },
+ "LoRA r=4, all linear": {
+  "em": 250,
+  "n": 300,
+  "params": 27648
+ }
+}
