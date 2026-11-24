@@ -76,5 +76,12 @@
       "heading": "Flow",
       "lead": "One margin call survives a lost response, a retry, a relay crash and a duplicate delivery, and the counterparty is still called and credited once. Every step matches the lab. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "System Design Primer",
+      "url": "https://github.com/donnemartin/system-design-primer",
+      "note": "free study guide, CC BY 4.0"
+    }
   ]
 }

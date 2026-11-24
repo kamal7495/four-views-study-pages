@@ -76,5 +76,17 @@
       "heading": "Flow",
       "lead": "One training step of a nanoGPT-style model: embeddings, pre-norm attention and MLP blocks, cross-entropy, the backward pass, clipping, AdamW and zero_grad, with shapes at each stage. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Neural Networks: Zero to Hero",
+      "url": "https://karpathy.ai/zero-to-hero.html",
+      "note": "the video course"
+    },
+    {
+      "label": "Dive into Deep Learning",
+      "url": "https://d2l.ai/",
+      "note": "attention, optimisation and regularisation chapters"
+    }
   ]
 }

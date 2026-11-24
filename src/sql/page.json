@@ -76,5 +76,17 @@
       "heading": "Flow",
       "lead": "One row seen by two sessions under MVCC: a snapshot, a new row version, commit, a serialization failure and cleanup by VACUUM. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "The Internals of PostgreSQL",
+      "url": "https://www.interdb.jp/pg/",
+      "note": "free online book"
+    },
+    {
+      "label": "PostgreSQL 17 documentation",
+      "url": "https://www.postgresql.org/docs/17/",
+      "note": "official"
+    }
   ]
 }

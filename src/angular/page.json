@@ -67,5 +67,32 @@
       "heading": "Flow",
       "lead": "One click, message by message: router matching and guards, component input binding, signals, HttpClient with interceptors, the dev proxy and the Spring API, then a zoneless re-render. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Angular versions and support",
+      "url": "https://angular.dev/reference/versions",
+      "note": "Node and TypeScript ranges"
+    },
+    {
+      "label": "linkedSignal",
+      "url": "https://angular.dev/guide/signals/linked-signal",
+      "note": ""
+    },
+    {
+      "label": "httpResource",
+      "url": "https://angular.dev/guide/http/http-resource",
+      "note": ""
+    },
+    {
+      "label": "Signal Forms",
+      "url": "https://angular.dev/guide/forms/signals/overview",
+      "note": ""
+    },
+    {
+      "label": "Zoneless change detection",
+      "url": "https://angular.dev/guide/zoneless",
+      "note": ""
+    }
   ]
 }

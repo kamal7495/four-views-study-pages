@@ -83,6 +83,7 @@ ol.steps li::marker{font-family:var(--font-mono);color:var(--tag)}
 .textfig .tx{padding:12px 14px;line-height:1.65;white-space:normal;max-width:66ch}
 
 .chips{display:flex;gap:8px;overflow-x:auto;padding-block:4px 14px;scrollbar-width:thin}
+.further{margin:28px 0 8px;padding:16px 18px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.further h3{margin:0 0 8px;font-size:15px}.further ul{margin:0;padding-left:20px}.further li{margin:6px 0}.further a{color:var(--accent);overflow-wrap:anywhere}.further .note{color:var(--muted);font-size:13px}
 .chip{flex:0 0 auto;font:500 13px var(--font-mono);padding:8px 13px;min-height:40px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;cursor:pointer}
 .chip.seen{border-color:var(--accent)}
 .chip.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -3651,7 +3652,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
 (function(){
 "use strict";
 var VIEWS=["learn","build","flow","decide","quiz","debug"];
-var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Twelve concepts from what FastAPI is to running it in production: typed parameters, models and response models, dependencies, async against def, background tasks and the lifespan, middleware, streaming, testing, workers and configuration. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.","build":"Run a FastAPI service and probe it in nine steps, predicting each result first: typed parameters and the generated docs, Pydantic models and response_model, dependencies and overrides, def against async def (including a blocked event loop), background tasks and the lifespan, middleware and exception handlers, streaming, TestClient and two workers with per-process state. The service is src/labs/fastapi/tasks_app.py on uvicorn, installed with your approval (fastapi 0.165.0, uvicorn 0.54.0, httpx 0.28.1, pydantic 2.14.4).","quiz":"Twenty questions on typed parameters, models, dependencies, async and blocking, background tasks, lifespan, middleware, streaming, testing, workers and configuration. Pick an answer to see why.","debug":"Ten failures reproduced against the service: a blocked event loop, a leaked password, a per-process counter, a test that needs a database, a buffered stream, an untraceable request, an unbounded limit, a lost background task, a pool opened at import time and inconsistent error shapes."},"learnButton":"Run the service","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the failures","verdicts":["Ready to build, test and run FastAPI services.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn and the Lab, then retry."],"ranks":["FastAPI engineer","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct."};
+var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Twelve concepts from what FastAPI is to running it in production: typed parameters, models and response models, dependencies, async against def, background tasks and the lifespan, middleware, streaming, testing, workers and configuration. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.","build":"Run a FastAPI service and probe it in nine steps, predicting each result first: typed parameters and the generated docs, Pydantic models and response_model, dependencies and overrides, def against async def (including a blocked event loop), background tasks and the lifespan, middleware and exception handlers, streaming, TestClient and two workers with per-process state. The service is src/labs/fastapi/tasks_app.py on uvicorn, installed with your approval (fastapi 0.165.0, uvicorn 0.54.0, httpx 0.28.1, pydantic 2.14.4).","quiz":"Twenty questions on typed parameters, models, dependencies, async and blocking, background tasks, lifespan, middleware, streaming, testing, workers and configuration. Pick an answer to see why.","debug":"Ten failures reproduced against the service: a blocked event loop, a leaked password, a per-process counter, a test that needs a database, a buffered stream, an untraceable request, an unbounded limit, a lost background task, a pool opened at import time and inconsistent error shapes."},"learnButton":"Run the service","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the failures","verdicts":["Ready to build, test and run FastAPI services.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn and the Lab, then retry."],"ranks":["FastAPI engineer","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct.","further":[{"label":"FastAPI documentation","url":"https://fastapi.tiangolo.com/","note":"official"}]};
 var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function $(s,r){return (r||document).querySelector(s);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -4481,11 +4482,16 @@ function conceptHTML(c,i){
   if(c.say)h+='<div class="say"><span class="tag">'+esc(CFG.tags.say)+'</span>'+inl(c.say)+'</div>';
   return h+'</article>';
 }
+function furtherHTML(){
+  var f=CFG.further||[];if(!f.length)return '';
+  return '<section class="further" aria-label="Further reading"><h3>Further reading</h3><ul>'+f.map(function(x){return '<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.label)+'</a>'+(x.note?' <span class="note">'+esc(x.note)+'</span>':'')+'</li>';}).join('')+'</ul></section>';
+}
 function renderLearn(){
   var el=$('#v-learn');
   el.innerHTML='<header class="sec-head"><h2>Learn</h2><p class="lead">'+esc(CFG.leads.learn)+'</p></header>'+
    '<nav class="chips" aria-label="Jump to a concept">'+CONCEPTS.map(function(c){return '<button class="chip" data-jump="'+c.id+'">'+esc(c.short)+'</button>';}).join('')+'</nav>'+
    CONCEPTS.map(conceptHTML).join('')+
+   furtherHTML()+
    '<div class="row"><a class="btn primary" href="#build">'+esc(CFG.learnButton)+'</a></div>';
   if(el._b)return;el._b=1;
   el.addEventListener('click',function(e){

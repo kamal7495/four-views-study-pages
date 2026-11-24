@@ -67,5 +67,12 @@
       "heading": "Flow",
       "lead": "One scenario from the lab, message by message: JUnit discovery, Gherkin compiled to pickles, the Spring context, step matching, a custom parameter type, the real HTTP call and the assertions. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Cucumber JVM changelog",
+      "url": "https://github.com/cucumber/cucumber-jvm/blob/main/CHANGELOG.md",
+      "note": "per-release changes"
+    }
   ]
 }

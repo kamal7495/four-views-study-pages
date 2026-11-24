@@ -67,5 +67,12 @@
       "heading": "Flow",
       "lead": "One change through Gerrit, message by message: Change-Id, patchsets, CI and reviewer votes, a rebase and submit. Predict who acts next, or open the full sequence diagram. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Pro Git: rebasing",
+      "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing",
+      "note": "merge vs rebase, the rule, --onto"
+    }
   ]
 }

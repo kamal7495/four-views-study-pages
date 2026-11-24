@@ -67,5 +67,12 @@
       "heading": "Flow",
       "lead": "What happens after kubectl apply, message by message: the API request pipeline, etcd, controllers, the scheduler, the kubelet and the image pull, until the new pod is ready. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Awesome DevOps",
+      "url": "https://github.com/wmariuss/awesome-devops",
+      "note": "curated list"
+    }
   ]
 }

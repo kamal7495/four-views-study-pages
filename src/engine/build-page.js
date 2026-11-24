@@ -63,7 +63,7 @@ function build(dir) {
     mark: cfg.mark || 'code', tags: cfg.tags, leads: cfg.leads, learnButton: cfg.learnButton, buildHeading: cfg.buildHeading,
     hoodTag: cfg.hoodTag || 'Under the hood', terminalCaption: cfg.terminalCaption, debugHeading: cfg.debugHeading, debugKey: debugKey,
     debugPrompt: cfg.debugPrompt, evidenceCaption: cfg.evidenceCaption, quizLink: cfg.quizLink, verdicts: cfg.verdicts, ranks: cfg.ranks,
-    debugWords: cfg.debugWords, quizWord: cfg.quizWord
+    debugWords: cfg.debugWords, quizWord: cfg.quizWord, further: cfg.further || []
   };
   var out = tpl
     .split('{{TITLE}}').join(esc(title))

@@ -76,5 +76,12 @@
       "heading": "Decide",
       "lead": "Your first year as lead architect of the margin platform, in eight decisions. Every option explains itself, and the famous wrong answer is marked. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Awesome architecture",
+      "url": "https://github.com/study8677/awesome-architecture",
+      "note": "curated list"
+    }
   ]
 }

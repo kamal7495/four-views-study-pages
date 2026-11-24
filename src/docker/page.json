@@ -76,5 +76,17 @@
       "heading": "Decide",
       "lead": "Eight decisions as the engineer containerising a service for production: slow builds, a leaked token, a bloated image, memory kills, container networking, state, graceful shutdown and hardening. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Dockerfile build best practices",
+      "url": "https://docs.docker.com/build/building/best-practices/",
+      "note": ""
+    },
+    {
+      "label": "Compose startup order",
+      "url": "https://docs.docker.com/compose/how-tos/startup-order/",
+      "note": "depends_on conditions"
+    }
   ]
 }

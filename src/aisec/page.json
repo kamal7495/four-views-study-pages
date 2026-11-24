@@ -76,5 +76,12 @@
       "heading": "Decide",
       "lead": "Eight decisions as the security lead for an LLM support assistant: threat priorities, groundedness, benchmark claims, injection, data leakage, guardrail thresholds, abuse and a release gate. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "OWASP Top 10 for LLM applications",
+      "url": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "note": ""
+    }
   ]
 }

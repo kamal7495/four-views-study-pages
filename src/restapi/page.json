@@ -76,5 +76,12 @@
       "heading": "Decide",
       "lead": "Eight decisions as the API lead for a payments-adjacent service: retries, pagination, concurrency, authorisation, errors, versioning, limits and contracts. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "RFC 9110: HTTP semantics",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110",
+      "note": "methods, status codes, caching"
+    }
   ]
 }

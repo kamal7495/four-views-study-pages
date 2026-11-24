@@ -67,5 +67,22 @@
       "heading": "Flow",
       "lead": "One POST /orders through a Spring Boot app, message by message: embedded Tomcat, the DispatcherServlet, argument binding and validation, the controller, the transactional service proxy and Postgres, then the response. It follows the bakery order service from the Spring lesson; the Library API from the Lab works the same way. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Spring Boot 4.0 release notes",
+      "url": "https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Release-Notes",
+      "note": "what changed in Boot 4"
+    },
+    {
+      "label": "Spring Boot 4.1 release notes",
+      "url": "https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.1-Release-Notes",
+      "note": "gRPC support, SSRF hardening"
+    },
+    {
+      "label": "API versioning in Spring MVC",
+      "url": "https://docs.spring.io/spring-framework/reference/web/webmvc-versioning.html",
+      "note": "the reference page"
+    }
   ]
 }

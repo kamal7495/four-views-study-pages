@@ -76,5 +76,17 @@
       "heading": "Decide",
       "lead": "Eight decisions as the engineer who owns the data pipeline: joins, missing values, vectorising, leakage, splits, schema changes and copies. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Python Data Science Handbook",
+      "url": "https://jakevdp.github.io/PythonDataScienceHandbook/",
+      "note": "NumPy and pandas chapters"
+    },
+    {
+      "label": "pandas documentation",
+      "url": "https://pandas.pydata.org/docs/",
+      "note": "official"
+    }
   ]
 }

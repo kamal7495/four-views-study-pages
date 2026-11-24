@@ -67,5 +67,12 @@
       "heading": "Flow",
       "lead": "One test, message by message: a fresh browser context, a mocked API answered from Node, auto-waiting actions and retrying assertions. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Playwright release notes",
+      "url": "https://playwright.dev/docs/release-notes",
+      "note": "new APIs and breaking changes by version"
+    }
   ]
 }

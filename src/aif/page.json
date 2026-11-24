@@ -67,5 +67,12 @@
       "heading": "Explore",
       "lead": "Six experiments on the numbers the exam asks about: temperature, top-p, token cost, Provisioned Throughput, and precision against recall. Predict first, then play with the live model. Built with the NthView Explorable view; values are illustrative."
     }
+  ],
+  "further": [
+    {
+      "label": "AWS Certified AI Practitioner",
+      "url": "https://aws.amazon.com/certification/certified-ai-practitioner/",
+      "note": "exam guide"
+    }
   ]
 }

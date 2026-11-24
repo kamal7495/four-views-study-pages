@@ -76,5 +76,12 @@
       "heading": "Decide",
       "lead": "Eight design decisions as lead engineer of an incident agent that can touch production: API, reducers, persistence, approval, idempotency, subgraphs, memory and debugging. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "LangGraph documentation",
+      "url": "https://langchain-ai.github.io/langgraph/",
+      "note": "official"
+    }
   ]
 }

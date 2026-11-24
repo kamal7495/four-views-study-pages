@@ -76,5 +76,12 @@
       "heading": "Decide",
       "lead": "Eight decisions as the engineer taking a FastAPI service to production: blocking calls, secrets in responses, shared state, tests, large exports, tracing, background work and configuration. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "FastAPI documentation",
+      "url": "https://fastapi.tiangolo.com/",
+      "note": "official"
+    }
   ]
 }

@@ -76,5 +76,12 @@
       "heading": "Flow",
       "lead": "Dijkstra from USD to SGD, one pop at a time, with the PriorityQueue contents after each step and the stale entry that is skipped. The counts match the lab: 7 pops, 1 stale, 7 relaxations. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "cp-algorithms",
+      "url": "https://cp-algorithms.com/",
+      "note": "algorithms and data structures"
+    }
   ]
 }

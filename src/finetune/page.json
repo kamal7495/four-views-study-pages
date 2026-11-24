@@ -76,5 +76,22 @@
       "heading": "Decide",
       "lead": "Eight decisions as the lead engineer for a tuning project: whether to tune, data, method, learning rate, evaluation, quantisation, serving and retraining. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "PEFT documentation",
+      "url": "https://huggingface.co/docs/peft",
+      "note": "LoRA and related methods"
+    },
+    {
+      "label": "LoRA paper",
+      "url": "https://arxiv.org/abs/2106.09685",
+      "note": ""
+    },
+    {
+      "label": "QLoRA paper",
+      "url": "https://arxiv.org/abs/2305.14314",
+      "note": ""
+    }
   ]
 }

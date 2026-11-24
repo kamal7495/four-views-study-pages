@@ -83,6 +83,7 @@ ol.steps li::marker{font-family:var(--font-mono);color:var(--tag)}
 .textfig .tx{padding:12px 14px;line-height:1.65;white-space:normal;max-width:66ch}
 
 .chips{display:flex;gap:8px;overflow-x:auto;padding-block:4px 14px;scrollbar-width:thin}
+.further{margin:28px 0 8px;padding:16px 18px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.further h3{margin:0 0 8px;font-size:15px}.further ul{margin:0;padding-left:20px}.further li{margin:6px 0}.further a{color:var(--accent);overflow-wrap:anywhere}.further .note{color:var(--muted);font-size:13px}
 .chip{flex:0 0 auto;font:500 13px var(--font-mono);padding:8px 13px;min-height:40px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;cursor:pointer}
 .chip.seen{border-color:var(--accent)}
 .chip.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -5765,7 +5766,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
 (function(){
 "use strict";
 var VIEWS=["learn","build","explore","flow","quiz","debug"];
-var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Fourteen concepts in the order Java introduced them, from generics and the memory model to records, sealed types and the garbage collectors. Each has a plain explanation, an analogy, an Instead-of and Try pair in Java, and a line for interviews. Only Java 5 to 17 features appear.","build":"Build a concurrent order and ledger processor in pure Java in ten steps: records and sealed events, Optional and Clock, a bounded pool with CompletableFuture, HttpClient with timeouts, the memory model, pool sizing, a JPMS module, jlink, GC logs, JFR and jcmd. The code is compiled with --release 17 and run on a real JDK 17 (Temurin 17.0.21). Every output is copied from a real run in src/labs/java17.","quiz":"Twenty questions across Java 5 to 17. Pick an answer to see why.","debug":"Ten failures, all reproduced in the lab with the exact messages the JVM prints: heap pollution, an invisible write, fixed-size lists, common-pool starvation, direct-buffer and Metaspace exhaustion, strong encapsulation, immutable-collection nulls, toMap and SimpleDateFormat. Correct answers in a row are worth more."},"learnButton":"Build the app","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the incidents","verdicts":["Ready for the Java interview.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn, then retry."],"ranks":["Java specialist","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct."};
+var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Fourteen concepts in the order Java introduced them, from generics and the memory model to records, sealed types and the garbage collectors. Each has a plain explanation, an analogy, an Instead-of and Try pair in Java, and a line for interviews. Only Java 5 to 17 features appear.","build":"Build a concurrent order and ledger processor in pure Java in ten steps: records and sealed events, Optional and Clock, a bounded pool with CompletableFuture, HttpClient with timeouts, the memory model, pool sizing, a JPMS module, jlink, GC logs, JFR and jcmd. The code is compiled with --release 17 and run on a real JDK 17 (Temurin 17.0.21). Every output is copied from a real run in src/labs/java17.","quiz":"Twenty questions across Java 5 to 17. Pick an answer to see why.","debug":"Ten failures, all reproduced in the lab with the exact messages the JVM prints: heap pollution, an invisible write, fixed-size lists, common-pool starvation, direct-buffer and Metaspace exhaustion, strong encapsulation, immutable-collection nulls, toMap and SimpleDateFormat. Correct answers in a row are worth more."},"learnButton":"Build the app","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the incidents","verdicts":["Ready for the Java interview.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn, then retry."],"ranks":["Java specialist","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct.","further":[{"label":"Java SE 17 documentation","url":"https://docs.oracle.com/en/java/javase/17/","note":"official"}]};
 var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function $(s,r){return (r||document).querySelector(s);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -6667,11 +6668,16 @@ function conceptHTML(c,i){
   if(c.say)h+='<div class="say"><span class="tag">'+esc(CFG.tags.say)+'</span>'+inl(c.say)+'</div>';
   return h+'</article>';
 }
+function furtherHTML(){
+  var f=CFG.further||[];if(!f.length)return '';
+  return '<section class="further" aria-label="Further reading"><h3>Further reading</h3><ul>'+f.map(function(x){return '<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.label)+'</a>'+(x.note?' <span class="note">'+esc(x.note)+'</span>':'')+'</li>';}).join('')+'</ul></section>';
+}
 function renderLearn(){
   var el=$('#v-learn');
   el.innerHTML='<header class="sec-head"><h2>Learn</h2><p class="lead">'+esc(CFG.leads.learn)+'</p></header>'+
    '<nav class="chips" aria-label="Jump to a concept">'+CONCEPTS.map(function(c){return '<button class="chip" data-jump="'+c.id+'">'+esc(c.short)+'</button>';}).join('')+'</nav>'+
    CONCEPTS.map(conceptHTML).join('')+
+   furtherHTML()+
    '<div class="row"><a class="btn primary" href="#build">'+esc(CFG.learnButton)+'</a></div>';
   if(el._b)return;el._b=1;
   el.addEventListener('click',function(e){

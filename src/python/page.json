@@ -76,5 +76,12 @@
       "heading": "Decide",
       "lead": "Eight decisions as the engineer maintaining a Python service: shared state, memory, speed, errors, concurrency, tests, typing and environments. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Python documentation",
+      "url": "https://docs.python.org/3/",
+      "note": "official"
+    }
   ]
 }

@@ -76,5 +76,17 @@
       "heading": "Decide",
       "lead": "Eight decisions as the lead data scientist on a credit-risk model: framing, data and leakage, splits, algorithm, metrics, imbalance, thresholds and monitoring. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Mathematics for Machine Learning",
+      "url": "https://mml-book.github.io/",
+      "note": "chapters 9 to 12: regression, PCA, GMM, SVM"
+    },
+    {
+      "label": "scikit-learn user guide",
+      "url": "https://scikit-learn.org/stable/user_guide.html",
+      "note": ""
+    }
   ]
 }

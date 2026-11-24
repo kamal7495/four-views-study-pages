@@ -76,5 +76,12 @@
       "heading": "Flow",
       "lead": "One event through a CompletableFuture pipeline: hand-off to a bounded pool, an HttpClient call that times out, a fallback, and an atomic ConcurrentHashMap update. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Java SE 17 documentation",
+      "url": "https://docs.oracle.com/en/java/javase/17/",
+      "note": "official"
+    }
   ]
 }

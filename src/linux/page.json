@@ -76,5 +76,17 @@
       "heading": "Decide",
       "lead": "Eight decisions as the engineer who owns a fleet of servers: permissions, deletes, pipelines, signals, disks, network checks and scripts. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Introduction to Bash Scripting",
+      "url": "https://github.com/bobbyiliev/introduction-to-bash-scripting",
+      "note": "free ebook"
+    },
+    {
+      "label": "Linux man pages",
+      "url": "https://man7.org/linux/man-pages/",
+      "note": ""
+    }
   ]
 }

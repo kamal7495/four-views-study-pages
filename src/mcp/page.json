@@ -76,5 +76,12 @@
       "heading": "Decide",
       "lead": "Eight decisions as principal AI platform engineer: transport, token passthrough, 120 tools, rug pulls, destructive tools, MCP versus A2A, scaling and where model keys live. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Model Context Protocol",
+      "url": "https://modelcontextprotocol.io",
+      "note": "specification and docs"
+    }
   ]
 }

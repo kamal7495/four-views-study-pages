@@ -76,5 +76,17 @@
       "heading": "Decide",
       "lead": "Eight decisions as the engineer who has to debug training, retrieval and evaluation: a NaN loss, a diverging learning rate, a failed gradient check, slow training, odd retrieval, a lucky experiment, a rare-event interval and a low-rank adapter. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Mathematics for Machine Learning",
+      "url": "https://mml-book.github.io/",
+      "note": "free textbook"
+    },
+    {
+      "label": "Dive into Deep Learning",
+      "url": "https://d2l.ai/",
+      "note": "free, interactive"
+    }
   ]
 }

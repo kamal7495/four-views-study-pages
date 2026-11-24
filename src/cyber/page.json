@@ -76,5 +76,12 @@
       "js": "roadmap.js",
       "css": "roadmap.css"
     }
+  ],
+  "further": [
+    {
+      "label": "Awesome cybersecurity books",
+      "url": "https://github.com/SagarBiswas-MultiHAT/awesome-cybersecurity-books",
+      "note": "curated list"
+    }
   ]
 }

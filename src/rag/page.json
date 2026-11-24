@@ -76,5 +76,12 @@
       "heading": "Flow",
       "lead": "One agentic GraphRAG query end to end: cache miss, routing, parallel retrieval, RRF, reranking, a grading loop with one corrective retry, streaming and cache write-back. Built with the NthView Sequence view."
     }
+  ],
+  "further": [
+    {
+      "label": "Generative AI for Beginners",
+      "url": "https://github.com/microsoft/generative-ai-for-beginners",
+      "note": "Microsoft course"
+    }
   ]
 }

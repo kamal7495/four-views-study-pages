@@ -76,5 +76,17 @@
       "heading": "Decide",
       "lead": "Eight decisions as the lead engineer taking an LLM ticket-triage feature to production: output validation, examples, untrusted text, failure handling, cost, releases, refunds and model upgrades. Built with the NthView Scenario Quiz view."
     }
+  ],
+  "further": [
+    {
+      "label": "Prompt engineering interactive tutorial",
+      "url": "https://github.com/anthropics/prompt-eng-interactive-tutorial",
+      "note": "Anthropic"
+    },
+    {
+      "label": "Anthropic courses",
+      "url": "https://github.com/anthropics/courses",
+      "note": ""
+    }
   ]
 }
