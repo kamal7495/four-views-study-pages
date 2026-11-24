@@ -1,0 +1,25 @@
+c = client(); reset(c)
+for i in range(1, 13): c.post("/v1/orders", json={"customer": "C%02d" % i, "items": [{"sku": "WIDGET", "qty": 1}]}, headers=H())
+print("12 orders exist for alice (ids 1 to 12)")
+print()
+print("== offset pagination, limit 5 ==")
+r = c.get("/v1/orders", params={"limit": 5, "offset": 0}, headers=H()); print("page 1:", [o["id"] for o in r.json()["items"]], "total", r.json()["total"], "X-Total-Count", r.headers["x-total-count"])
+c.post("/v1/orders", json={"customer": "NEW", "items": [{"sku": "WIDGET", "qty": 1}]}, headers=H())          # a new order arrives between page 1 and page 2: ids are ascending so it goes to the end
+c.delete("/v1/orders/2", headers=H())                                                                               # and an earlier order is deleted
+r2 = c.get("/v1/orders", params={"limit": 5, "offset": 5}, headers=H()); seen = [o["id"] for o in r.json()["items"]] + [o["id"] for o in r2.json()["items"]]
+print("page 2 after one order was deleted and one was added:", [o["id"] for o in r2.json()["items"]])
+print("ids seen across the two pages: %s -> id 6 was skipped because deleting id 2 shifted every later row up by one" % seen)
+print()
+print("== cursor (keyset) pagination, limit 5, cursor = last id seen ==")
+reset(c)
+for i in range(1, 13): c.post("/v1/orders", json={"customer": "C%02d" % i, "items": [{"sku": "WIDGET", "qty": 1}]}, headers=H())
+page = c.get("/v1/orders-cursor", params={"limit": 5}, headers=H()).json(); got = [o["id"] for o in page["items"]]; print("page 1:", got, "next_cursor", page["next_cursor"])
+c.delete("/v1/orders/2", headers=H()); c.post("/v1/orders", json={"customer": "NEW", "items": [{"sku": "WIDGET", "qty": 1}]}, headers=H())
+while page["next_cursor"]:
+    page = c.get("/v1/orders-cursor", params={"limit": 5, "after": page["next_cursor"]}, headers=H()).json(); got += [o["id"] for o in page["items"]]; print("next page:", [o["id"] for o in page["items"]], "next_cursor", page["next_cursor"])
+print("all ids seen: %s; skipped: %s; duplicates: %s" % (got, sorted(set(range(1, 14)) - {2} - set(got)), sorted({x for x in got if got.count(x) > 1})))
+print()
+print("== filters, bounds and defaults ==")
+print(show(c.get("/v1/orders", params={"status": "paid", "limit": 5}, headers=H()), keys=("x-total-count",)))
+print(show(c.get("/v1/orders", params={"limit": 500}, headers=H()), keys=()))
+print("limit is validated (1 to 50, default 5): an unbounded page size would let one request read the whole table")

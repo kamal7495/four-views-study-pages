@@ -28,7 +28,8 @@ var PAGES = [
   { dir: 'aisec', group: 'AI and agents', verified: 'Lab run in plain Python 3; scripted and seeded-simulated model behaviour, no live API calls' },
   { dir: 'finetune', group: 'AI and agents', verified: 'Lab run on PyTorch 2.15 (CPU): a 211,777-parameter GPT, LoRA and 4-bit quantisation written from scratch' },
   { dir: 'classicml', group: 'AI and agents', verified: 'Lab run in numpy: every algorithm written from scratch on seeded synthetic data' },
-  { dir: 'mathai', group: 'AI and agents', verified: 'Lab run in numpy: seeded simulations and exact arithmetic' }
+  { dir: 'mathai', group: 'AI and agents', verified: 'Lab run in numpy: seeded simulations and exact arithmetic' },
+  { dir: 'restapi', group: 'Platform and delivery', verified: 'Lab run against a local FastAPI 0.165 service with real HTTP requests (httpx)' }
 ].map(function (p) {
   var cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', p.dir, 'page.json'), 'utf8'));
   return { slug: cfg.slug, dir: p.dir, file: cfg.slug + '.html', name: cfg.name, group: p.group, verified: p.verified, cfg: cfg };

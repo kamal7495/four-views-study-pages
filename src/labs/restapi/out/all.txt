@@ -1,0 +1,192 @@
+## verbs
+== resources and methods on /v1/orders (every call is a real HTTP request to a local FastAPI server) ==
+POST /v1/orders -> 201 {'location': '/v1/orders/1'} {"id":1,"customer":"Acme","items":[{"sku":"WIDGET","qty":2}],"status":"new","version":1}
+GET /v1/orders/1 -> 200 {'etag': '"ed0a1d10c4ac"'} {"id":1,"customer":"Acme","items":[{"sku":"WIDGET","qty":2}],"status":"new","version":1}
+PATCH /v1/orders/1 -> 200  {"id":1,"customer":"Acme","items":[{"sku":"WIDGET","qty":2}],"status":"paid","version":2}
+PATCH /v1/orders/1 -> 200  {"id":1,"customer":"Acme","items":[{"sku":"WIDGET","qty":2}],"status":"paid","version":2}    <- same PATCH again: same state
+
+== safe and idempotent methods ==
+POST x3: orders went from 1 to 4 (POST is neither safe nor idempotent)
+GET x3: identical responses: True (safe: no state change)
+DELETE twice: first 204, second 404; the final state is the same either way (idempotent), the status code is not
+
+== PUT replaces, PATCH changes part ==
+PUT /v1/orders/5 -> 200 {'etag': '"2e6b7509fa37"'} {"id":5,"customer":"Acme","items":[{"sku":"GADGET","qty":1}],"status":"new","version":2}
+GET /v1/orders/5 -> 200 {'etag': '"2e6b7509fa37"'} {"id":5,"customer":"Acme","items":[{"sku":"GADGET","qty":1}],"status":"new","version":2}
+the response to POST carries Location: /v1/orders/5
+
+## errors
+== status codes and error bodies (RFC 9457 application/problem+json) ==
+missing token                  GET /v1/orders -> 401 {'content-type': 'application/problem+json', 'www-authenticate': 'Bearer'} {"type":"about:blank","title":"Unauthorised","status":401,"detail":"A bearer token is required.","instance":"/v1/orders"}
+garbage token                  GET /v1/orders -> 401 {'content-type': 'application/problem+json', 'www-authenticate': 'Bearer'} {"type":"about:blank","title":"Unauthorised","status":401,"detail":"Invalid token signature.","instance":"/v1/orders"}
+read-only token tries to write POST /v1/orders -> 403 {'content-type': 'application/problem+json'} {"type":"about:blank","title":"Forbidden","status":403,"detail":"Missing scope orders:write.","instance":"/v1/orders"}
+malformed JSON                 POST /v1/orders -> 422 {'content-type': 'application/problem+json'} {"type":"about:blank","title":"Validation failed","status":422,"detail":"The request body or parameters are invalid.","instance...
+valid JSON, invalid values     POST /v1/orders -> 422 {'content-type': 'application/problem+json'} {"type":"about:blank","title":"Validation failed","status":422,"detail":"The request body or parameters are invalid.","instance...
+unknown id                     GET /v1/orders/999 -> 404 {'content-type': 'application/problem+json'} {"type":"about:blank","title":"Not found","status":404,"detail":"Order 999 does not exist.","instance":"/v1/orders/999"}
+wrong type in path             GET /v1/orders/abc -> 422 {'content-type': 'application/problem+json'} {"type":"about:blank","title":"Validation failed","status":422,"detail":"The request body or parameters are invalid.","instance...
+unsupported status value       PATCH /v1/orders/1 -> 422 {'content-type': 'application/problem+json'} {"type":"about:blank","title":"Validation failed","status":422,"detail":"The request body or parameters are invalid.","instance...
+
+== the codes this lab uses ==
+  200 OK, with a body
+  201 Created, with Location
+  204 No content (DELETE)
+  304 Not modified (cache validation)
+  400 Malformed request
+  401 Not authenticated
+  403 Authenticated but not allowed
+  404 No such resource, also for other users' objects
+  409 Conflict with the current state
+  412 Precondition failed (If-Match)
+  422 Well-formed but invalid
+  428 Precondition required
+  429 Too many requests
+  500 Server bug
+
+## idempotency
+== a POST whose response is lost ==
+the server needs 1.0 s to answer; the client gives up after 0.3 s and retries
+without a key: attempt 1 timed out, attempt 2 timed out
+orders created by the two attempts: 2 (the customer is charged twice)
+
+== the same retry with an Idempotency-Key ==
+attempt 1 timed out, attempt 2 answered
+orders created by the two attempts: 1
+a third request with the same key: POST /v1/orders -> 200 {'idempotent-replay': 'true', 'location': '/v1/orders/3'} {"id":3,"customer":"Acme","items":[{"sku":"WIDGET","qty":1}],"status":"new","version":1}
+
+== a key reused with a different body is an error ==
+POST /v1/orders -> 422  {"type":"about:blank","title":"Idempotency key reused","status":422,"detail":"The key was used with a different request body.",...
+a key is scoped to the caller: bob sends the same key and creates his own order: POST /v1/orders -> 201 {'location': '/v1/orders/4'} {"id":4,"customer":"Acme","items":[{"sku":"WIDGET","qty":1}],"status":"new","version":1}
+
+## paging
+12 orders exist for alice (ids 1 to 12)
+
+== offset pagination, limit 5 ==
+page 1: [1, 2, 3, 4, 5] total 12 X-Total-Count 12
+page 2 after one order was deleted and one was added: [7, 8, 9, 10, 11]
+ids seen across the two pages: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11] -> id 6 was skipped because deleting id 2 shifted every later row up by one
+
+== cursor (keyset) pagination, limit 5, cursor = last id seen ==
+page 1: [1, 2, 3, 4, 5] next_cursor 5
+next page: [6, 7, 8, 9, 10] next_cursor 10
+next page: [11, 12, 13] next_cursor None
+all ids seen: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]; skipped: []; duplicates: []
+
+== filters, bounds and defaults ==
+GET /v1/orders?status=paid&limit=5 -> 200 {'x-total-count': '0'} {"items":[],"total":0,"limit":5,"offset":0}
+GET /v1/orders?limit=500 -> 422  {"type":"about:blank","title":"Validation failed","status":422,"detail":"The request body or parameters are invalid.","instance...
+limit is validated (1 to 50, default 5): an unbounded page size would let one request read the whole table
+
+## caching
+== conditional GET ==
+GET /v1/orders/1 -> 200 {'etag': '"ed0a1d10c4ac"', 'cache-control': 'private, max-age=0, must-revalidate'} {"id":1,"customer":"Acme","items":[{"sku":"WIDGET","qty":2}],"status":"new","version":1}
+GET /v1/orders/1 -> 304 {'etag': '"ed0a1d10c4ac"'} (no body)  <- no body: 0 bytes against 88
+after a change the old validator no longer matches: GET /v1/orders/1 -> 200 {'etag': '"7eaa1f9f3a7e"'} {"id":1,"customer":"Acme","items":[{"sku":"WIDGET","qty":2}],"status":"paid","version":2}
+
+== the lost update, and optimistic concurrency with If-Match ==
+two clients read the order and both hold ETag "4e7bea8d365c"
+client A: PUT /v1/orders/1 -> 200 {'etag': '"d96814369614"'} {"id":1,"customer":"Acme","items":[{"sku":"WIDGET","qty":10}],"status":"new","version":2}
+client B: PUT /v1/orders/1 -> 412  {"type":"about:blank","title":"Precondition failed","status":412,"detail":"The order changed since you read it.","instance":"/v...
+client C sends no If-Match: PUT /v1/orders/1 -> 428  {"type":"about:blank","title":"Precondition required","status":428,"detail":"Send If-Match with the ETag you last read.","insta...
+B's write was refused instead of silently overwriting A's; B must re-read, merge and retry
+
+## versioning
+== the same order at two versions ==
+v1: {"id":1,"customer":"Acme","items":[{"sku":"WIDGET","qty":2}],"status":"new","version":1}
+v2: {"id":1,"customer_id":"Acme","lines":[{"sku":"WIDGET","qty":2}],"status":"new","version":1}
+headers on v1: Deprecation=true, Sunset=Wed, 30 Jun 2027 00:00:00 GMT, Link=</v2/orders>; rel="successor-version"
+headers on v2: Deprecation=(absent)
+
+== a client written against v1, pointed at v2 ==
+v1 response  customer=Acme, total lines=1
+v2 response  KeyError: 'customer' (the client breaks on a renamed field)
+
+== additive and breaking changes ==
+adding a field (gift_wrap) to v1: the v1 client still works: customer=Acme, total lines=1
+fields only in v1: ['customer', 'items'] | only in v2: ['customer_id', 'lines']
+removing, renaming or retyping a field, or tightening validation, breaks callers; adding optional fields does not
+
+## auth
+== authentication and authorisation ==
+alice owns order 1, bob owns order 2
+a token is a signed claim set: {'sub': 'alice', 'scope': ['orders:read', 'orders:write']} . 6169d4c4144a05fbc4caf8de
+changing the claims but keeping the old signature: GET /v1/orders -> 401  {"type":"about:blank","title":"Unauthorised","status":401,"detail":"Invalid token signature.","instance":"/v1/orders"}
+
+== 401 against 403 ==
+no token:                 GET /v1/orders -> 401 {'www-authenticate': 'Bearer'} {"type":"about:blank","title":"Unauthorised","status":401,"detail":"A bearer token is required.","instance":"/v1/orders"}
+token without write scope: POST /v1/orders -> 403  {"type":"about:blank","title":"Forbidden","status":403,"detail":"Missing scope orders:write.","instance":"/v1/orders"}
+
+== object-level authorisation (the most common API flaw) ==
+secure endpoint, alice asks for bob's order:   GET /v1/orders/2 -> 404  {"type":"about:blank","title":"Not found","status":404,"detail":"Order 2 does not exist.","instance":"/v1/orders/2"}
+insecure endpoint, alice asks for bob's order: GET /v1/insecure/orders/2 -> 200  {"id":2,"customer":"Bob Ltd","items":[{"sku":"GADGET","qty":9}],"status":"new","version":1}
+alice walks ids 1 to 3 on the insecure endpoint and reads 2 orders, 1 of them not hers
+walking ids on the secure endpoint: [200, 404, 404]
+the secure endpoint answers 404, not 403, for other users' objects, so it does not confirm that the id exists
+
+## ratelimit
+== a token bucket: capacity 5, refill 2 per second ==
+8 requests as fast as possible: [200, 200, 200, 200, 200, 429, 429, 429] (last Retry-After: 1 second)
+GET /v1/limited -> 429 {'retry-after': '1'} {"type":"about:blank","title":"Too many requests","status":429,"detail":"Rate limit: 5 burst, 2 per second.","instance":"/v1/li...
+another client has its own bucket: GET /v1/limited -> 200  {"ok":true}
+
+== a client that retries well, and one that does not (counts depend on timing; the recorded run is shown) ==
+tight loop of 200 requests in 0.12 s: 5 answered, 195 rejected with 429
+a client that honours Retry-After (with jitter) got 15 answers with 20 requests (5 rejected) in 5.6 s
+rejected requests still cost the server a parse, an auth check and a response, so a tight retry loop is itself a load problem
+
+## contract
+== the OpenAPI document FastAPI generates from the code ==
+openapi 3.1.0, title 'Orders API', 7 paths
+  /v1/orders                     GET, POST
+  /v1/orders-cursor              GET
+  /v1/orders/{oid}               DELETE, GET, PATCH, PUT
+  /v1/insecure/orders/{oid}      GET
+  /v2/orders/{oid}               GET
+  /v1/limited                    GET
+  /admin/reset                   POST
+POST /v1/orders responses: ['201', '422']; parameters: ['idempotency-key', 'x-debug-delay', 'authorization']
+schemas: ['HTTPValidationError', 'Item', 'OrderIn', 'OrderPatch', 'ValidationError']
+OrderIn: {"properties": {"customer": {"type": "string", "minLength": 1, "title": "Customer"}, "items": {"items": {"$ref": "#/components/schemas/Item"}, "type": "array", "minItems": 1, "title": "Items"}}, "type
+Item: {"properties": {"sku": {"type": "string", "maxLength": 20, "minLength": 3, "title": "Sku"}, "qty": {"type": "integer", "maximum": 100.0, "minimum": 1.0, "title": "Qty"}}, "type": "object", "required": ["sku", "qty"], "title": "Item"}
+
+== checking a change against the contract ==
+BREAKING: removed operation PATCH /v1/orders/{oid}
+BREAKING: Item.qty: maximum lowered from 100.0 to 10
+BREAKING: OrderIn: new required field 'currency'
+an additive change (a new optional field, a new endpoint) produces no lines: True
+
+== a contract test against the running service ==
+4 requests checked against the documented behaviour, 0 mismatches []
+
+## debug
+## d01  the retry that charged the customer twice
+two timed-out POSTs without an Idempotency-Key created 2 orders
+
+## d02  the page that skipped a row
+offset pages: [1, 2, 3, 4, 5] then [7, 8, 9, 10, 11]: id 6 never appears
+
+## d03  two updates, the first silently lost
+both clients read status 'new'; A sets paid, B sets cancelled; final status 'cancelled' and no error was raised (last write wins)
+
+## d04  alice reads bob's order
+insecure endpoint: 200; secure endpoint: 404
+
+## d05  the client that broke when the field was renamed
+v2 keys: ['customer_id', 'id', 'lines', 'status', 'version']; a v1 client reading o['customer'] gets: KeyError
+
+## d06  the retry loop that made the outage worse
+200 immediate retries: 5 answered, 195 rejected in 0.12 s
+
+## d07  DELETE reported as a failure on retry
+first DELETE 204, retry 404: the order is gone either way
+
+## d08  the update that keeps getting 412
+retry 1 with the same ETag: 412
+retry 2 with the same ETag: 412
+after re-reading and sending the new ETag: 200
+
+## d09  the field that made every old client fail
+a client that does not know about a newly required field (here: items) gets 422: ['items Field required']
+
+## d10  one idempotency key for the whole session
+first order with the key: 201; a different order with the same key: 422 Idempotency key reused
+

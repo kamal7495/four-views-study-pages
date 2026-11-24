@@ -1,0 +1,21 @@
+c = client(); reset(c)
+print("== resources and methods on /v1/orders (every call is a real HTTP request to a local FastAPI server) ==")
+body = {"customer": "Acme", "items": [{"sku": "WIDGET", "qty": 2}]}
+r = c.post("/v1/orders", json=body, headers=H()); print(show(r)); oid = r.json()["id"]
+print(show(c.get("/v1/orders/%d" % oid, headers=H())))
+print(show(c.patch("/v1/orders/%d" % oid, json={"status": "paid"}, headers=H())))
+print(show(c.patch("/v1/orders/%d" % oid, json={"status": "paid"}, headers=H())), "   <- same PATCH again: same state")
+print()
+print("== safe and idempotent methods ==")
+before = len(c.get("/v1/orders", headers=H()).json()["items"])
+for _ in range(3): c.post("/v1/orders", json=body, headers=H())
+print("POST x3: orders went from %d to %d (POST is neither safe nor idempotent)" % (before, len(c.get("/v1/orders", headers=H(), params={"limit": 50}).json()["items"])))
+g = [c.get("/v1/orders/%d" % oid, headers=H()).json() for _ in range(3)]; print("GET x3: identical responses: %s (safe: no state change)" % (g[0] == g[1] == g[2]))
+d1 = c.delete("/v1/orders/%d" % oid, headers=H()); d2 = c.delete("/v1/orders/%d" % oid, headers=H())
+print("DELETE twice: first %d, second %d; the final state is the same either way (idempotent), the status code is not" % (d1.status_code, d2.status_code))
+print()
+print("== PUT replaces, PATCH changes part ==")
+r = c.post("/v1/orders", json=body, headers=H()); oid = r.json()["id"]; tag = c.get("/v1/orders/%d" % oid, headers=H()).headers["etag"]
+print(show(c.put("/v1/orders/%d" % oid, json={"customer": "Acme", "items": [{"sku": "GADGET", "qty": 1}]}, headers=H(**{"If-Match": tag}))))
+print(show(c.get("/v1/orders/%d" % oid, headers=H())))
+print("the response to POST carries Location: %s" % r.headers["location"])

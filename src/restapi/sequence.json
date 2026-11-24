@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "title": "One order through a well-designed API",
+  "subtitle": "A client authenticates, creates an order with an idempotency key, times out and retries, reads with a validator, updates with a precondition, pages with a cursor, hits a rate limit and meets a deprecation notice. Codes follow the lab's FastAPI service.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "client", "name": "Client" },
+    { "id": "server", "name": "Service" }
+  ],
+  "participants": [
+    { "id": "app", "name": "Client app", "role": "retries, caches", "kind": "app", "zone": "client" },
+    { "id": "gw", "name": "API gateway", "role": "auth, limits", "kind": "service", "zone": "server" },
+    { "id": "api", "name": "Orders service", "role": "resources, rules", "kind": "server", "zone": "server" },
+    { "id": "store", "name": "Store", "role": "orders, keys", "kind": "service", "zone": "server" }
+  ],
+  "channels": [
+    { "id": "req", "name": "Request", "color": "blue" },
+    { "id": "res", "name": "Response", "color": "green" },
+    { "id": "ctl", "name": "Control", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "app", "to": "gw", "channel": "req",
+      "payload": "POST + key + token",
+      "title": "Create an order with a client-chosen idempotency key",
+      "wire": "POST /v1/orders\nAuthorization: Bearer <token>   Idempotency-Key: 7f3a...\n{\"customer\": \"Acme\", \"items\": [{\"sku\": \"WIDGET\", \"qty\": 1}]}",
+      "why": "The gateway checks the token (401 if missing or forged, 403 if the scope is wrong) and passes the request on. The ((idempotency key)) identifies this one operation so a retry can be recognised.",
+      "check": {
+        "type": "choice",
+        "prompt": "A token is valid but lacks the orders:write scope. What does the API return?",
+        "options": [
+          { "text": "403 Forbidden: the caller is known but not allowed", "correct": true, "why": "Right. 401 is for missing or invalid credentials (with WWW-Authenticate); 403 is for a known caller without permission." },
+          { "text": "401 Unauthorized", "why": "The credentials were accepted, so this is an authorisation failure." },
+          { "text": "404 Not Found", "why": "The endpoint exists; 404 is for missing or hidden objects." }
+        ]
+      }
+    },
+    {
+      "from": "api", "to": "store", "channel": "req",
+      "payload": "create, remember key",
+      "title": "The service creates the order and records the key with a fingerprint",
+      "wire": "order 3 created; (alice, 7f3a...) -> order 3, sha256(body)\nthe reply is delayed 1.0 s",
+      "why": "The work and the key are stored together, atomically. The response is slow, and the client's timeout is 0.3 s."
+    },
+    {
+      "from": "app", "to": "gw", "channel": "ctl",
+      "payload": "timeout, retry",
+      "title": "The client times out and retries with the same key",
+      "wire": "ReadTimeout after 0.3 s\nPOST /v1/orders   Idempotency-Key: 7f3a...   (same body)",
+      "why": "The client cannot know whether the first request was applied, so it resends the identical request with the same key. Without a key this would create a second order (2 orders in the lab).",
+      "check": {
+        "type": "choice",
+        "prompt": "What should the server do with the retry?",
+        "options": [
+          { "text": "Recognise the key and return the stored result (200, Idempotent-Replay)", "correct": true, "why": "Right. The lab's retry created no second order; a different body with the same key would be a 422." },
+          { "text": "Create a second order", "why": "That is the double-charge the key exists to prevent." },
+          { "text": "Reject it with 409 and delete the first order", "why": "Nothing should be undone; the first request was valid and is simply replayed." }
+        ]
+      }
+    },
+    {
+      "from": "api", "to": "app", "channel": "res",
+      "payload": "200 + order + ETag",
+      "title": "A conditional read returns 304 when nothing changed",
+      "wire": "GET /v1/orders/3   If-None-Match: \"ed0a1d10c4ac\"\n-> 304 Not Modified (no body)",
+      "why": "The ((ETag)) validates the stored copy: 0 bytes instead of 88 in the lab. After any change the old tag no longer matches and a full 200 is returned."
+    },
+    {
+      "from": "app", "to": "api", "channel": "req",
+      "payload": "PUT + If-Match",
+      "title": "An update carries the version it read",
+      "wire": "PUT /v1/orders/3   If-Match: \"ed0a1d10c4ac\"\n-> 200 with a new ETag; or 412 if it changed; or 428 if the header is missing",
+      "why": "Two writers holding the same ETag cannot both succeed: the second gets 412, must re-read and merge, then send the new ETag. Without it, last write wins silently.",
+      "check": {
+        "type": "choice",
+        "prompt": "Client B's PUT gets 412. What does it do?",
+        "options": [
+          { "text": "Re-read the order, merge its change, and send the new ETag", "correct": true, "why": "Right. Resending the stale ETag fails again (the lab's retries returned 412 twice, then 200 after refreshing)." },
+          { "text": "Resend the same request until it works", "why": "It cannot succeed: the precondition is false until the client refreshes." },
+          { "text": "Drop the If-Match header", "why": "That would bring back silent overwrites; the server answers 428 if it is missing." }
+        ]
+      }
+    },
+    {
+      "from": "app", "to": "gw", "channel": "req",
+      "payload": "GET list, cursor",
+      "title": "A list is read with a bounded cursor",
+      "wire": "GET /v1/orders-cursor?limit=5&after=10\n-> {\"items\": [...], \"next_cursor\": 15}",
+      "why": "Cursor paging returned every id exactly once while rows were added and deleted; offset paging skipped one. The limit is bounded (1 to 50), so a single request cannot read the whole table."
+    },
+    {
+      "from": "gw", "to": "app", "channel": "ctl",
+      "payload": "429 + Retry-After",
+      "title": "The caller exceeds its rate and is told when to return",
+      "wire": "-> 429 Too Many Requests   Retry-After: 1   (bucket: 5, refill 2 per second)\nthe client waits 1 s plus jitter, then continues",
+      "why": "A client that honoured Retry-After got 15 answers from 20 requests in 5.6 s; a tight loop sent 200 requests for 5 answers."
+    },
+    {
+      "from": "api", "to": "app", "channel": "res",
+      "payload": "Deprecation, Sunset",
+      "title": "Responses announce the end of v1",
+      "wire": "Deprecation: true\nSunset: Wed, 30 Jun 2027 00:00:00 GMT\nLink: </v2/orders>; rel=\"successor-version\"",
+      "why": "Clients learn about a retirement from the responses they already get. v2 renamed fields, which would break a v1 client (KeyError in the lab), so the move is a planned migration, backed by an OpenAPI diff in CI."
+    }
+  ],
+  "glossary": [
+    { "term": "idempotency key", "definition": "A client-chosen identifier for one operation; the server uses it to recognise a retry and return the first result instead of repeating the work." },
+    { "term": "ETag", "definition": "A validator for one version of a resource, used with If-None-Match for caching and If-Match for safe updates." }
+  ],
+  "closing": [
+    "A good HTTP API makes failure boring: retries are safe, conflicts are detected, limits are explained and changes are announced. The client can recover without a human.",
+    "Each of these behaviours is a few lines of server code and a documented header, and each is testable against the OpenAPI contract."
+  ]
+}

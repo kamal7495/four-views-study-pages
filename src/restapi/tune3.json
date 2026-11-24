@@ -1,0 +1,2 @@
+{"restapi-q-03":{"1":"JSON bodies may not contain the word error under the HTTP standard","2":"The 200 hides the failure from monitoring and retries; use 404"},
+"restapi-d-07":{"1":"The server returned the wrong code, since 204 must be returned every time","2":"DELETE is idempotent in effect: 404 after a retry means it is gone"}}

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "API lead, payments-adjacent service",
+  "subtitle": "Eight design decisions that decide whether an HTTP API survives real clients.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You lead the API for a payments-adjacent service used by a mobile app, an admin tool and about 200 partner integrations. Traffic is spiky, networks are flaky and the API has grown for three years without a style guide.",
+      "Incidents so far: duplicate charges after timeouts, lost edits, a data exposure found in a penetration test, and partner outages after unannounced changes."
+    ],
+    "role": {
+      "title": "You are the API lead",
+      "description": "You decide conventions, safety rules and the release process that every team's endpoints must follow."
+    },
+    "goal": "Make failure boring: retries safe, conflicts visible, access checked, limits explained and changes announced, with a contract that is checked by machine."
+  },
+  "questions": [
+    {
+      "id": "retry",
+      "situation": "Kick-off. The mobile app calls POST /v1/payments on flaky networks. Support reports customers charged twice after a timeout. The app currently retries three times with no other change to the request.",
+      "prompt": "How do you make the call safe to retry?",
+      "options": [
+        {
+          "text": "Ask the app to retry only once, since the second retry is the one that does damage",
+          "tempting": "Fewer retries means fewer duplicates.",
+          "why": "Even one retry can duplicate a payment, because the first request may already have been applied.",
+          "trap": true
+        },
+        {
+          "text": "Lengthen the app's timeout to a minute so that it rarely needs to retry at all",
+          "tempting": "It hides the symptom.",
+          "why": "A longer timeout reduces retries but cannot remove them; networks still fail after the server acted."
+        },
+        {
+          "text": "Require a client-generated Idempotency-Key per payment, reused on every retry",
+          "correct": true,
+          "why": "Without a key both timed-out attempts created orders (2); with one key the retry returned the stored result and only 1 order existed."
+        },
+        {
+          "text": "Make the endpoint a GET request, so that browsers and proxies can retry it freely",
+          "tempting": "GET is the retry-friendly method.",
+          "why": "GET must be safe; a payment through GET can be repeated by prefetchers and crawlers."
+        }
+      ],
+      "takeaway": "Unsafe operations need an idempotency key so a retry is recognised and replayed."
+    },
+    {
+      "id": "paging",
+      "situation": "The orders list returns a bare array of everything and now takes six seconds. Clients also report that the 'export' page sometimes misses rows while orders are being cancelled.",
+      "prompt": "How do you redesign the listing?",
+      "options": [
+        {
+          "text": "A bounded limit with cursor pagination on a stable unique key, and a next cursor",
+          "correct": true,
+          "why": "The lab's cursor pages returned every id exactly once under inserts and deletes, and a bound of 50 refused limit=500."
+        },
+        {
+          "text": "Keep offset pagination and raise the default limit to 1,000 so there are fewer pages",
+          "tempting": "Offsets are familiar and simple.",
+          "why": "Offsets still skip rows when data moves, and a large limit makes each request heavy.",
+          "trap": true
+        },
+        {
+          "text": "Return everything as before, but compress the response so that it transfers faster",
+          "tempting": "It is a one-line change.",
+          "why": "Compression helps bandwidth, not the database work, memory or the missing rows."
+        },
+        {
+          "text": "Cache the full list for ten minutes, so that most requests are answered quickly",
+          "tempting": "Caching fixes slow endpoints.",
+          "why": "A stale list is wrong during cancellations and still needs a paging strategy for large data."
+        }
+      ],
+      "takeaway": "Bound page size and use cursors on data that changes."
+    },
+    {
+      "id": "edit",
+      "situation": "Two staff members edit the same order in an admin screen. Last week one of them lost changes without any message. The API uses PUT with no preconditions.",
+      "prompt": "What do you add?",
+      "options": [
+        {
+          "text": "A lock on the order for fifteen minutes whenever somebody opens the edit screen",
+          "tempting": "Locks feel like the safe option.",
+          "why": "Pessimistic locks block other users, leak when sessions end and do not help API clients.",
+          "trap": true
+        },
+        {
+          "text": "A banner in the admin screen asking users not to edit the same order together",
+          "tempting": "It costs nothing to ship.",
+          "why": "A request to people does not prevent the conflict and cannot protect API clients."
+        },
+        {
+          "text": "Switch PUT to PATCH, which only sends the fields that the user has changed",
+          "tempting": "Smaller writes seem safer.",
+          "why": "PATCH narrows the overwrite but two PATCHes of the same field still lose the first one."
+        },
+        {
+          "text": "ETags and an If-Match requirement: stale writes get 412, missing headers 428",
+          "correct": true,
+          "why": "In the lab client A got 200, client B got 412 and a write without If-Match got 428; B had to re-read and merge."
+        }
+      ],
+      "takeaway": "Optimistic concurrency makes lost updates visible instead of silent."
+    },
+    {
+      "id": "authz",
+      "situation": "A penetration test reads other customers' invoices by changing the id in GET /v1/invoices/{id}. Every endpoint already checks that the caller has a valid token with the right scope.",
+      "prompt": "What is the fix?",
+      "options": [
+        {
+          "text": "Use long random invoice ids so that attackers cannot guess the ones that exist",
+          "tempting": "Random ids are easy to add.",
+          "why": "Unguessable ids help, but ids leak through logs, emails and links, and authorisation must not depend on secrecy.",
+          "trap": true
+        },
+        {
+          "text": "Check ownership of the object on every access and answer 404 for others",
+          "correct": true,
+          "why": "The insecure lab endpoint returned bob's order to alice; the secure one compared owner and caller and returned 404."
+        },
+        {
+          "text": "Add a stricter scope such as invoices:read:all to every token that is issued",
+          "tempting": "More scopes sounds like more security.",
+          "why": "Scopes describe kinds of access, not which objects the caller owns."
+        },
+        {
+          "text": "Block the penetration tester's address and rerun the test in a few weeks",
+          "tempting": "It stops the report.",
+          "why": "Blocking one source hides the flaw from the next attacker and removes nothing."
+        }
+      ],
+      "takeaway": "Authorise every object against the caller; scopes and secret ids are not a substitute."
+    },
+    {
+      "id": "errors",
+      "situation": "Each team returns errors differently: some use 200 with an error flag, some plain text, one returns HTML stack traces. Client developers write special cases for every endpoint.",
+      "prompt": "What do you standardise?",
+      "options": [
+        {
+          "text": "A required 'success' boolean in every body, with 200 for every response",
+          "tempting": "One flag is easy to check.",
+          "why": "A 200 hides failures from monitoring, caches and retries; the status line must carry the outcome.",
+          "trap": true
+        },
+        {
+          "text": "Plain-text messages only, because clients can display any text they receive",
+          "tempting": "Text is flexible.",
+          "why": "Free text cannot be parsed reliably, translated or tied to a field."
+        },
+        {
+          "text": "Numeric error codes in a shared spreadsheet that all clients look up by hand",
+          "tempting": "Codes are compact.",
+          "why": "A spreadsheet drifts from the code, and the status and fields are still unspecified."
+        },
+        {
+          "text": "The correct status codes plus one problem+json body with consistent fields",
+          "correct": true,
+          "why": "The lab used one handler to give 401, 403, 404, 412, 428, 429 and 422 the same shape, with field-level detail for validation."
+        }
+      ],
+      "takeaway": "Use real status codes and one machine-readable error format everywhere."
+    },
+    {
+      "id": "version",
+      "situation": "The product team wants to rename two response fields and restructure the items for clarity. About 200 partner integrations use the current shape and cannot all change at once.",
+      "prompt": "How do you ship the change?",
+      "options": [
+        {
+          "text": "Rename the fields in place and tell the partners by email on the day of release",
+          "tempting": "It is the least work.",
+          "why": "In-place renames break every client at once; email does not reach every integration.",
+          "trap": true
+        },
+        {
+          "text": "Return both the old and the new fields forever, and never remove anything again",
+          "tempting": "Nothing ever breaks.",
+          "why": "Duplicating fields is fine for a transition but without an end date the API only grows."
+        },
+        {
+          "text": "Release it as v2 beside v1, mark v1 with Deprecation and Sunset headers",
+          "correct": true,
+          "why": "The lab's v2 broke a v1 client (KeyError) while v1 kept working, and v1 responses announced the retirement with dates and a successor link."
+        },
+        {
+          "text": "Add a version number to the field names, such as customer_v2, within v1 itself",
+          "tempting": "It avoids a new URL.",
+          "why": "It makes v1 inconsistent and clutters every response while the real break still happens."
+        }
+      ],
+      "takeaway": "Additive within a version; breaking changes get a new version and a dated deprecation."
+    },
+    {
+      "id": "limits",
+      "situation": "A partner's script sends thousands of requests a second after a bug and slows the service for everyone. The gateway currently has no per-caller limits.",
+      "prompt": "What do you put in place?",
+      "options": [
+        {
+          "text": "A global limit for the whole service, so that total traffic never exceeds capacity",
+          "tempting": "A single number is simple.",
+          "why": "A global limit lets one bad caller consume everything and punishes all the others.",
+          "trap": true
+        },
+        {
+          "text": "Per-caller token buckets returning 429 with Retry-After, plus client backoff",
+          "correct": true,
+          "why": "The lab's bucket gave [200 x5, 429 x3] for a burst and a separate bucket for each caller; a client honouring Retry-After needed 20 requests for 15 answers."
+        },
+        {
+          "text": "Block the partner's address permanently and tell them to contact support",
+          "tempting": "It ends the problem at once.",
+          "why": "It stops the incident but not the next one, and punishes a partner for a bug."
+        },
+        {
+          "text": "Return 500 when the load is high, so that clients understand the server is busy",
+          "tempting": "Errors signal trouble.",
+          "why": "5xx suggests a server fault and invites immediate retries, which make the overload worse."
+        }
+      ],
+      "takeaway": "Limit per caller, answer 429 with Retry-After, and teach clients to back off."
+    },
+    {
+      "id": "contract",
+      "situation": "Three teams change the API every week and breakages are found by customers. Documentation is a wiki that is rarely updated.",
+      "prompt": "What process do you introduce?",
+      "options": [
+        {
+          "text": "Generate OpenAPI from the code, diff it in CI to flag breaking changes",
+          "correct": true,
+          "why": "The lab's diff found three breaking changes (removed operation, lowered maximum, new required field) and a contract test checked real requests."
+        },
+        {
+          "text": "A weekly meeting where each team presents the changes that it is planning to make",
+          "tempting": "Talking prevents surprises.",
+          "why": "Meetings miss changes and rely on memory; a machine check runs on every pull request.",
+          "trap": true
+        },
+        {
+          "text": "A freeze on all API changes until the documentation on the wiki is complete",
+          "tempting": "Order first, then change.",
+          "why": "A freeze blocks needed work and the wiki would drift again after it ends."
+        },
+        {
+          "text": "Hand-written release notes that the support team reads before each release",
+          "tempting": "Notes are cheap.",
+          "why": "Notes describe intentions, not what the code does, and cannot block a breaking merge."
+        }
+      ],
+      "takeaway": "Make the contract executable: generate it, diff it and test against it."
+    }
+  ],
+  "summary": {
+    "heading": "An API that survives its clients, in eight decisions",
+    "closing": [
+      "You made payments retry-safe with idempotency keys, moved listings to bounded cursors, made conflicts visible with ETags, checked ownership on every object, standardised status codes and problem+json, versioned breaking changes with dated deprecations, limited callers with 429 and Retry-After, and made the contract executable.",
+      "The traps were the quick paths (retry less, bigger pages, locks, secret ids, a success flag, rename in place, a global limit, meetings) and each failed against a concrete behaviour you can reproduce with a few requests."
+    ]
+  }
+}

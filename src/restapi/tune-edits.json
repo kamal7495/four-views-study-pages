@@ -1,0 +1,68 @@
+{
+ "restapi-q-02": {
+  "1": "DELETE gives the same final state on repeat"
+ },
+ "restapi-q-03": {
+  "2": "The 200 hides the failure from monitoring, caches"
+ },
+ "restapi-q-05": {
+  "0": "Clients can handle failures through one code path"
+ },
+ "restapi-q-06": {
+  "1": "An Idempotency-Key the client reuses on every retry"
+ },
+ "restapi-q-08": {
+  "3": "Deleting an earlier row between requests shifted later rows up"
+ },
+ "restapi-q-09": {
+  "0": "One request could read an entire large table"
+ },
+ "restapi-q-11": {
+  "2": "Require If-Match with the ETag that was read"
+ },
+ "restapi-q-12": {
+  "3": "The client is not refreshing its ETag: it must re-read"
+ },
+ "restapi-q-14": {
+  "1": "Deprecation and Sunset headers, a Link to the successor"
+ },
+ "restapi-q-15": {
+  "2": "Broken object-level authorisation"
+ },
+ "restapi-q-17": {
+  "0": "Wait the stated time (plus a little jitter) before trying again"
+ },
+ "restapi-q-18": {
+  "1": "Five succeed and three get 429"
+ },
+ "restapi-q-19": {
+  "2": "A new required field in a request schema"
+ },
+ "restapi-d-01": {
+  "0": "The server created the order even though the client never saw the reply"
+ },
+ "restapi-d-02": {
+  "1": "Offsets count rows as they are now"
+ },
+ "restapi-d-03": {
+  "2": "Last write wins: nothing detects that the order changed"
+ },
+ "restapi-d-04": {
+  "3": "Object-level authorisation is missing"
+ },
+ "restapi-d-05": {
+  "0": "A rename is a breaking change; add the new field, keep the old"
+ },
+ "restapi-d-06": {
+  "1": "Clients retry at once and forever"
+ },
+ "restapi-d-07": {
+  "2": "DELETE is idempotent in effect: after a retry"
+ },
+ "restapi-d-09": {
+  "0": "A new required request field is breaking"
+ },
+ "restapi-d-10": {
+  "1": "A key must be unique per operation"
+ }
+}

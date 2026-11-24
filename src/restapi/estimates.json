@@ -1,0 +1,38 @@
+{
+ "0": {
+  "q": "Predict: three identical POSTs, three identical GETs and two DELETEs of the same order. How does the order count change, and what are the two DELETE status codes?",
+  "a": "Three POSTs raised the count from 1 to 4 (not idempotent); three GETs returned identical bodies (safe); DELETE returned 204 and then 404: the same final state, a different status code. The same PATCH twice left the status unchanged."
+ },
+ "1": {
+  "q": "Predict: which status does each of these get: no token, a forged signature, a read-only token on POST, an unknown id, an invalid body, malformed JSON?",
+  "a": "401, 401, 403, 404, 422 and (in FastAPI) 422, all with application/problem+json bodies. The 422 body lists the invalid fields."
+ },
+ "2": {
+  "q": "Predict: the server takes 1.0 s and the client times out at 0.3 s and retries. How many orders exist after two attempts without a key, and with an Idempotency-Key?",
+  "a": "2 without a key (a double charge) and 1 with the key, where a later request with the same key returned 200 and Idempotent-Replay: true. The same key with a different body returned 422; another caller's identical key created that caller's own order."
+ },
+ "3": {
+  "q": "Predict: 12 orders, pages of 5, one order deleted and one added between page requests. Which ids does offset paging show, and which does cursor paging show?",
+  "a": "Offset: [1..5] then [7..11]: id 6 is skipped. Cursor: [1..5], [6..10], [11, 12, 13]: every id once. A limit of 500 is refused with 422 because the bound is 50."
+ },
+ "4": {
+  "q": "Predict: a GET with If-None-Match on an unchanged order, then two clients sending PUT with the same ETag, then a PUT with no If-Match. What status codes?",
+  "a": "304 (0 bytes instead of 88); the first PUT 200 and the second 412; the PUT with no header 428."
+ },
+ "5": {
+  "q": "Predict: a v1 client run against v2 after v2 renames customer to customer_id, and against v1 after a gift_wrap field is added. Which breaks?",
+  "a": "The v2 response breaks it (KeyError: 'customer'); the added field does not. v1 responses carry Deprecation, Sunset and a successor Link."
+ },
+ "6": {
+  "q": "Predict: alice asks for bob's order on an endpoint that checks only the token, and on one that checks ownership. What status does each give, and what does walking ids 1 to 3 reveal?",
+  "a": "200 on the insecure endpoint (two orders read, one not hers) and 404 on the secure one ([200, 404, 404] when walking). A token with edited claims gets 401."
+ },
+ "7": {
+  "q": "Back of the envelope: a bucket of 5 tokens refilling at 2 a second, 8 immediate requests. How many succeed, and what do 200 immediate retries get?",
+  "a": "Five 200s then three 429s; 200 retries in 0.12 s got about 5 answers and 195 rejections, while a client honouring Retry-After with jitter needed 20 requests and 5.6 s for 15 answers (timing-dependent)."
+ },
+ "8": {
+  "q": "Predict: how many breaking changes does a diff find after a new required field, a lowered maximum and a removed operation, and how many does an additive change produce?",
+  "a": "Three, one per change, and none for an additive change. The generated document was OpenAPI 3.1.0 with 7 paths, and a contract test of 4 requests found 0 mismatches."
+ }
+}

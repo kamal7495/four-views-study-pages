@@ -1,0 +1,5 @@
+{"restapi-q-03":{"1":"The 200 hides the failure from monitoring and retries; use 404"},
+"restapi-q-04":{"3":"403 Forbidden: the caller is known but lacks the orders:write scope"},
+"restapi-q-10":{"1":"304 Not Modified with no body, so the client reuses its copy"},
+"restapi-q-20":{"3":"202 Accepted with a Location to a status resource to poll"},
+"restapi-d-07":{"1":"DELETE is idempotent in effect: 404 after a retry means it is gone"}}

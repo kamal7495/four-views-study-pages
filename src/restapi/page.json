@@ -1,0 +1,80 @@
+{
+  "name": "REST API Design",
+  "slug": "rest-api-design",
+  "sub": "REST API design for backend engineers, checked against a real FastAPI service: resources and methods, safe and idempotent requests, status codes and one error format, idempotency keys, pagination, ETags and optimistic concurrency, versioning and deprecation, authentication and object-level authorisation, rate limiting and retries, OpenAPI contracts and breaking-change checks, long-running operations and a design checklist. Fourteen concepts, a nine-step lab of real HTTP requests to a local service, a request-lifecycle trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F2F5F8; --surface:#FFFFFF; --ink:#101A24; --muted:#546478; --line:#D5DEE8;",
+      "--accent:#0A6AA8; --on-accent:#FFFFFF; --tint:#DDEBF6; --tag:#085387;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0E1620; --code-head:#16212E; --code-ink:#E3ECF5; --code-dim:#9CAEC2;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#7F92A8; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0B1219; --surface:#121C26; --ink:#E3ECF5; --muted:#9DB0C4; --line:#223142;",
+      "--accent:#5EB6EE; --on-accent:#04223A; --tint:#12304A; --tag:#8FCDF5;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#070B10; --code-head:#0E151D;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fourteen concepts from resource naming to a release checklist: methods and idempotency, status codes, one error format, idempotency keys, pagination, ETags and If-Match, versioning, authentication and object-level checks, rate limits, OpenAPI contracts and long-running work. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Call a real API in nine steps and predict each response before you run it: verbs and repeats, status codes and problem+json, an idempotency key under a timeout, offset against cursor paging, ETags and If-Match, a breaking v2, a broken object-level check, a token bucket with retries, and a generated OpenAPI contract with a breaking-change diff. The service is a small FastAPI app (src/labs/restapi/app.py) and every request is a real HTTP call from httpx on this machine; the tokens are a hand-made demonstration, not a security recommendation.",
+    "quiz": "Twenty questions on methods, status codes, errors, idempotency, pagination, caching, concurrency, versioning, authorisation, rate limits, contracts and long tasks. Pick an answer to see why.",
+    "debug": "Ten failures reproduced against the service: a double charge after a timeout, a skipped row, a lost update, another customer's order, a renamed field, a retry storm, a DELETE retry reported as failure, a stale ETag, a newly required field and a reused idempotency key."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Call the API",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to design, review and debug HTTP APIs.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "API designer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One order through a well-designed API: a token, a create with an idempotency key that times out and is retried, a conditional read, a guarded update, a cursor list, a rate limit and a deprecation notice. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the API lead for a payments-adjacent service: retries, pagination, concurrency, authorisation, errors, versioning, limits and contracts. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

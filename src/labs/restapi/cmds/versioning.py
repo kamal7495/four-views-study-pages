@@ -1,0 +1,20 @@
+c = client(); reset(c)
+oid = c.post("/v1/orders", json={"customer": "Acme", "items": [{"sku": "WIDGET", "qty": 2}]}, headers=H()).json()["id"]
+v1 = c.get("/v1/orders/%d" % oid, headers=H()); v2 = c.get("/v2/orders/%d" % oid, headers=H())
+print("== the same order at two versions ==")
+print("v1:", v1.text); print("v2:", v2.text)
+print("headers on v1: Deprecation=%s, Sunset=%s, Link=%s" % (v1.headers["deprecation"], v1.headers["sunset"], v1.headers["link"]))
+print("headers on v2: Deprecation=%s" % v2.headers.get("deprecation", "(absent)"))
+print()
+print("== a client written against v1, pointed at v2 ==")
+def v1_client(resp):
+    o = resp.json(); return "customer=%s, total lines=%d" % (o["customer"], len(o["items"]))
+for label, r in (("v1 response", v1), ("v2 response", v2)):
+    try: print("%-12s %s" % (label, v1_client(r)))
+    except KeyError as e: print("%-12s KeyError: %s (the client breaks on a renamed field)" % (label, e))
+print()
+print("== additive and breaking changes ==")
+base = set(v1.json()); v1_extra = dict(v1.json(), gift_wrap=False)
+print("adding a field (gift_wrap) to v1: the v1 client still works: %s" % v1_client(type("R", (), {"json": lambda self: v1_extra})()))
+print("fields only in v1: %s | only in v2: %s" % (sorted(set(v1.json()) - set(v2.json())), sorted(set(v2.json()) - set(v1.json()))))
+print("removing, renaming or retyping a field, or tightening validation, breaks callers; adding optional fields does not")
