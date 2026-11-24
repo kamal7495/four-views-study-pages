@@ -120,7 +120,8 @@ setup('authenticate', async ({ page }) => {
 {id:'config',short:'Config',title:`Configuration and projects`,
  body:[
   `[[playwright.config.ts]] sets the defaults. [[projects]] run the same tests across browsers and devices. [[webServer]] starts your app before the tests and stops it afterwards. [[use]] holds options such as [[baseURL]], tracing and screenshots.`,
-  `Test files run in parallel across workers. Tests inside one file run in order in a single worker, unless you set [[fullyParallel]].`],
+  `Test files run in parallel across workers. Tests inside one file run in order in a single worker, unless you set [[fullyParallel]].`,
+  `Release notes show how fast the tool moves, so pin the version and read them before upgrading (from the Playwright release notes for 1.62 to 1.65; this lab did not run them). Version 1.65 removed Node.js 20 support, made sharded runs fail with 'No tests found' when a shard matches nothing unless --pass-with-no-tests is passed, limited test.skip, test.fixme, test.fail and test.slow to a description-only form, made actions wait for elements to stop being inert, and changed cookie matching to RFC 6265. Recent releases also added a lock option for tests and describe blocks, --shuffle, locator.within(), aria snapshots as JSON, WebP screenshots, testConfig.retryStrategy and a bundled Playwright MCP.`],
  analogy:`Projects are like a build matrix: the same suite against several browsers or device profiles.`,
  codes:[{file:'playwright.config.ts',code:`export default defineConfig({
   testDir: './tests',

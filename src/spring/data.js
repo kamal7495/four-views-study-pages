@@ -114,7 +114,8 @@ class BookController {
  say:'@RestController is @Controller plus @ResponseBody, so return values are written to the response body.'},
 
 {id:'boot',short:'Boot',title:'What Spring Boot adds',
- body:['Spring is the framework. Spring Boot removes the setup around it with four ideas:'],
+ body:['Spring is the framework. Spring Boot removes the setup around it with four ideas:',
+  `Spring Boot 4 changed the baseline, and some of it is worth knowing in an interview (from the Spring Boot 4.0 and 4.1 release notes and the Spring Framework reference; this lab did not run them). It builds on Spring Framework 7, Spring Security 7, Spring Data 2025.1, Hibernate 7.2 and Tomcat 11, and moves to Jackson 3 with Jackson 2 support kept only in deprecated form. New in the web layer: HTTP service clients (a plain interface annotated with @HttpExchange gets a generated implementation), API versioning in Spring MVC and WebFlux (the version is read from a header, query parameter, media-type parameter or path segment, a mapping declares the version it serves, a missing or unsupported version gives 400 by default, and Deprecation and Sunset headers can be sent), and RestTestClient for tests against MockMvc or a running server. Boot 4.1 adds Spring gRPC support and an InetAddressFilter on HTTP clients to block requests to chosen addresses (SSRF hardening), and deprecates Derby.`],
  items:[
   '[[Starters]]: one dependency pulls in a tested set of libraries for web, data access or testing.',
   '[[Auto-configuration]]: Boot inspects the classpath and your beans, registers sensible defaults, and backs off when you define your own.',

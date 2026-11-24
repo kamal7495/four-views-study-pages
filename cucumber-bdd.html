@@ -3065,7 +3065,8 @@ public void borrows(String member, String title) {
 {id:'reports',short:'Reports and CI',title:`Tags, reports, parallel runs and CI`,
  body:[
   `Run a subset with a tag expression: [[-Dcucumber.filter.tags="@smoke and not @wip"]]. Plugins write reports: [[pretty]] to the console, [[html:target/cucumber-report.html]] for a readable report, [[junit:]] XML for CI dashboards, and [[message:]] or [[json:]] for other tools.`,
-  `Enable parallel execution with [[cucumber.execution.parallel.enabled=true]]; it only works if scenarios are isolated. A [[dry run]] ([[cucumber.execution.dry-run=true]]) checks that every step has a definition without running anything, which is a quick check in CI.`],
+  `Enable parallel execution with [[cucumber.execution.parallel.enabled=true]]; it only works if scenarios are isolated. A [[dry run]] ([[cucumber.execution.dry-run=true]]) checks that every step has a definition without running anything, which is a quick check in CI.`,
+  `Guard against an empty run: a tag filter that matches nothing can finish green. Cucumber JVM 8.1.0 (released 15 November 2026, after this page's lab ran on 8.0.4) added a --fail-if-no-tests option to the command-line runner, which exits with status 2 when no scenarios run (from the project changelog; not run in this lab). Whatever the runner, make CI fail when the expected scenario count is zero.`],
  analogy:`Tags are test categories and the HTML report is living documentation: the specification and its last result on one page.`,
  codes:[{file:'src/test/resources/junit-platform.properties',lang:'props',code:`cucumber.plugin=pretty, html:target/cucumber-report.html, junit:target/cucumber-junit.xml
 cucumber.filter.tags=not @wip
