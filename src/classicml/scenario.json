@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "Lead data scientist, credit-risk model",
+  "subtitle": "Eight decisions from framing to monitoring for a loan-default model.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "A bank wants a model that ranks personal-loan applications by default risk. About 6% of loans default, outcomes arrive months after approval, and reviewers can check around 15% of applications by hand.",
+      "The data warehouse holds 24 months of loans with their outcomes, plus columns created later in the loan's life. The economy is changing, and pricing wants to use the scores to estimate expected loss."
+    ],
+    "role": {
+      "title": "You are the lead data scientist",
+      "description": "You decide how the problem is framed, which data and splits are honest, which models and metrics are used, and what is monitored after launch."
+    },
+    "goal": "Deliver a model whose reported performance holds up in production, whose probabilities can be used for pricing, and whose problems show up in monitoring before customers find them."
+  },
+  "questions": [
+    {
+      "id": "frame",
+      "situation": "Kick-off. The bank wants a model for personal-loan defaults. About 6% of loans default. The sponsor's brief says: 'Build the most accurate model you can.' Reviewers can manually check about 15% of applications.",
+      "prompt": "How do you frame the work?",
+      "options": [
+        {
+          "text": "Maximise accuracy, since that is what the brief asks for and what the sponsor expects",
+          "tempting": "The sponsor used the word accurate.",
+          "why": "Approve-everyone is already about 93% accurate and finds no defaults, so accuracy rewards the wrong behaviour.",
+          "trap": true
+        },
+        {
+          "text": "Start with the most powerful algorithm available and decide the metric a bit later",
+          "tempting": "Power seems to remove the need for choices.",
+          "why": "Without a metric and baseline you cannot tell whether complexity helped or whether the result is useful."
+        },
+        {
+          "text": "Define the review decision, measure defaults caught in the top 15%, add a baseline",
+          "correct": true,
+          "why": "The decision (who gets reviewed) sets the metric, and the baselines (random 15%, a simple rule, approve everyone at 93.4% accuracy) show what a model must beat."
+        },
+        {
+          "text": "Wait for a larger data set before deciding anything about the way to evaluate it",
+          "tempting": "More data feels safer.",
+          "why": "More data helps, but the decision and metric do not depend on volume and delaying them hides problems."
+        }
+      ],
+      "takeaway": "Start from the decision and a baseline, and pick the metric that serves it."
+    },
+    {
+      "id": "leak",
+      "situation": "A teammate adds a column, 'sent to collections', and cross-validated AUC jumps from 0.73 to 0.96. The team wants to ship that week.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Check when it is created: it follows a default, so drop it and report the real score",
+          "correct": true,
+          "why": "A feature must be known at prediction time. The flag was set for 87% of defaults and 2% of repayers, after the event, so the 0.96 would not exist in production."
+        },
+        {
+          "text": "Ship it, since 0.96 is the best result that the team has ever seen on this problem so far",
+          "tempting": "The number looks wonderful.",
+          "why": "A score that jumps this far is a leakage alarm; in production the flag would not exist for a new applicant.",
+          "trap": true
+        },
+        {
+          "text": "Keep it but cap the depth of the model, to reduce the overfitting that it causes",
+          "tempting": "Overfitting is a familiar suspect.",
+          "why": "Depth is not the issue; the feature itself carries the answer and would be missing in production."
+        },
+        {
+          "text": "Report both scores and let the business decide which one of them it wants to use",
+          "tempting": "It sounds transparent.",
+          "why": "The leaky score is not an achievable result; presenting it as an option misleads."
+        }
+      ],
+      "takeaway": "Audit features for when they exist; a surprisingly good score is a leakage alarm."
+    },
+    {
+      "id": "split",
+      "situation": "Applications are growing and the economy is changing. The pipeline randomly splits all 24 months of data into train and test sets, and the test AUC is 0.75.",
+      "prompt": "How should the evaluation change?",
+      "options": [
+        {
+          "text": "Keep the random split, because it uses all of the data and gives an unbiased estimate",
+          "tempting": "Random is the textbook default.",
+          "why": "A random split mixes the future into training and gives results that are too kind under drift.",
+          "trap": true
+        },
+        {
+          "text": "Use the random split with more folds, so that the estimate becomes more stable",
+          "tempting": "Stability looks like rigour.",
+          "why": "More folds reduce variance, not the bias that comes from ignoring time."
+        },
+        {
+          "text": "Train only on the last month, since the most recent data is the most relevant",
+          "tempting": "Recent data feels fresher.",
+          "why": "It throws away most of the data and gives a noisy estimate with no check on the older relationship."
+        },
+        {
+          "text": "Train on earlier months, test on later months, and check calibration there too",
+          "correct": true,
+          "why": "Production data comes from after training. In the lab the time split showed a mean predicted default rate of 0.064 against an observed 0.074, a drift the random split hides."
+        }
+      ],
+      "takeaway": "Validate the way the model will be used: train on the past, test on the future."
+    },
+    {
+      "id": "algo",
+      "situation": "The first logistic regression gets AUC 0.72 on the validation set. A colleague proposes jumping straight to a deep neural network for the next sprint.",
+      "prompt": "What is your plan?",
+      "options": [
+        {
+          "text": "Move to the neural network now, since deep learning wins on every kind of data set",
+          "tempting": "It is the most advanced option.",
+          "why": "On tabular data of this size, trees and good features often match or beat it at a fraction of the cost.",
+          "trap": true
+        },
+        {
+          "text": "Keep logistic regression as a baseline, add features, try boosted trees, compare",
+          "correct": true,
+          "why": "On the lab's data boosting reached 0.773 and logistic regression with two hand-made features 0.788; tabular problems reward baselines, features and trees before heavier models."
+        },
+        {
+          "text": "Stay with plain logistic regression, because the model is already easy to interpret",
+          "tempting": "Simplicity is attractive.",
+          "why": "Interpretability is valuable, but the data has interactions that the plain model cannot express."
+        },
+        {
+          "text": "Average the logistic regression with a random guess to reduce the variance of it",
+          "tempting": "Averaging sounds like a safe trick.",
+          "why": "Mixing in noise lowers quality, and variance is reduced by bagging or by more data."
+        }
+      ],
+      "takeaway": "Baseline first, then features and trees, comparing every step with intervals."
+    },
+    {
+      "id": "metric",
+      "situation": "The model scores 93% accuracy and the dashboard is green. Reviewers say they still find almost no defaults among the flagged applications.",
+      "prompt": "What do you change?",
+      "options": [
+        {
+          "text": "Raise the accuracy target to 95%, so that the model is pushed harder to find defaults",
+          "tempting": "A stricter target sounds like progress.",
+          "why": "A higher accuracy target can still be met by flagging nobody at all.",
+          "trap": true
+        },
+        {
+          "text": "Keep accuracy but add more training rows, so the model sees more defaults to learn",
+          "tempting": "Data volume is the usual remedy.",
+          "why": "More rows may help, but the metric still rewards ignoring defaults."
+        },
+        {
+          "text": "Switch to the F1 score of the plain model at the default threshold of 0.5 instead",
+          "tempting": "F1 is the standard answer to imbalance.",
+          "why": "F1 at an unsuitable threshold is as poor as accuracy; the threshold has to come from the capacity or the costs."
+        },
+        {
+          "text": "Report recall and precision at the review capacity, and a ranking metric as well",
+          "correct": true,
+          "why": "With 6.6% defaults, accuracy equals the do-nothing baseline. In the lab 0.5 flagged 4 of 2,400 applicants (recall 1.3%) while 0.1 flagged 404 with 44.0% recall."
+        }
+      ],
+      "takeaway": "On rare positives use recall, precision and ranking metrics at the threshold the decision needs."
+    },
+    {
+      "id": "weights",
+      "situation": "To catch more defaults the team retrains with class weights, and the pricing team multiplies the scores by exposure to estimate expected loss. AUC is unchanged at 0.72.",
+      "prompt": "What do you tell them?",
+      "options": [
+        {
+          "text": "It is fine: an unchanged AUC means that the scores are as good as they were before",
+          "tempting": "The headline metric did not move.",
+          "why": "AUC measures ranking only; expected-loss arithmetic needs honest probabilities.",
+          "trap": true
+        },
+        {
+          "text": "Divide every score by two so that the average gets closer to the base rate again",
+          "tempting": "It is quick and roughly right.",
+          "why": "A fixed factor does not fix a distortion that varies across the score range."
+        },
+        {
+          "text": "Recalibrate on a separate split before scores are used as real probabilities",
+          "correct": true,
+          "why": "Weights inflate probabilities: the mean prediction was 0.408 against a true 0.066. Platt scaling brought the Brier score from 0.1956 to 0.0560 with the AUC unchanged."
+        },
+        {
+          "text": "Use the scores only for loans above the median exposure, to limit any damage done",
+          "tempting": "It limits the damage.",
+          "why": "Restricting the use does not make the probabilities calibrated for those loans."
+        }
+      ],
+      "takeaway": "Class weights and resampling change probabilities; recalibrate before they are used as risk."
+    },
+    {
+      "id": "select",
+      "situation": "The team tuned 20 boosting configurations and reports the best test AUC of 0.773. The validation scores of the same configurations ranged from 0.572 to 0.733.",
+      "prompt": "How should the result be reported?",
+      "options": [
+        {
+          "text": "Report 0.773, as it is the best honest result that the test set can show to the team",
+          "tempting": "It is the highest number.",
+          "why": "The maximum of 20 noisy scores is optimistic by construction.",
+          "trap": true
+        },
+        {
+          "text": "Choose on validation data, report the test score once, and add an interval to it",
+          "correct": true,
+          "why": "The configuration chosen on validation scored 0.733 there and 0.765 on test; picking the maximum on the test set reports a number fresh data would not reproduce."
+        },
+        {
+          "text": "Average the 20 test scores, so that no single run decides the final result at all",
+          "tempting": "Averages feel fair.",
+          "why": "That reports the typical configuration, not the model you will deploy, and still looks at the test set."
+        },
+        {
+          "text": "Tune another 20 configurations, until the test score reaches 0.8 on the same set",
+          "tempting": "A bigger number is better.",
+          "why": "More tuning on the test set inflates it further and teaches nothing about fresh data."
+        }
+      ],
+      "takeaway": "Tune on validation, touch the test set once, and report the uncertainty."
+    },
+    {
+      "id": "monitor",
+      "situation": "Six months after launch, overall AUC on new data is about the same as at launch. A product owner asks if monitoring is still needed. In the lab, the debt-ratio PSI was 0.138 and the low-income slice had an AUC of 0.60.",
+      "prompt": "What do you answer?",
+      "options": [
+        {
+          "text": "Yes: track input drift, calibration and slices, with alerts and a retraining plan",
+          "correct": true,
+          "why": "A good average can hide a weak group and drifting inputs; the lab's later months had a predicted rate of 0.064 against an observed 0.074."
+        },
+        {
+          "text": "No: an unchanged overall AUC shows that the model is stable and does not need more",
+          "tempting": "The headline metric is flat.",
+          "why": "AUC can hold while calibration and slices degrade, as the lab's drift showed.",
+          "trap": true
+        },
+        {
+          "text": "Only monitor when customers complain about the decisions that the model has made",
+          "tempting": "It saves effort.",
+          "why": "Complaints are a late and biased signal; drift and calibration problems start well before."
+        },
+        {
+          "text": "Retrain every night with no checks, so that the model never has a chance to age",
+          "tempting": "Fresh models sound safe.",
+          "why": "Unchecked retraining can learn from broken data and removes your ability to find regressions."
+        }
+      ],
+      "takeaway": "Monitor inputs, calibration and slices, and keep a retraining and rollback plan."
+    }
+  ],
+  "summary": {
+    "heading": "A credit-risk model, in eight decisions",
+    "closing": [
+      "You framed the work around the review decision and a baseline, rejected the leaking feature, validated on a time split, kept a baseline and compared tree models with intervals, used recall and precision at the review capacity, recalibrated after class weights, chose the model on validation data, and planned monitoring for drift, calibration and slices.",
+      "The traps were the quick paths (maximise accuracy, ship the 0.96, a random split, a neural network first, a stricter accuracy target, trust an unchanged AUC, report the best test score, skip monitoring) and each failed when it met a baseline, a time split or a held-out check."
+    ]
+  }
+}

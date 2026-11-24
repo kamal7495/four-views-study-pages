@@ -1,0 +1,293 @@
+## regress
+synthetic house prices: 300 rows, features ['size', 'rooms', 'age', 'distance'], true model price = 30 + 2.1 size + 6 rooms - 0.9 age - 3.2 distance + noise(sd 18)
+closed form (normal equations): intercept 29.0, coefficients [ 2.03  7.51 -0.77 -3.12]
+test RMSE 18.5, R2 0.975; a model that always predicts the training mean: RMSE 116.0
+
+== gradient descent on the same problem ==
+standardised features, lr 0.1      final training MSE 344 after 500 steps (closed form: 344)
+raw features, lr 0.1               diverged after 4 steps
+raw features, lr 0.00001           final training MSE 687 after 500 steps (closed form: 344)
+
+== one bad row ==
+coefficients without errors [ 2.03  7.51 -0.77 -3.12]
+coefficients with 3 corrupted rows [ 2.51 -3.04 -1.54 -3.89]
+test RMSE 18.5 -> 26.6; mean absolute error 14.9 -> 21.7
+
+residual check: sd of residuals for the cheaper half 20.0, for the pricier half 17.0 (equal spread means constant variance holds); correlation of residuals with fitted values 0.000
+
+## regularize
+n=60 training rows, 40 features of which 8 matter; noise sd 4; test set of 2000 rows
+
+model                  train RMSE  test RMSE non-zero coefs
+ordinary least squares       2.55       7.02             40
+ridge lambda=1               2.57       6.84             40
+ridge lambda=5               2.82       6.54             40
+ridge lambda=20              4.21       6.95             40
+ridge lambda=60              6.63       8.52             40
+ridge lambda=200             9.54      10.57             40
+lasso lambda=0.1             2.95       6.56             33
+lasso lambda=0.3             3.50       5.65             23
+lasso lambda=0.6             4.17       5.43             14
+lasso lambda=1.0             4.90       5.55              8
+lasso lambda=2.0             6.45       6.61              3
+the noise floor (error of the true model) is 4.00
+
+== bias and variance: polynomial degree on a noisy sine curve, 15 training points, minimum-norm least squares ==
+degree   train RMSE    test RMSE
+1             0.488        0.491
+3             0.206        0.143
+5             0.190        0.207
+8             0.177        0.394
+11            0.119        1.376
+14            0.000       18.265
+
+## classify
+synthetic loans: 8000 rows, 6.6% defaults, features ['income', 'debt_ratio', 'age', 'late_payments', 'region', 'noise1', 'noise2', 'noise3']
+train 5600 rows, test 2400 rows (159 defaults)
+
+baseline that approves everyone (predicts 'no default'): accuracy 93.4%, recall 0.0%
+logistic regression: ROC AUC 0.718, average precision (area under the precision-recall curve) 0.242, no-skill average precision 0.066
+
+threshold   accuracy  precision   recall     F1  flagged   missed
+0.50           93.4%      50.0%     1.3%   0.02        4      157
+0.20           92.2%      37.6%    25.8%   0.31      109      118
+0.10           82.4%      17.3%    44.0%   0.25      404       89
+0.07           72.8%      12.7%    52.8%   0.20      663       75
+0.05           61.8%      11.1%    67.9%   0.19      973       51
+0.03           41.8%       9.0%    84.9%   0.16     1508       24
+
+coefficients on standardised features (log-odds per standard deviation):
+  income          -0.54
+  debt_ratio      +0.68
+  age             -0.07
+  late_payments   +0.52
+  region          +0.07
+  noise1          -0.01
+  noise2          +0.05
+  noise3          -0.01
+
+## trees
+depth of a single tree, chosen on a validation split of the training data (test rows untouched)
+depth   train AUC  valid AUC   leaves
+1           0.620      0.573        2
+2           0.715      0.662        4
+3           0.728      0.662        8
+4           0.760      0.724       14
+6           0.815      0.683       32
+8           0.879      0.628       54
+12          0.947      0.616      101
+best validation depth: 4
+
+the top of the chosen tree:
+if late_payments <= 1.50  (n=5600)
+  if income <= 27.95  (n=5094)
+    if debt_ratio <= 0.52  (n=502)
+      leaf: 15.4% default (n=454)
+    else
+      leaf: 37.5% default (n=48)
+  else
+    if debt_ratio <= 0.33  (n=4592)
+      leaf: 2.6% default (n=2936)
+    else
+      leaf: 5.7% default (n=1656)
+else
+  if debt_ratio <= 0.45  (n=506)
+    if income <= 27.78  (n=397)
+      leaf: 24.4% default (n=45)
+    else
+      leaf: 3.1% default (n=352)
+  else
+    if income <= 28.00  (n=109)
+      leaf: 100.0% default (n=14)
+    else
+      leaf: 77.9% default (n=95)
+
+model                                                test AUC  avg precision
+logistic regression                                     0.718          0.242
+logistic + 2 hand-made features + one-hot region        0.788          0.406
+single tree (depth 4)                                   0.738          0.370
+random forest, 60 trees                                 0.753          0.370
+gradient boosting, 100 trees                            0.773          0.377
+
+permutation importance of the boosted model (drop in test AUC when one column is shuffled, mean of 5 shuffles):
+  income          +0.119
+  debt_ratio      +0.105
+  age             +0.006
+  late_payments   +0.041
+  region          +0.003
+  noise1          -0.006
+  noise2          +0.000
+  noise3          +0.002
+
+## cluster
+three Gaussian blobs, 100 points each, true labels known (used only to score the result)
+
+== initialisation: 30 runs of k-means with k=3 ==
+random    inertia best 479, worst 1663; runs stuck in a worse solution (inertia > best + 5%): 1 of 30; mean ARI 0.98
+kmeans++  inertia best 479, worst 479; runs stuck in a worse solution (inertia > best + 5%): 0 of 30; mean ARI 1.00
+
+== choosing k ==
+k       inertia   silhouette
+2          1724        0.492
+3           479        0.672
+4           408        0.558
+5           349        0.457
+6           296        0.350
+7           260        0.360
+
+== scale: a second, unrelated column measured in thousands ==
+unscaled      adjusted Rand index against the true blobs: 0.00
+standardised  adjusted Rand index against the true blobs: 1.00
+
+== PCA on five correlated measurements driven by two hidden factors ==
+share of variance per component: [0.768 0.223 0.003 0.003 0.003]
+first two components keep 99.1% of the variance
+
+## cv
+== 5-fold stratified cross-validation on the loans data ==
+logistic regression  fold AUCs [0.701 0.741 0.744 0.754 0.732]  mean 0.734  sd 0.018
+random forest        fold AUCs [0.737 0.745 0.774 0.795 0.782]  mean 0.767  sd 0.022
+
+== leakage 1: a column that is only known after the outcome ==
+logistic regression without the 'sent to collections' flag: AUC 0.734; with it: AUC 0.960 (it is set after a default happens)
+
+== leakage 2: choosing features on all the data, then cross-validating ==
+labels are coin flips (true AUC 0.5), 500 noise features, keep the best 10
+selection done once on all rows before cross-validation: CV AUC 0.834
+selection repeated inside each training fold:             CV AUC 0.505
+
+== random split versus split by time, with drift ==
+random split of all 24 months:                 AUC 0.751
+train on months 1-12, test on months 13-24:     AUC 0.739
+model trained on months 1-12 predicts a mean default probability of 0.064 for months 13-24; the observed rate is 0.074
+mean debt ratio in months 1-12: 0.266, months 13-24: 0.313; default rate 5.8% then 7.4%
+
+## imbalance
+training set: 5600 rows, 369 defaults (6.6%)
+
+training choice                      test AUC  avg precision
+plain                                   0.718          0.242
+class weights (positives x14)           0.721          0.240
+undersample negatives to 3:1            0.721          0.242
+
+same ranking quality, different probabilities: mean predicted default probability on the test set: plain 0.063, weighted 0.408, undersampled 0.212 (true rate 0.066)
+
+== choosing the threshold from costs: a missed default costs 20, a wrongly declined loan costs 1 ==
+plain model            cost at 0.50:  3142   cost at the best threshold (0.03):  1853   decline everyone: 2241   approve everyone: 3180
+class-weighted model   cost at 0.50:  1940   cost at the best threshold (0.35):  1753   decline everyone: 2241   approve everyone: 3180
+the best threshold for costs of 20:1 should be near 1/21 = 0.048 for calibrated probabilities
+plain model at 0.5                 threshold 0.500  precision  50.0%  recall   1.3%  flagged    4  missed 157
+plain model at 0.05                threshold 0.050  precision  11.1%  recall  67.9%  flagged  973  missed  51
+weighted model at 0.5              threshold 0.500  precision  12.8%  recall  59.1%  flagged  734  missed  65
+
+## calibrate
+train 4800, calibration 1600, test 1600 rows; default rate in test 6.6%
+
+model                             AUC    Brier  log loss      ECE
+logistic regression             0.718   0.0557    0.2165   0.0132
+logistic, class-weighted        0.721   0.1956    0.5744   0.3463
+random forest (min leaf 3)      0.779   0.0497    0.1942   0.0066
+gradient boosting               0.792   0.0492    0.1923   0.0171
+a model that always predicts the base rate: Brier 0.0613
+
+reliability table for the class-weighted logistic regression: predicted probability bucket against the observed default rate
+bucket            n    mean pred     observed
+0.0-0.1          32        0.066        0.000
+0.1-0.2         178        0.161        0.011
+0.2-0.3         298        0.253        0.030
+0.3-0.4         331        0.348        0.051
+0.4-0.5         253        0.447        0.059
+0.5-0.6         226        0.548        0.066
+0.6-0.7         143        0.645        0.077
+0.7-0.8          89        0.744        0.135
+0.8-0.9          44        0.838        0.432
+0.9-1.0           6        0.920        0.833
+
+== Platt scaling: fit a logistic curve on the calibration split ==
+logistic regression          Brier 0.0557 -> 0.0563   ECE 0.0132 -> 0.0109   AUC 0.718 -> 0.718
+logistic, class-weighted     Brier 0.1956 -> 0.0560   ECE 0.3463 -> 0.0134   AUC 0.721 -> 0.721
+random forest (min leaf 3)   Brier 0.0497 -> 0.0498   ECE 0.0066 -> 0.0085   AUC 0.779 -> 0.779
+gradient boosting            Brier 0.0492 -> 0.0491   ECE 0.0171 -> 0.0103   AUC 0.792 -> 0.792
+
+## compare
+== learning curve: test AUC against the number of training rows (test set 2400 rows, 169 defaults) ==
+train rows     logistic     boosting
+200               0.660        0.663
+500               0.720        0.733
+1000              0.721        0.757
+2000              0.727        0.762
+4000              0.728        0.770
+a baseline that predicts the same score for everyone has AUC 0.500
+
+boosting minus logistic AUC on the test set: +0.042, paired bootstrap 95% interval +0.018 to +0.067
+
+== picking the best of 20 configurations ==
+validation AUC of the 20 configurations: best 0.733, median 0.712, worst 0.572
+the configuration chosen on validation ({'n': 200, 'lr': 0.1, 'd': 2, 'ml': 5}): validation AUC 0.733, test AUC 0.765
+choosing instead by test AUC would report 0.773, which no fresh data would reproduce; the honest test number is the one for the configuration picked without looking at the test set
+
+## slices
+model trained on months 1-12 rows; evaluated on a held-out part of months 1-12 (1202 rows, 58 defaults); flag the riskiest 15% (score >= 0.079)
+overall: AUC 0.776, precision 18.8%, recall 58.6%
+
+slice            rows defaults     AUC   recall  recall 95% interval
+region 0          302       14   0.709    50.0%         26.8% to 73.2%
+region 1          323       21   0.802    61.9%         40.9% to 79.2%
+region 2          282       10   0.867    80.0%         49.0% to 94.3%
+region 3          295       13   0.740    46.2%         23.2% to 70.9%
+income < 28k      123       22   0.603    90.9%         72.2% to 97.5%
+age < 30          232        9   0.762    66.7%         35.4% to 87.9%
+age >= 60         235       20   0.779    65.0%         43.3% to 81.9%
+
+== drift monitoring: population stability index of each input, months 13-24 against months 1-12 ==
+feature             PSI   (rule of thumb: below 0.1 stable, 0.1 to 0.25 watch, above 0.25 investigate)
+income            0.003
+debt_ratio        0.138
+age               0.002
+late_payments     0.000
+region            0.008
+
+== model quality by two-month period after training (months 1-12 model) ==
+months       rows      AUC   mean score default rate
+1-12 (held out)   1202    0.776        0.065        0.048
+13-14         681    0.717        0.069        0.078
+15-16         660    0.741        0.073        0.085
+17-18         652    0.784        0.075        0.077
+19-20         672    0.714        0.073        0.068
+21-22         662    0.742        0.073        0.068
+23-24         669    0.792        0.090        0.070
+
+## debug
+## d01  93% accurate and useless
+always predicting 'no default': accuracy 93.4%, defaults found 0 of 159; logistic regression at threshold 0.5: accuracy 93.4%, recall 1.3%, ROC AUC 0.718
+
+## d02  gradient descent that blows up
+raw features   learning rate 0.1: diverged after 4 steps (MSE reached 1.4e+31)
+standardised   learning rate 0.1: converged, training MSE 344
+feature ranges: size 40-200, rooms 1-6, age 0-60, distance 1-30
+
+## d03  the deepest tree wins on training data
+depth 4  train AUC 0.760, validation AUC 0.724
+depth 12 train AUC 0.947, validation AUC 0.616
+
+## d04  three typos move every coefficient
+coefficients clean [ 2.03  7.51 -0.77 -3.12] -> with 3 rows 900 too high [ 2.51 -3.04 -1.54 -3.89]; test RMSE 18.5 -> 26.6
+
+## d05  a feature that is known only after the outcome
+cross-validated AUC without the collections flag 0.734, with it 0.960; the flag is set for 87% of defaults and 2% of repayers
+
+## d06  feature selection before cross-validation
+coin-flip labels, 500 noise features: selection before CV gives AUC 0.834, selection inside each fold gives 0.505
+
+## d07  validated randomly, deployed on the future
+random-split AUC 0.751; months 13-24 AUC after training on months 1-12: 0.739; predicted default rate 0.064 against observed 0.074
+
+## d08  one k-means run, one unlucky start
+random init, 30 seeds: best inertia 479 (ARI 1.00), worst inertia 1663 (ARI 0.43)
+
+## d09  class weights turn probabilities into nonsense
+class-weighted model: AUC 0.721, mean predicted default probability 0.408, observed rate 0.066, Brier 0.1934 (unweighted: 0.0567)
+
+## d10  a good average hides a weak slice
+held-out AUC overall 0.776; for income under 28k (123 rows, 22 defaults) 0.603
+

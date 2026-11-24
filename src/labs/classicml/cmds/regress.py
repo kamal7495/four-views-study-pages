@@ -1,0 +1,20 @@
+from common import *
+X, y, names = make_house(300, seed=0); tr, te = split(len(y), 0.7, seed=1)
+print("synthetic house prices: %d rows, features %s, true model price = 30 + 2.1 size + 6 rooms - 0.9 age - 3.2 distance + noise(sd 18)" % (len(y), names))
+w = ridge_fit(X[tr], y[tr]); p = linear_predict(w, X[te])
+print("closed form (normal equations): intercept %.1f, coefficients %s" % (w[0], np.round(w[1:], 2)))
+print("test RMSE %.1f, R2 %.3f; a model that always predicts the training mean: RMSE %.1f" % (rmse(y[te], p), r2(y[te], p), rmse(y[te], np.full(len(te), y[tr].mean()))))
+print()
+print("== gradient descent on the same problem ==")
+sc = Scaler().fit(X[tr]); Xs = sc.transform(X[tr])
+for label, XX, lr in (("standardised features, lr 0.1", Xs, 0.1), ("raw features, lr 0.1", X[tr], 0.1), ("raw features, lr 0.00001", X[tr], 1e-5)):
+    wg, h = gd_linear(XX, y[tr], lr, 500); st = "diverged after %d steps" % len(h) if len(h) < 500 else "final training MSE %.0f after 500 steps (closed form: %.0f)" % (h[-1], ((add1(XX) @ ridge_fit(XX, y[tr]) - y[tr]) ** 2).mean())
+    print("%-34s %s" % (label, st))
+print()
+print("== one bad row ==")
+Xo, yo = X[tr].copy(), y[tr].copy(); yo[:3] += 900      # three data-entry errors: prices 900 too high
+wo = ridge_fit(Xo, yo); print("coefficients without errors %s" % np.round(w[1:], 2)); print("coefficients with 3 corrupted rows %s" % np.round(wo[1:], 2))
+print("test RMSE %.1f -> %.1f; mean absolute error %.1f -> %.1f" % (rmse(y[te], p), rmse(y[te], linear_predict(wo, X[te])), np.abs(y[te] - p).mean(), np.abs(y[te] - linear_predict(wo, X[te])).mean()))
+res = y[tr] - linear_predict(w, X[tr]); f = linear_predict(w, X[tr]); lo = f < np.median(f)
+print()
+print("residual check: sd of residuals for the cheaper half %.1f, for the pricier half %.1f (equal spread means constant variance holds); correlation of residuals with fitted values %.3f" % (res[lo].std(), res[~lo].std(), np.corrcoef(res, f)[0, 1]))

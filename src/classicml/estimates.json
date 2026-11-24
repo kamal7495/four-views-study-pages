@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: 300 houses with noise of standard deviation 18 in the price. What test RMSE should a good linear model reach, and what does always predicting the mean give?",
+  "a": "About the noise level: 18.5 (R2 0.975). Always predicting the training mean gives 116.0. Gradient descent with learning rate 0.1 diverges on raw features after 4 steps and matches the closed-form training error of 344 once the features are standardised."
+ },
+ "1": {
+  "q": "Predict: 60 rows, 40 features, 8 of them informative, noise sd 4. What are OLS's training and test RMSE, and roughly what does lasso reach?",
+  "a": "OLS: 2.55 training (below the noise floor of 4.0) and 7.02 test. Ridge at lambda 5 reaches 6.54 and lasso at lambda 0.6 reaches 5.43 with 14 non-zero coefficients. A degree-14 polynomial through 15 points has training error 0.000 and test error 18.265."
+ },
+ "2": {
+  "q": "Back of the envelope: 6.6% of 2,400 test loans default. What accuracy does 'approve everyone' get, how many defaults is that, and what are the accuracy and recall of a model at threshold 0.5?",
+  "a": "93.4% accuracy (1 - 0.066) with 0 of about 159 defaults found. The logistic model at 0.5 is also 93.4% accurate with recall 1.3% (it flags 4 applicants). At 0.1 it flags 404 with 44.0% recall; ROC AUC is 0.718 and average precision 0.242 against 0.066 for no skill."
+ },
+ "3": {
+  "q": "Predict: which wins on the loans test set among logistic regression, one depth-4 tree, a forest and boosting? Then: what happens to a logistic model if you add one hand-made interaction and a low-income flag?",
+  "a": "Boosting is best of those four (0.773) over the forest (0.753), tree (0.738) and logistic regression (0.718). With the two hand-made features and one-hot regions logistic regression reaches 0.788, above boosting, because the features carry the signal (I knew them because I built the data)."
+ },
+ "4": {
+  "q": "Predict: k-means with k=3 on three clear blobs, 30 random starts. How many of the 30 get stuck in a worse solution, and how many with k-means++? What does an extra column in thousands do to the clusters?",
+  "a": "1 of 30 random starts (inertia 1,663 against 479), none with k-means++. The silhouette peaks at k=3 (0.672). An unrelated column measured in thousands drops the adjusted Rand index to 0.00 until the columns are standardised (1.00)."
+ },
+ "5": {
+  "q": "Predict: what AUC does cross-validation report for coin-flip labels if you select the 10 best of 500 noise features before cross-validating, and what if the selection is repeated inside each fold? What does a feature set after the outcome do?",
+  "a": "0.834 with selection on all rows and 0.505 with selection inside each fold. The 'sent to collections' flag lifts the logistic AUC from 0.734 to 0.960. A random split gives 0.751 against 0.739 for a time split, but the model predicts 0.064 against an observed 0.074 on the later months."
+ },
+ "6": {
+  "q": "Back of the envelope: a missed default costs 20 and a wrongly declined loan costs 1. At what probability should you flag an applicant if the probabilities are calibrated? What happens to that threshold if you trained with class weights?",
+  "a": "Flag when p x 20 > (1 - p) x 1, so p > 1/21 = 0.048. With class weights the AUC is unchanged (0.721) but the probabilities are inflated (mean 0.408 against a true 0.066), so the best threshold moved to 0.35 instead of about 0.05."
+ },
+ "7": {
+  "q": "Back of the envelope: what Brier score does a model that always predicts the base rate of 6.6% get? Which model in the lab is worst calibrated, and what does Platt scaling do to its AUC?",
+  "a": "p(1 - p) = 0.066 x 0.934 = about 0.062 (measured 0.0613). The class-weighted logistic model is worst (Brier 0.1956, calibration error 0.346) and Platt scaling brings it to 0.0560 and 0.0134 with the AUC unchanged at 0.721."
+ },
+ "8": {
+  "q": "Predict: boosting against logistic regression on 2,400 test loans with 169 defaults. What gap and 95% bootstrap interval do you expect, and how optimistic is the best of 20 configurations chosen on validation data?",
+  "a": "+0.042 AUC with an interval of +0.018 to +0.067. The best of 20 configurations scored 0.733 on validation and 0.765 on test; choosing by the test score would report 0.773, which fresh data would not reproduce."
+ },
+ "9": {
+  "q": "Predict: the boosted model's overall AUC is 0.776. Which slice is weakest, and which input drifted between months 1-12 and 13-24 (PSI rule of thumb: below 0.1 stable, 0.1 to 0.25 watch, above 0.25 investigate)?",
+  "a": "Incomes under 28k score AUC 0.603 on only 22 defaults (recall intervals by region are very wide). The debt ratio has a PSI of 0.138 (the watch band); the other inputs are below 0.01."
+ }
+}

@@ -1,0 +1,22 @@
+from common import *
+X, y, names, month, leak = make_loans(); tr, te = split(len(y), 0.7, seed=1); yf = y.astype(float); sc = Scaler().fit(X[tr]); A, B = sc.transform(X[tr]), sc.transform(X[te])
+print("training set: %d rows, %d defaults (%.1f%%)" % (len(tr), int(y[tr].sum()), 100 * y[tr].mean()))
+def report(label, s, th):
+    p = (s >= th).astype(int); pr, rc, f1 = prf(y[te], p); tp, fp, fn, tn = confusion(y[te], p); print("%-34s threshold %.3f  precision %5.1f%%  recall %5.1f%%  flagged %4d  missed %3d" % (label, th, 100 * pr, 100 * rc, tp + fp, fn))
+w0 = logistic_fit(A, yf[tr], 1.0); s0 = logistic_proba(w0, B)
+cw = np.where(y[tr] == 1, (1 - y[tr].mean()) / y[tr].mean(), 1.0); w1 = logistic_fit(A, yf[tr], 1.0, sample_weight=cw); s1 = logistic_proba(w1, B)
+r = np.random.default_rng(0); pos = np.where(y[tr] == 1)[0]; neg = np.where(y[tr] == 0)[0]; keep = np.concatenate([pos, r.choice(neg, len(pos) * 3, replace=False)])
+w2 = logistic_fit(A[keep], yf[tr][keep], 1.0); s2 = logistic_proba(w2, B)
+print()
+print("%-34s %10s %14s" % ("training choice", "test AUC", "avg precision"))
+for name, s in (("plain", s0), ("class weights (positives x%.0f)" % cw.max(), s1), ("undersample negatives to 3:1", s2)): print("%-34s %10.3f %14.3f" % (name, auc(y[te], s), avg_precision(y[te], s)))
+print()
+print("same ranking quality, different probabilities: mean predicted default probability on the test set: plain %.3f, weighted %.3f, undersampled %.3f (true rate %.3f)" % (s0.mean(), s1.mean(), s2.mean(), y[te].mean()))
+print()
+print("== choosing the threshold from costs: a missed default costs 20, a wrongly declined loan costs 1 ==")
+cost = lambda s, th: (lambda tp, fp, fn, tn: 20 * fn + 1 * fp)(*confusion(y[te], (s >= th).astype(int)))
+ths = np.linspace(0.01, 0.9, 90)
+for label, s in (("plain model", s0), ("class-weighted model", s1)):
+    best = min(ths, key=lambda t: cost(s, t)); print("%-22s cost at 0.50: %5d   cost at the best threshold (%.2f): %5d   decline everyone: %d   approve everyone: %d" % (label, cost(s, 0.5), best, cost(s, best), int((y[te] == 0).sum()), 20 * int(y[te].sum())))
+print("the best threshold for costs of 20:1 should be near 1/21 = %.3f for calibrated probabilities" % (1 / 21))
+report("plain model at 0.5", s0, 0.5); report("plain model at 0.05", s0, 0.05); report("weighted model at 0.5", s1, 0.5)

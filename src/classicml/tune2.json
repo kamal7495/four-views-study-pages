@@ -1,0 +1,2 @@
+{"classicml-q-16":{"1":"Cross-validation is unreliable on small data, so no number from it can be trusted at all"},
+"classicml-d-08":{"2":"The number of clusters is wrong, so that any choice of k would give unstable results"}}

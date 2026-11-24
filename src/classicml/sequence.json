@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "title": "A credit-risk model, from problem to monitoring",
+  "subtitle": "One model through the stages that decide whether its numbers can be trusted: baseline, time split, leakage checks, validation-based selection, cost threshold, calibration, slices and drift. Figures follow the lab's synthetic loans data.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "team", "name": "Data team" },
+    { "id": "prod", "name": "Production" }
+  ],
+  "participants": [
+    { "id": "ds", "name": "Data scientist", "role": "builds and evaluates", "kind": "person", "zone": "team" },
+    { "id": "data", "name": "Data warehouse", "role": "loans with outcomes", "kind": "service", "zone": "team" },
+    { "id": "pipe", "name": "Training pipeline", "role": "features, fit, evaluate", "kind": "app", "zone": "team" },
+    { "id": "svc", "name": "Scoring service", "role": "scores new applications", "kind": "server", "zone": "prod" },
+    { "id": "mon", "name": "Monitor", "role": "drift and quality", "kind": "service", "zone": "prod" }
+  ],
+  "channels": [
+    { "id": "data", "name": "Data", "color": "blue" },
+    { "id": "model", "name": "Model and evaluation", "color": "green" },
+    { "id": "ops", "name": "Operations", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "ds", "to": "data", "channel": "data",
+      "payload": "frame and split",
+      "title": "Frame the decision, set a baseline, split by time",
+      "wire": "decision: which 15% of applicants get a manual review\nmetric: defaults caught in the flagged 15% (recall), with an interval\nbaseline: approve everyone = 93.4% accurate, finds 0 of 159 defaults\nsplit: train months 1-12, validate months 13-18, test months 19-24",
+      "why": "The metric comes from the decision, and the baseline shows what a model must beat. A split by time matches how the model will be used: in the lab a random split gave AUC 0.751, months 13-24 after training on 1-12 gave 0.739, and the predicted default rate (0.064) fell short of the observed one (0.074).",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does the baseline 'approve everyone' matter here?",
+        "options": [
+          { "text": "It is 93.4% accurate, so accuracy alone cannot show that a model is useful", "correct": true, "why": "Right. With 6.6% defaults the do-nothing baseline scores 93.4% and finds nothing; recall and precision at a workable threshold carry the information." },
+          { "text": "It is the best model, so nothing needs to be built", "why": "It catches no defaults at all, so it does not support the decision." },
+          { "text": "It shows that the data is wrong", "why": "The data is fine; the classes are simply imbalanced." }
+        ]
+      }
+    },
+    {
+      "from": "data", "to": "pipe", "channel": "data",
+      "payload": "features known then",
+      "title": "Build features that exist at prediction time",
+      "wire": "income, debt_ratio, age, late_payments, region (one-hot)\ninteraction: debt_ratio > 0.45 and late_payments >= 2\nREJECTED: sent_to_collections (set after default: CV AUC 0.734 -> 0.960)",
+      "why": "Each column is checked for when it is created, to rule out ((leakage)). A flag set for 87% of defaults but only after the event lifted cross-validated AUC to 0.960 and would not exist when a new application arrives."
+    },
+    {
+      "from": "pipe", "to": "pipe", "channel": "model",
+      "payload": "fit inside the folds",
+      "title": "Scale, select and fit inside each training fold",
+      "wire": "for each fold: fit scaler and any feature selection on the training part only\nlogistic regression AUC 0.734 (sd 0.018) | forest 0.767 (sd 0.022) | boosting tuned on validation",
+      "why": "Anything that learns from labels belongs inside the fold: selecting the 10 best of 500 noise features on all rows gave an AUC of 0.834 for coin-flip labels, and 0.505 when repeated inside each fold.",
+      "check": {
+        "type": "choice",
+        "prompt": "A pipeline selects the 20 best features on the full data, then cross-validates and reports AUC 0.83 on noisy data. What do you suspect?",
+        "options": [
+          { "text": "Selection saw the test folds' labels, so the score is leaked", "correct": true, "why": "Right. In the lab the same step gave 0.834 on coin flips; inside the folds it gave 0.505." },
+          { "text": "The model is excellent", "why": "A score this good on noisy data is a leakage alarm, not a result." },
+          { "text": "Cross-validation does not work with 20 features", "why": "It works; the problem is where the selection step runs." }
+        ]
+      }
+    },
+    {
+      "from": "pipe", "to": "ds", "channel": "model",
+      "payload": "validation results",
+      "title": "Choose the model on validation data and touch the test set once",
+      "wire": "boosting beats logistic regression: +0.042 AUC, bootstrap 95% interval +0.018 to +0.067\nbest of 20 configurations: validation 0.733, test 0.765\n(choosing by the test score would have reported 0.773)",
+      "why": "Comparing candidates needs an interval, and choosing the best of many on a set makes that set's score optimistic. The test score is reported once, for the configuration chosen without looking at it."
+    },
+    {
+      "from": "ds", "to": "pipe", "channel": "model",
+      "payload": "threshold from costs",
+      "title": "Set the threshold from costs, then calibrate",
+      "wire": "cost: missed default 20, wrongly declined loan 1 -> flag when p > 1/21 = 0.048\nplain model: best threshold 0.03, cost 1,853 (0.5 cost 3,142)\nPlatt scaling on a separate split: Brier 0.1956 -> 0.0560 for a class-weighted model",
+      "why": "A cost-based threshold is only right when the probabilities are honest; class weights inflate them (mean 0.408 against a true 0.066) and moved the best threshold to 0.35. Calibrate on data the model did not train on, so that ((calibration)) is measured honestly.",
+      "check": {
+        "type": "choice",
+        "prompt": "You trained with class weights to raise recall and now use a 1/21 threshold. What goes wrong?",
+        "options": [
+          { "text": "The weights inflated the probabilities, so the threshold no longer means what you intended", "correct": true, "why": "Right. Ranking is unchanged (AUC 0.721) but the mean predicted probability was 0.408; recalibrate or pick the threshold on validation data." },
+          { "text": "Nothing: class weights never change probabilities", "why": "They do; that is why the Brier score was 0.1956 against 0.0560 after recalibration." },
+          { "text": "The model can no longer rank applicants", "why": "Ranking is intact; the probabilities are the problem." }
+        ]
+      }
+    },
+    {
+      "from": "pipe", "to": "svc", "channel": "ops",
+      "payload": "model + report",
+      "title": "Ship with a slice report and the conditions to retrain",
+      "wire": "overall AUC 0.776; income < 28k: AUC 0.603 (123 rows, 22 defaults); regional recall 46.2% to 80.0%, intervals wide\nrelease conditions: slice floors agreed, calibration checked, rollback ready",
+      "why": "A good average hid a weak group. Slices are reported with intervals, floors are agreed in advance for the slices that matter, and a rollback is prepared before release."
+    },
+    {
+      "from": "svc", "to": "mon", "channel": "ops",
+      "payload": "scores and outcomes",
+      "title": "Watch inputs, scores and outcomes, and retrain on evidence",
+      "wire": "PSI of debt_ratio between months 1-12 and 13-24: 0.138 (watch)  | other inputs < 0.01\nAUC by period 0.714 to 0.792; mean score 0.065 to 0.090 vs default rate 0.048 to 0.085\nalert: PSI > 0.25, calibration gap > 2 points, or recall on a recent labelled sample below the floor",
+      "why": "Models age as populations change. Monitor input drift with a stability index, the score distribution, calibration, and quality on recent labelled outcomes, which arrive late for loans, and retrain on a schedule or when the signals cross a threshold."
+    }
+  ],
+  "glossary": [
+    { "term": "leakage", "definition": "Information from the label or the future getting into the features or the evaluation, so a result looks better than it will be in use." },
+    { "term": "calibration", "definition": "Whether predicted probabilities match observed frequencies: among cases scored 30%, about 30% should be positive." }
+  ],
+  "closing": [
+    "Every number a model reports depends on the split, the features and the selection process that produced it. Most disappointments in production are an evaluation that was too kind, not an algorithm that was too weak.",
+    "The same discipline runs through the whole lifecycle: a baseline, a time-honest split, nothing learned outside the fold, intervals on every comparison, a threshold from costs, honest probabilities and a monitor."
+  ]
+}
