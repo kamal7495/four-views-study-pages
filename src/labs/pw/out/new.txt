@@ -1,0 +1,30 @@
+== ariaSnapshotJSON
+ARIA_JSON is an array: true | top-level roles: list
+[{"role":"list","children":[{"role":"listitem","children":[{"role":"checkbox","name":"Dune by Frank Herbert","checked":true},"Dune by Frank Herbert"]},{"role":"listitem","children":[{"role":"checkbox","name":"Neuromancer by William Gibson"},"Neuromancer by William Gibson"]}]}]
+== retryStrategy: immediate
+  ✘  1 A first-attempt failure
+  ✓  2 A first-attempt failure (retry #1)
+  ✓  3 B
+  ✓  4 C
+    Error: flaky on purpose
+    > 2 | test('A first-attempt failure', async ({}, info) => { if (info.retry === 0) throw new Error('flaky on purpose'); });
+  1 flaky
+  2 passed
+== retryStrategy: isolated
+  ✘  1 A first-attempt failure
+  ✓  2 B
+  ✓  3 C
+  ✓  4 A first-attempt failure (retry #1)
+    Error: flaky on purpose
+    > 2 | test('A first-attempt failure', async ({}, info) => { if (info.retry === 0) throw new Error('flaky on purpose'); });
+  1 flaky
+  2 passed
+== --shuffle with --fully-parallel (workers 1, retries 0, order of passing tests)
+B C 
+C B 
+B C 
+== default order without --shuffle
+B C 
+== --shard=3/3 when only one test exists
+exit status: 0
+

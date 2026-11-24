@@ -1,0 +1,9 @@
+LINKED start=red | after set=blue | after the list changed=cyan
+HTTPRES
+  after creation: isLoading=true hasValue=false error=no
+  after the first response (value={"title":"Dune"}): isLoading=false hasValue=true error=no
+  id changed to 2, request in flight: isLoading=true hasValue=false error=no
+  after a 500 for id 3: isLoading=false hasValue=false error=yes
+  the request for id 2 was cancelled when id changed to 3: true
+  reading value() in the error state throws: true
+ZONELESS before=0 after=5 | zone.js loaded: false
