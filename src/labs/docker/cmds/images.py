@@ -1,0 +1,30 @@
+import os, shutil
+os.makedirs(os.path.join(APP, "junk"), exist_ok=True)
+if not os.path.exists(os.path.join(APP, "junk", "data.bin")): sh("dd if=/dev/urandom of=junk/data.bin bs=1m count=30 2>&1 | tail -1", cwd=APP, show=False)
+src = open(os.path.join(APP, "tasks_app.py")).read()
+def touch(): open(os.path.join(APP, "tasks_app.py"), "w").write(src + "\n# edited %f\n" % time.time())
+def restore(): open(os.path.join(APP, "tasks_app.py"), "w").write(src)
+print("the same small FastAPI app (tasks_app.py) is built with two Dockerfiles; times are wall-clock on this machine and vary a little")
+sh("cat Dockerfile.naive", cwd=APP); sh("cat Dockerfile.cached", cwd=APP)
+q("docker rmi -f lab-naive lab-cached")
+print()
+print("== cold build, then change one line of code and rebuild ==")
+res = {}
+for tag, df in (("lab-naive", "Dockerfile.naive"), ("lab-cached", "Dockerfile.cached")):
+    c1, o1, t1, k1, ctx1 = build(tag, df, extra="--no-cache"); touch(); c2, o2, t2, k2, ctx2 = build(tag, df); restore()
+    res[tag] = (t1, t2, k2); print("%-11s cold build %5.1f s | after a code edit %5.1f s with %d cached steps (context sent: %s)" % (tag, t1, t2, k2, ctx2))
+print("in the naive file the edit invalidates COPY . /app, so the dependency install below it runs again; in the cached file only the last COPY runs")
+print()
+print("== the layers of the cached image ==")
+sh("docker history lab-cached --format '{{.Size}}\t{{.CreatedBy}}' | head -8 | cut -c1-110")
+print()
+print("== running it ==")
+q("docker rm -f lab-app")
+sh("docker run -d --name lab-app -p 18000:8000 lab-cached | cut -c1-12")
+for _ in range(40):
+    c, o, _ = q("curl -s http://127.0.0.1:18000/health")
+    if c == 0 and o: break
+    time.sleep(0.25)
+print("GET /health from the Mac through the published port ->", o)
+sh("docker logs lab-app 2>&1 | head -4")
+sh("docker rm -f lab-app", show=False)

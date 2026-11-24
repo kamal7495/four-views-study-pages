@@ -1,0 +1,68 @@
+{
+ "docker-q-02": {
+  "1": "Containers have their own PID namespace"
+ },
+ "docker-q-03": {
+  "2": "No: it still exists in the earlier layer"
+ },
+ "docker-q-05": {
+  "0": "The edit invalidated COPY . /app and everything after it"
+ },
+ "docker-q-06": {
+  "1": "COPY . copied a 30 MB file that the image did not need"
+ },
+ "docker-q-07": {
+  "2": "pip's download cache left in the layer"
+ },
+ "docker-q-08": {
+  "3": "When the build needs compilers or caches the final stage does not copy"
+ },
+ "docker-q-10": {
+  "1": "It throttles the container's CPU time"
+ },
+ "docker-q-13": {
+  "0": "localhost inside a container is that container"
+ },
+ "docker-q-15": {
+  "2": "On Docker Desktop and Colima the Mac user owns it (uid 501 in the lab)"
+ },
+ "docker-q-16": {
+  "3": "As PID 1 it has no SIGTERM handler"
+ },
+ "docker-q-17": {
+  "0": "/bin/sh is PID 1 and does not forward SIGTERM to its child"
+ },
+ "docker-q-20": {
+  "3": "Anyone who can pull the image"
+ },
+ "docker-d-01": {
+  "0": "Any code edit invalidates COPY . and every later layer"
+ },
+ "docker-d-02": {
+  "1": "Image layers and metadata are readable by anyone who can pull"
+ },
+ "docker-d-03": {
+  "2": "Add a non-root USER (the lab used uid 10001)"
+ },
+ "docker-d-04": {
+  "3": "The shell is PID 1 and does not forward SIGTERM"
+ },
+ "docker-d-05": {
+  "0": "localhost means this container"
+ },
+ "docker-d-06": {
+  "1": "The writable layer belongs to the container"
+ },
+ "docker-d-07": {
+  "2": "The kernel killed it for passing the memory limit"
+ },
+ "docker-d-08": {
+  "3": "The default bridge has no name resolution; use a user-defined network"
+ },
+ "docker-d-09": {
+  "0": "COPY . copies the whole context; add a .dockerignore"
+ },
+ "docker-d-10": {
+  "1": "Running is not working: add a cheap healthcheck"
+ }
+}

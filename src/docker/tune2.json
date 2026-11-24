@@ -1,0 +1,6 @@
+{"docker-q-04":{"3":"The tag moves, so the same Dockerfile builds a new image later"},
+"docker-q-08":{"3":"When the build needs compilers or caches that the runtime does not"},
+"docker-q-09":{"0":"SIGKILL, often the kernel's OOM killer after the memory limit"},
+"docker-q-12":{"3":"User-defined networks have an embedded DNS for container names"},
+"docker-q-19":{"2":"Compose's DNS returns one address per replica","0":"The proxy scans the host for processes that listen on port 8000 in advance"},
+"docker-d-08":{"3":"The default bridge has no name resolution; use a custom network"}}

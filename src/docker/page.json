@@ -1,0 +1,80 @@
+{
+  "name": "Docker",
+  "slug": "docker",
+  "sub": "Docker for backend engineers, run on a real Linux VM (Colima) with the project-local Docker CLI: what a container is, images and layers, the build cache and context, image size and multi-stage builds, memory and CPU limits, networking and DNS, volumes and bind mounts, PID 1 and signals, healthchecks and restart policies, Compose, container security and production habits, using the FastAPI service from the previous page. Thirteen concepts, a ten-step lab in which every output comes from real docker commands, a build-to-replace trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F1F5FA; --surface:#FFFFFF; --ink:#0E1A2B; --muted:#51647E; --line:#D3DEEC;",
+      "--accent:#1769D1; --on-accent:#FFFFFF; --tint:#DCE9FB; --tag:#1253A8;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0D1624; --code-head:#15233A; --code-ink:#E2EBF8; --code-dim:#97AAC8;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#7F93B2; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0A111C; --surface:#111B2A; --ink:#E2EBF8; --muted:#9AAECB; --line:#223249;",
+      "--accent:#6FA9F5; --on-accent:#041D3F; --tint:#12304F; --tag:#9CC4F8;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#070C14; --code-head:#0E1624;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Thirteen concepts from what a container is to production habits: images and layers, the build cache, the build context, image size, limits, networks, storage, PID 1 and signals, health, Compose and security. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Run Docker for real in ten steps and predict each result before you run it: a container seen from inside and outside, a cache-friendly build, the build context and image sizes, memory and CPU limits, ports and container DNS, volumes and bind mounts, stopping with SIGTERM, health and restarts, a Compose stack with a scaled API behind a proxy, and a hardened container. It needs the Docker tools in .tools/docker (Docker CLI 29.10, Colima 0.10.3, Lima 2.3.0, installed with your approval) and runs a Linux VM with 2 CPUs and 3 GB; base images python:3.12-slim, alpine:3.20 and nginx:alpine were pulled from Docker Hub. Timings and container ids vary from run to run.",
+    "quiz": "Twenty questions on containers and the kernel, layers and tags, the build cache and context, image size, limits, networking, storage, signals, health, Compose and secrets. Pick an answer to see why.",
+    "debug": "Ten failures reproduced with real containers: a rebuild that reinstalls everything, a token in an image, a root process, a shell-form CMD that ignores SIGTERM, localhost between containers, data lost with a container, an OOM kill, a name that does not resolve, a stray 30 MB file and a container that is up but unhealthy."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Run the containers",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to build, run and harden containers.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Container engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "From docker build to a replaced container: the build cache, an image pinned by digest, a run with limits, a network and a volume, a health check, a SIGTERM on stop and a rolling replacement. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the engineer containerising a service for production: slow builds, a leaked token, a bloated image, memory kills, container networking, state, graceful shutdown and hardening. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+import urllib.request
+q("docker rm -f lab-api lab-api2; docker network rm labnet")
+q("docker image inspect lab-multi >/dev/null 2>&1 || (cd app && docker build -q -f Dockerfile.multistage -t lab-multi . >/dev/null)", cwd=HERE)
+print("== a published port: container port 8000 on the Mac's port 18000 ==")
+sh("docker run -d --name lab-api -p 18000:8000 lab-multi | cut -c1-12")
+for _ in range(60):
+    try: r = urllib.request.urlopen("http://127.0.0.1:18000/health", timeout=1).read().decode(); break
+    except Exception: time.sleep(0.25)
+print("from the Mac: GET http://127.0.0.1:18000/health ->", r)
+sh("docker port lab-api")
+sh("docker rm -f lab-api", show=False)
+print()
+print("== container to container: the default bridge against a user-defined network ==")
+client = "python:3.12-slim python -c \"import urllib.request as u; print(u.urlopen('http://api:8000/health', timeout=3).read().decode())\""
+sh("docker run -d --name api lab-multi | cut -c1-12")
+time.sleep(2)
+c, o, _ = q("docker run --rm %s" % client); print("default bridge, name 'api':      %s" % ("worked: " + o if c == 0 else "failed: " + o.strip().splitlines()[-1][:90]))
+q("docker rm -f api"); sh("docker network create labnet | cut -c1-12")
+sh("docker run -d --name api --network labnet lab-multi | cut -c1-12"); time.sleep(2)
+c, o, _ = q("docker run --rm --network labnet %s" % client); print("user-defined network, name 'api': %s" % ("worked: " + o if c == 0 else "failed: " + o.strip().splitlines()[-1][:90]))
+sh("docker network inspect labnet --format '{{.Name}} subnet {{(index .IPAM.Config 0).Subnet}}, containers: {{range .Containers}}{{.Name}}={{.IPv4Address}} {{end}}'")
+print("the api container was never published to the Mac; on a user-defined network containers reach each other by name through Docker's DNS")
+c, o, _ = q("docker run --rm python:3.12-slim python -c \"import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=2)\"")
+print("and 'localhost' inside another container is that container itself: %s" % o.strip().splitlines()[-1][:100])
+q("docker rm -f api; docker network rm labnet")

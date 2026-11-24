@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "title": "From docker build to a replaced container",
+  "subtitle": "One service image through the build cache, a registry, a run with limits, a network and a volume, a health check, a graceful stop and a rolling replacement. Figures come from the lab's FastAPI image on Colima.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "dev", "name": "Build" },
+    { "id": "run", "name": "Run" }
+  ],
+  "participants": [
+    { "id": "ci", "name": "Builder", "role": "docker build", "kind": "app", "zone": "dev" },
+    { "id": "reg", "name": "Registry", "role": "image by digest", "kind": "service", "zone": "dev" },
+    { "id": "host", "name": "Docker host", "role": "Linux VM, cgroups", "kind": "server", "zone": "run" },
+    { "id": "old", "name": "Old container", "role": "version 1", "kind": "app", "zone": "run" },
+    { "id": "new", "name": "New container", "role": "version 2", "kind": "app", "zone": "run" }
+  ],
+  "channels": [
+    { "id": "build", "name": "Build and push", "color": "blue" },
+    { "id": "run", "name": "Run", "color": "green" },
+    { "id": "sig", "name": "Signals", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "ci", "to": "ci", "channel": "build",
+      "payload": "layers, cache",
+      "title": "The build reuses every layer above the change",
+      "wire": "FROM python:3.12-slim (cached) | COPY requirements.txt (cached) | RUN pip install (cached) | COPY tasks_app.py (runs)\none-line edit: 0.3 s with 3 cached steps; copying everything first: 4.7 s\ncontext sent: 246 B with .dockerignore (31.47 MB without)",
+      "why": "Order instructions from least to most frequently changing and keep the build context small, so a code edit rebuilds only the last layer and nothing private or large ships.",
+      "check": {
+        "type": "choice",
+        "prompt": "A one-line code edit made the build reinstall every dependency. What is the likely cause?",
+        "options": [
+          { "text": "The code was copied before the dependencies were installed, so the edit invalidated the install layer", "correct": true, "why": "Right. A layer is reused only if it and everything before it are unchanged." },
+          { "text": "Docker's cache is switched off in CI", "why": "The cache-friendly Dockerfile reused 3 steps on the same machine." },
+          { "text": "The base image is too large", "why": "Base size affects pulls, not whether the install layer is cached." }
+        ]
+      }
+    },
+    {
+      "from": "ci", "to": "reg", "channel": "build",
+      "payload": "push by digest",
+      "title": "The image is pushed and referred to by digest",
+      "wire": "registry.example/app:2026.11.24-3f9c1a2  ->  sha256:<digest>\nno secrets in layers (ENV values show in docker history); non-root user; healthcheck baked in",
+      "why": "A tag moves, a ((digest)) names exact content. Deployments should record the digest that is running. Anything written into a layer, including an ENV secret, is readable by whoever can pull."
+    },
+    {
+      "from": "host", "to": "new", "channel": "run",
+      "payload": "run with limits",
+      "title": "The host starts the process inside namespaces and cgroups",
+      "wire": "docker run -d --memory 256m --cpus 1 --network appnet -v appdata:/data --read-only --cap-drop ALL image\ncontainer = one process (PID 1 inside); kernel shared with the VM",
+      "why": "A container is a process with its own view and limits. The limits are ((cgroup)) settings: past the memory limit it is killed with exit code 137 (OOMKilled=true); CPU limits throttle instead (0.5 s became 3.4 s at 0.25 CPU).",
+      "check": {
+        "type": "choice",
+        "prompt": "A container exits with code 137 and logged nothing. What do you check first?",
+        "options": [
+          { "text": "docker inspect for OOMKilled=true, then measure the real peak memory", "correct": true, "why": "Right. SIGKILL from the OOM killer leaves no application log." },
+          { "text": "The application's error log only", "why": "The process was killed, so it had no chance to log." },
+          { "text": "The image size", "why": "Image size is unrelated to a runtime memory kill." }
+        ]
+      }
+    },
+    {
+      "from": "new", "to": "host", "channel": "run",
+      "payload": "healthcheck",
+      "title": "A healthcheck decides when the new container may take traffic",
+      "wire": "starting -> healthy after about 3 s\nunhealthy while still 'running': Docker reports it, an orchestrator acts",
+      "why": "Running is not the same as working. Keep the check cheap and honest, and let the platform route traffic only to healthy instances."
+    },
+    {
+      "from": "host", "to": "old", "channel": "sig",
+      "payload": "SIGTERM, then SIGKILL",
+      "title": "The old container is stopped with a signal and a deadline",
+      "wire": "docker stop: SIGTERM -> wait (10 s by default) -> SIGKILL\nexec-form uvicorn: 0.3 s, exit 0, \"Application shutdown complete\"\nshell-form CMD or sleep as PID 1: waits the whole timeout, exit 137",
+      "why": "PID 1 has no default signal handling and shells do not forward SIGTERM. Use the exec form, handle SIGTERM in the app (finish requests, close pools) and add --init if the program starts children.",
+      "check": {
+        "type": "choice",
+        "prompt": "Rolling updates cut off requests and docker stop always takes the full timeout. What is wrong?",
+        "options": [
+          { "text": "The program does not receive SIGTERM (shell-form CMD or no handler), so it is killed at the deadline", "correct": true, "why": "Right. In the lab the shell form took 3.2 s with exit 137; the exec form took 0.3 s with exit 0." },
+          { "text": "The registry is slow", "why": "The registry plays no part in stopping a running container." },
+          { "text": "The network is down", "why": "A stop is a signal to a local process." }
+        ]
+      }
+    },
+    {
+      "from": "new", "to": "host", "channel": "run",
+      "payload": "state outside",
+      "title": "Nothing the old container knew is lost, because state is outside it",
+      "wire": "data in volume appdata (survives); the container's own writable layer is discarded\nin-memory counters live per process, so shared state belongs in a database or cache",
+      "why": "Replacing a container is only safe if it is stateless: volumes, databases and queues hold the state, and each replica (like each uvicorn worker) has its own memory."
+    }
+  ],
+  "glossary": [
+    { "term": "cgroup", "definition": "A kernel mechanism that limits and accounts the resources (memory, CPU) of a group of processes; Docker's --memory and --cpus use it." },
+    { "term": "digest", "definition": "The sha256 content address of an image: unlike a tag, it always names the same bytes." }
+  ],
+  "closing": [
+    "Every step is a small, checkable behaviour of the platform: cached layers, a digest, a kernel limit, a health state, a signal, a volume. The pain comes from assuming the container is a small VM instead of a process with settings.",
+    "Build for replacement: small and pinned images, one process handling SIGTERM, honest health, state outside, secrets at run time and limits set from measurement."
+  ]
+}

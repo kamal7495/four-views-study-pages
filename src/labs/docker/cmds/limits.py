@@ -1,0 +1,16 @@
+q("docker rm -f lab-hog lab-cpu")
+print("== a memory limit and the OOM killer ==")
+sh("docker run --name lab-hog --memory 64m --memory-swap 64m python:3.12-slim python -c \"b = bytearray(300*1024*1024); print('allocated')\"; echo exit code $?", lines=4)
+sh("docker inspect lab-hog --format 'OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}}'")
+print("exit code 137 is 128 + 9: the kernel killed the process with SIGKILL when it passed the cgroup limit; the container, not the machine, was protected")
+q("docker rm -f lab-hog")
+print()
+print("== a CPU limit (the VM has 2 CPUs) ==")
+work = "import time;t=time.perf_counter();x=sum(range(60_000_000));print(round(time.perf_counter()-t,1),'s')"
+for flags in ("", "--cpus 0.5", "--cpus 0.25"):
+    c, o, _ = q('docker run --rm %s python:3.12-slim python -c "%s"' % (flags, work))
+    print("%-14s same work took %s" % (flags or "no limit", o.strip()))
+print("the limit throttles the container's CPU time; it does not make the work smaller")
+print()
+print("== what the limits look like from inside ==")
+sh("docker run --rm --memory 128m --cpus 1 alpine:3.20 sh -c 'cat /sys/fs/cgroup/memory.max; cat /sys/fs/cgroup/cpu.max'")

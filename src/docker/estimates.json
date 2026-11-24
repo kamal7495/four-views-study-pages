@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: uname -sr on the Mac and inside an Alpine container on it. What is PID 1 inside, and what does the host's view of the same nginx container show?",
+  "a": "Darwin 25.6.0 on the Mac and Linux 6.8.0 in the container (the Linux VM's kernel is shared). PID 1 inside is the container's main process and it sees only its own processes; docker top on the host shows the same processes with other pids."
+ },
+ "1": {
+  "q": "Predict: after a one-line code edit, which rebuild is fast, the one that copies everything and then installs, or the one that copies requirements first? How many steps are cached?",
+  "a": "The requirements-first Dockerfile: 0.3 s with 3 cached steps against 4.7 s with only the base cached for the naive one (cold builds took 5.1 s and 4.3 s)."
+ },
+ "2": {
+  "q": "Predict: a 30 MB file sits next to the code. What build context is sent and what image size results with and without a .dockerignore?",
+  "a": "31.47 MB and a 90 MB image without it; 246 bytes and 58 MB with it. Against a 44 MB base the cache-friendly image was 52 MB and the multi-stage one 53 MB."
+ },
+ "3": {
+  "q": "Predict: 300 MB allocated under --memory 64m, then a fixed CPU job at no limit, --cpus 0.5 and --cpus 0.25. What exit code, and how long does each take?",
+  "a": "Exit code 137 with OOMKilled=true; the job took about 0.5 s, 1.1 s and 3.4 s. The limit throttles CPU time but kills on memory."
+ },
+ "4": {
+  "q": "Predict: container A calls http://api:8000 on the default bridge and on a user-defined network, and calls localhost:8000 from another container. Which work?",
+  "a": "Only the user-defined network (the default bridge failed with 'Name or service not known'); localhost is the calling container itself, so it fails with Connection refused. The published port 18000 works from the Mac."
+ },
+ "5": {
+  "q": "Predict: a file written in a container's own filesystem, in a named volume and in a bind-mounted Mac folder. Which survive container removal, and who owns the bind-mounted file on the Mac?",
+  "a": "The own-filesystem file is lost; the volume file survives; the bind-mounted file appears on the Mac owned by the Mac user (uid 501) although the container process ran as uid 0."
+ },
+ "6": {
+  "q": "Predict: docker stop -t 3 for sleep as PID 1, sleep with --init, uvicorn in exec form and uvicorn in shell form. Which take 3 s and exit 137?",
+  "a": "sleep as PID 1 (3.1 s, 137) and the shell form (3.2 s, 137); --init took 0.1 s with exit 143 and the exec-form uvicorn 0.3 s with exit 0."
+ },
+ "7": {
+  "q": "Predict: a test container removes its health file after 4 s while the process keeps running. What does docker ps show, and how many times does a container that exits with code 3 restart under on-failure:3?",
+  "a": "Up, with (unhealthy); and it restarts 3 times (RestartCount=3) before staying stopped, so its log shows four starts."
+ },
+ "8": {
+  "q": "Predict: 20 requests through an nginx proxy to an api service scaled to 2. How are they split, and what does docker compose down -v leave behind?",
+  "a": "All 20 are answered, 11 by one replica and 9 by the other (the split varies); no containers or network remain after down -v."
+ },
+ "9": {
+  "q": "Predict: where can ENV API_TOKEN=... be read, which user do python:3.12-slim and the lab image run as, and which of --read-only and --cap-drop ALL make a write and a chown fail?",
+  "a": "In docker history --no-trunc and docker image inspect by anyone who can pull the image; root (uid 0) against app (uid 10001); --read-only fails the write ('Read-only file system') and --cap-drop ALL fails the chown ('Operation not permitted')."
+ }
+}

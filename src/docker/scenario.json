@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "Engineer containerising a service",
+  "subtitle": "Eight decisions on builds, secrets, image size, limits, networking, state, shutdown and hardening.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "Your team is moving a FastAPI service and a worker from hand-built servers to containers on a shared Docker host and, later, an orchestrator. The first images were written quickly: one Dockerfile, root user, everything copied in.",
+      "Recent pain: five-minute builds, a token found in an image, a huge image, a worker killed with exit code 137 and a rolling update that loses uploads and drops requests."
+    ],
+    "role": {
+      "title": "You are the engineer containerising it",
+      "description": "You decide how images are built and configured, how containers are limited and connected, where state lives and how they start, stop and are secured."
+    },
+    "goal": "Ship small, pinned, non-root images that build fast, stop cleanly, keep state outside and can be replaced at any time."
+  },
+  "questions": [
+    {
+      "id": "builds",
+      "situation": "Kick-off. CI rebuilds the service image on every commit and takes five minutes, most of it reinstalling Python dependencies that rarely change. The Dockerfile starts with COPY . /app.",
+      "prompt": "How do you speed it up?",
+      "options": [
+        {
+          "text": "Add more CI runners so that several builds run in parallel for each commit made",
+          "tempting": "More hardware is the usual fix.",
+          "why": "Parallel runners do not remove the repeated install; each build still pays it.",
+          "trap": true
+        },
+        {
+          "text": "Disable the build cache so that each build is clean and always reproducible again",
+          "tempting": "Clean builds sound safer.",
+          "why": "Disabling the cache makes every build slow, which is the problem."
+        },
+        {
+          "text": "Copy requirements.txt first, install, then copy the code, with a .dockerignore",
+          "correct": true,
+          "why": "The lab's edit-then-rebuild took 0.3 s with 3 cached steps against 4.7 s when the code was copied first."
+        },
+        {
+          "text": "Install the dependencies by hand on the CI machine before each of the builds runs",
+          "tempting": "It avoids network time.",
+          "why": "Hand-installed packages are not part of the image, so the image would not run elsewhere."
+        }
+      ],
+      "takeaway": "Order Dockerfile layers by how often they change and keep the context small."
+    },
+    {
+      "id": "secret",
+      "situation": "A scanner finds API_TOKEN=... in docker history for an image that was pushed to a registry used by the whole company. The Dockerfile had ENV API_TOKEN=... for convenience.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Rotate the token, rebuild without it, and inject it at run time as a secret",
+          "correct": true,
+          "why": "Layers and metadata are readable by anyone who can pull the image (the lab read the value from docker history and docker image inspect)."
+        },
+        {
+          "text": "Delete the image tag from the registry and keep using the same token afterwards",
+          "tempting": "Removing the image feels like removing the leak.",
+          "why": "Copies and caches may already exist, and a leaked token must be treated as compromised.",
+          "trap": true
+        },
+        {
+          "text": "Add a RUN step that unsets the variable so the final image no longer contains it",
+          "tempting": "A later command seems to undo it.",
+          "why": "The earlier layer and the ENV metadata still hold the value."
+        },
+        {
+          "text": "Make the registry private to the engineering team and leave the token as it is",
+          "tempting": "It limits who can see it.",
+          "why": "Narrowing access helps, but anyone with pull rights could still read and copy the token."
+        }
+      ],
+      "takeaway": "Secrets never go into images; rotate anything that did and inject at run time."
+    },
+    {
+      "id": "size",
+      "situation": "The deployment image is 1.4 GB because the build installs compilers and keeps pip caches. Pulls take minutes on new nodes and scans report hundreds of findings in build tools.",
+      "prompt": "How do you slim it down?",
+      "options": [
+        {
+          "text": "Compress the finished image with gzip before it is pushed to the registry for use",
+          "tempting": "Compression sounds simple.",
+          "why": "Layers are already compressed when pushed, and the contents still include the build tools.",
+          "trap": true
+        },
+        {
+          "text": "Delete the compilers in a final RUN so the file system looks small in the container",
+          "tempting": "A later delete should remove it.",
+          "why": "The deleted files still exist in the earlier layer, so the image does not get smaller."
+        },
+        {
+          "text": "Use the latest tag of a larger base image, as newer images are always much smaller",
+          "tempting": "Newer must be better.",
+          "why": "A newer tag is not necessarily smaller and an unpinned tag makes builds unrepeatable."
+        },
+        {
+          "text": "Use a slim base, install with --no-cache-dir and build in a multi-stage Dockerfile",
+          "correct": true,
+          "why": "Caches left in layers stay in the image (the pip cache cost 7 MB in the lab) and multi-stage separates build tools from the runtime."
+        }
+      ],
+      "takeaway": "Keep tools out of the runtime image: slim base, no caches, multi-stage."
+    },
+    {
+      "id": "oom",
+      "situation": "A batch worker container restarts every few hours with exit code 137 and no error in its logs. The limit is 256 MB and nobody knows how much the job really uses.",
+      "prompt": "How do you handle it?",
+      "options": [
+        {
+          "text": "Remove the memory limit entirely so that the worker can never be killed again",
+          "tempting": "No limit means no kills.",
+          "why": "A runaway process can then starve every other container on the host.",
+          "trap": true
+        },
+        {
+          "text": "Check OOMKilled, measure the peak memory, then set the limit above it",
+          "correct": true,
+          "why": "Exit 137 is SIGKILL; the lab's 300 MB allocation under 64 MB showed OOMKilled=true and the program logged nothing."
+        },
+        {
+          "text": "Add a restart policy of always so the worker simply comes back after each kill",
+          "tempting": "It restores service quickly.",
+          "why": "A restart hides the symptom and still loses the work in progress each time."
+        },
+        {
+          "text": "Ask the developers to add more logging so the kill message shows up in the logs",
+          "tempting": "Logs usually explain failures.",
+          "why": "The process is killed without a chance to log anything about the memory kill."
+        }
+      ],
+      "takeaway": "Exit 137 with OOMKilled means a memory limit was passed: measure and size it."
+    },
+    {
+      "id": "net",
+      "situation": "A compose file sets DATABASE_URL=postgres://localhost:5432/app for the web service. The database runs as another service, and the web service cannot connect.",
+      "prompt": "What is the fix?",
+      "options": [
+        {
+          "text": "Publish port 5432 on the host and use the host's current IP address in the URL",
+          "tempting": "Published ports are reachable.",
+          "why": "It works by accident, exposes the database outside the network and breaks when the IP changes.",
+          "trap": true
+        },
+        {
+          "text": "Run the web service with --network host so that localhost reaches the database",
+          "tempting": "It makes localhost behave.",
+          "why": "Host networking removes isolation and does not work the same on Mac and Windows."
+        },
+        {
+          "text": "Hard-code the database container's IP address in the web service's environment",
+          "tempting": "The address is visible now.",
+          "why": "Container IPs change when a container is recreated."
+        },
+        {
+          "text": "Use the service name: postgres://db:5432/app, on the shared Compose network",
+          "correct": true,
+          "why": "localhost inside a container is the container itself (Connection refused in the lab), and Compose's DNS resolves service names."
+        }
+      ],
+      "takeaway": "Use service names on a user-defined network; localhost means the container itself."
+    },
+    {
+      "id": "state",
+      "situation": "The team plans to store user uploads in the container's filesystem under /data. During a rolling update every user's uploads disappear.",
+      "prompt": "How should uploads be stored?",
+      "options": [
+        {
+          "text": "Commit the running container to a new image after every upload and deploy that image",
+          "tempting": "It keeps the data with the app.",
+          "why": "Images are for code; committing data creates huge, unrepeatable images.",
+          "trap": true
+        },
+        {
+          "text": "Keep the old container running forever and send the new version to a second one",
+          "tempting": "Nothing would be lost.",
+          "why": "Old containers never get patches, and the data is still tied to one machine."
+        },
+        {
+          "text": "In an external store or a named volume, keeping the containers themselves stateless",
+          "correct": true,
+          "why": "The container's writable layer is discarded with the container (the lab's file was gone in the next one), while a volume persisted."
+        },
+        {
+          "text": "Bind-mount a developer's home folder into the production container for the uploads",
+          "tempting": "It worked on the laptop.",
+          "why": "A bind mount ties data to one host and folder, so it is wrong for production."
+        }
+      ],
+      "takeaway": "State lives outside the container: volumes, databases or object storage."
+    },
+    {
+      "id": "stop",
+      "situation": "Rolling updates cut off requests, and kubectl or docker stop always takes the full grace period. The Dockerfile ends with CMD uvicorn app:app --host 0.0.0.0.",
+      "prompt": "What do you change?",
+      "options": [
+        {
+          "text": "Raise the grace period to two minutes so that the shell has time to pass the signal",
+          "tempting": "More time gives it a chance.",
+          "why": "The shell never forwards SIGTERM, so a longer wait only delays the kill.",
+          "trap": true
+        },
+        {
+          "text": "Use the exec form CMD [\"uvicorn\", ...] so that uvicorn is PID 1 and gets SIGTERM",
+          "correct": true,
+          "why": "The shell form took 3.2 s and exited 137; the exec form took 0.3 s, logged a graceful shutdown and exited 0."
+        },
+        {
+          "text": "Run uvicorn with more workers so that some are always available during an update",
+          "tempting": "Capacity looks like the cure.",
+          "why": "Workers do not change how signals reach the process; the problem is the shell."
+        },
+        {
+          "text": "Send the stop request twice, so that the second one is taken as a firm instruction",
+          "tempting": "A repeat should get attention.",
+          "why": "Repeating SIGTERM to a process that is not receiving it does nothing."
+        }
+      ],
+      "takeaway": "Use the exec form and handle SIGTERM so containers stop promptly and gracefully."
+    },
+    {
+      "id": "harden",
+      "situation": "A security review of the production containers flags: running as root, a writable root filesystem, all default capabilities, and no health check. The service writes only to /tmp.",
+      "prompt": "What baseline do you apply?",
+      "options": [
+        {
+          "text": "Non-root USER, --read-only with a tmpfs, --cap-drop ALL, a health check",
+          "correct": true,
+          "why": "The lab's service ran under all of these; chown failed with 'Operation not permitted' and writes outside the tmpfs failed."
+        },
+        {
+          "text": "Keep root but turn on a firewall rule on the host for each of the containers in use",
+          "tempting": "It is outside the application.",
+          "why": "A host firewall does not reduce what a compromised root process can do inside.",
+          "trap": true
+        },
+        {
+          "text": "Mount the Docker socket into the container so that it can restart itself if needed",
+          "tempting": "Self-healing sounds useful.",
+          "why": "Access to the Docker socket is root on the host; it makes things much worse."
+        },
+        {
+          "text": "Add the --privileged flag to avoid the permission errors that hardening could cause",
+          "tempting": "It makes errors go away.",
+          "why": "Privileged mode removes the isolation these controls are meant to add."
+        }
+      ],
+      "takeaway": "Run non-root, read-only, with minimal capabilities and a health check."
+    }
+  ],
+  "summary": {
+    "heading": "A service you can replace at any time, in eight decisions",
+    "closing": [
+      "You ordered layers for the cache and kept the context small, rotated a baked-in token and injected secrets at run time, slimmed the image with a multi-stage build, sized memory from measurement, used service names between containers, kept state in volumes and external stores, used the exec form for graceful stops, and applied a hardening baseline.",
+      "The traps were the quick paths (more runners, delete the tag, gzip the image, no memory limit, publish the port, commit the container, a longer grace period, --privileged) and each failed against something the lab measured."
+    ]
+  }
+}
