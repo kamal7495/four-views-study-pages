@@ -32,6 +32,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `python-fundamentals.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/python/`, lab in `src/labs/python/` (Python 3.12, standard library only) |
 | `linux-and-shell.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/linux/`, lab in `src/labs/linux/` (bash scripts in debian:bookworm-slim via the project-local Colima VM) |
 | `data-engineering-numpy-pandas.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/data/`, lab in `src/labs/data/` (pandas 3.1.1, NumPy 2.5.5, synthetic data with fixed seeds) |
+| `ai-capstone-projects.html` | Flow (Sequence), Decide (Scenario Quiz) | `src/capstone/`, lab in `src/labs/capstone/` (help bot over a fictional handbook; scripted generator, no model calls; FastAPI venv from the API lab) |
 | `zero-to-hero.html` | Explore (Explorable), Flow (Sequence) | `src/karpathy/`, lab in `src/labs/karpathy/` (PyTorch on CPU; code written for the course) |
 | `sql-postgresql-17.html` | Explore (Explorable), Flow (Sequence) | `src/sql/`, lab in `src/labs/sql/` (real PostgreSQL 17.12, synthetic ledger) |
 | `java-5-to-17.html` | Explore (Explorable), Flow (Sequence) | `src/java17/`, lab in `src/labs/java17/` (run on JDK 17, Temurin 17.0.21, in `.tools/jdk17`) |
@@ -106,6 +107,7 @@ Validate a view's JSON before rebuilding, for example:
 - `python/`: the Python lab. `./run-all.sh` (about ten seconds) runs eleven commands with the standard library only and records output in `out/all.txt`; then `src/python/build-data.sh` (uses the generic step builder `src/engine/gen-steps-generic.js` with `src/python/steps.json`). Timings and memory vary a little between runs; the multiprocessing step needs the `__main__` guard in lab.py and an importable `jobs.py`.
 - `linux/`: the Linux lab. `./run-all.sh` (needs `. .tools/docker/env.sh`, a running Colima VM and the debian:bookworm-slim and nginx:alpine images; about ten seconds) runs bash scripts from `scripts/` in a fresh container each and records `out/all.txt`; then `src/linux/build-data.sh`. Host-specific values (CPU count, kernel, disk and inode figures) vary by machine.
 - `data/`: the data lab. Needs its own venv (`uv venv src/labs/data/.venv` then install pandas and numpy); `./run-all.sh` (about ten seconds) runs eleven commands and records `out/all.txt`; then `src/data/build-data.sh`. Timings vary between machines.
+- `capstone/`: the capstone lab. `./run-all.sh` (about five seconds) runs ten commands with the API lab venv and records `out/all.txt`; then `src/capstone/build-data.sh`. The generator is scripted (no LLM), the corpus is fictional and the Dockerfile is shown but was not built here.
 - `karpathy/`: the Neural Networks and LLMs lab. `./run-all.sh` (about a minute on CPU) writes `out/all.txt`; then `src/karpathy/build-data.sh`
 - `sql/`: the SQL and PostgreSQL 17 lab. `./run-all.sh` starts the local server on port 54317, runs each command in `cmds/` and writes `out/all.txt`; then `src/sql/build-data.sh`
 - `spring/`: the Spring page lab (Spring Boot 4.1.2). `./mvnw test`

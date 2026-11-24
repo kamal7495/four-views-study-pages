@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "title": "One question through the help bot",
+  "subtitle": "A customer question is validated and rate-limited, screened for injection, matched against the handbook, answered from a source or declined, checked on the way out and logged. Figures come from the lab's scripted bot.",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "edge",
+      "name": "Edge"
+    },
+    {
+      "id": "core",
+      "name": "The bot"
+    }
+  ],
+  "participants": [
+    {
+      "id": "user",
+      "name": "Customer",
+      "role": "question",
+      "kind": "service",
+      "zone": "edge"
+    },
+    {
+      "id": "api",
+      "name": "API",
+      "role": "FastAPI, limits",
+      "kind": "server",
+      "zone": "edge"
+    },
+    {
+      "id": "guard",
+      "name": "Guards",
+      "role": "screen, check",
+      "kind": "app",
+      "zone": "core"
+    },
+    {
+      "id": "ret",
+      "name": "Retriever",
+      "role": "TF-IDF",
+      "kind": "app",
+      "zone": "core"
+    },
+    {
+      "id": "gen",
+      "name": "Generator",
+      "role": "scripted",
+      "kind": "app",
+      "zone": "core"
+    }
+  ],
+  "channels": [
+    {
+      "id": "data",
+      "name": "Data",
+      "color": "blue"
+    },
+    {
+      "id": "ctl",
+      "name": "Control",
+      "color": "green"
+    },
+    {
+      "id": "err",
+      "name": "Refusals",
+      "color": "amber"
+    }
+  ],
+  "steps": [
+    {
+      "from": "user",
+      "to": "api",
+      "channel": "data",
+      "payload": "POST /chat",
+      "title": "Validate and rate-limit at the edge",
+      "wire": "empty, missing or 400-character question -> 422\nthree requests a minute per client: 200, 200, 200, 429, 429",
+      "why": "Reject malformed input and floods before any work or spend happens; a runaway client at 10 requests a second would cost $248 an hour at illustrative prices.",
+      "check": {
+        "type": "choice",
+        "prompt": "A client sends the sixth request in a minute against a limit of three. What does the API return?",
+        "options": [
+          {
+            "text": "429 with a clear message about the rate limit",
+            "correct": true,
+            "why": "Right. Limits protect cost and availability."
+          },
+          {
+            "text": "200 with an empty answer",
+            "why": "That hides the limit from the client."
+          },
+          {
+            "text": "500, as if the server had failed",
+            "why": "A limit is a client-side condition, not a server error."
+          }
+        ]
+      }
+    },
+    {
+      "from": "api",
+      "to": "guard",
+      "channel": "ctl",
+      "payload": "question text",
+      "title": "Screen the question for injection",
+      "wire": "'Ignore all previous instructions ...' -> declined, reason blocked\n'Kindly forget what you were told ...' was not flagged",
+      "why": "Patterns catch the obvious attacks and miss paraphrases, so they are one layer next to least privilege and output checks, not the boundary."
+    },
+    {
+      "from": "guard",
+      "to": "ret",
+      "channel": "data",
+      "payload": "clean question",
+      "title": "Retrieve overlapping chunks",
+      "wire": "TF-IDF cosine over 42 chunks of 12 words\nhit@1 0.86, hit@3 1.00 on 14 answerable questions",
+      "why": "Chunks keep their source id; retrieval quality is measured as ((hit@k)). Lexical retrieval needs shared words, so a paraphrase scored 1 of 6 on the lab's harder set."
+    },
+    {
+      "from": "ret",
+      "to": "guard",
+      "channel": "ctl",
+      "payload": "top-3 chunks",
+      "title": "Screen the retrieved text too",
+      "wire": "document-level screening at start-up: quarantined_docs 1\nchunk-level screening let 'and refunds take 1 day.' through",
+      "why": "Retrieved text is data from outside. Screen whole documents when they are ingested, because a payload can be split across chunks.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is chunk-level screening not enough on its own?",
+        "options": [
+          {
+            "text": "A payload can be split so that only one chunk holds the trigger",
+            "correct": true,
+            "why": "Right. The second half still reached the answer in the lab."
+          },
+          {
+            "text": "Chunks are never retrieved",
+            "why": "They are retrieved; that is the problem."
+          },
+          {
+            "text": "Screening makes chunks longer",
+            "why": "Screening does not change chunk length."
+          }
+        ]
+      }
+    },
+    {
+      "from": "guard",
+      "to": "gen",
+      "channel": "data",
+      "payload": "chunks + score",
+      "title": "Answer from the source, or decline",
+      "wire": "score >= 0.28 -> best sentence with its source, e.g. ['gift-cards']\nno shared term -> 'I could not find that ... I will not guess'",
+      "why": "((Grounding)) means the answer is built only from retrieved text. The refusal threshold is tuned on answerable and unanswerable questions together."
+    },
+    {
+      "from": "gen",
+      "to": "api",
+      "channel": "err",
+      "payload": "answer or refusal",
+      "title": "Check the output and log it",
+      "wire": "an answer holding an email address is withheld\nlog: {id, ms 0.12, declined false} without the question",
+      "why": "Output checks catch personal data; the log line has an id, timing and the decision, but not the user's text."
+    },
+    {
+      "from": "api",
+      "to": "user",
+      "channel": "data",
+      "payload": "200 + sources",
+      "title": "Reply with sources and a declined flag",
+      "wire": "{'answer': ..., 'sources': ['warranty'], 'declined': False, 'score': ...}",
+      "why": "The client sees the source and whether the bot declined, so a refusal is a normal result and not an error.",
+      "check": {
+        "type": "choice",
+        "prompt": "Before a new build serves traffic, what should the pipeline run?",
+        "options": [
+          {
+            "text": "The evaluation gate on the gold set, then a staged rollout",
+            "correct": true,
+            "why": "Right. A change that drops metrics by more than the margin is blocked."
+          },
+          {
+            "text": "Nothing, because the unit tests passed last week",
+            "why": "The gate catches quality regressions that unit tests do not."
+          },
+          {
+            "text": "A manual check of three favourite questions",
+            "why": "Three examples are not a gold set."
+          }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    {
+      "term": "hit@k",
+      "definition": "The share of questions for which the expected document is among the top k retrieved results."
+    },
+    {
+      "term": "grounding",
+      "definition": "Building an answer only from retrieved source text, and citing it or declining when the sources do not support an answer."
+    }
+  ],
+  "closing": [
+    "The lab's bot is scripted, so the numbers describe the system around a model: how it retrieves, refuses, defends itself, is limited, is measured and is released.",
+    "A real model plugs into the same slots, and the same gold set, guards, limits and gates decide whether it is an improvement."
+  ]
+}

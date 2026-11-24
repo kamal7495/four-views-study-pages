@@ -1,0 +1,10 @@
+idx = Index(DOCS)
+print("vocabulary:", len(idx.idf), "terms | chunks:", len(idx.chunks))
+for q in ["How long do I have to return something?", "Is shipping free if I spend 80 dollars?", "What is the CEO's salary?", "refund bank transfer how long"]:
+    print("Q:", q)
+    for s, c in idx.search(q, 3): print(f"   {s:.3f}  {c[0]:16s} {c[3][:60]}")
+    if not idx.search(q, 3): print("   (no chunk shares a term with the question)")
+print("== rare words weigh more (idf):", {w: round(idx.idf[w], 2) for w in ["return", "delivery", "dollar", "warranty"]})
+print("== a paraphrase with no shared words finds nothing:", idx.search("Can I send things back?", 1) or "no hits", "| 'return' instead:", [h[1][0] for h in idx.search("Can I return things?", 1)])
+r = evaluate(idx, k=1); r3 = evaluate(idx, k=3); r5 = evaluate(idx, k=5)
+print(f"hit@1 {r['hit_at_k']:.2f} | hit@3 {r3['hit_at_k']:.2f} | hit@5 {r5['hit_at_k']:.2f} on {r['n_answerable']} answerable questions")

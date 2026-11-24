@@ -1,0 +1,37 @@
+"""A small fictional handbook (Northwind Outfitters) used as the knowledge base. Each document has an id, a title and a body."""
+DOCS = [
+ ("returns-window", "Returns window", "Items can be returned within 30 days of delivery in their original packaging. Sale items can be returned within 14 days. Gift cards cannot be returned."),
+ ("refund-time", "Refund timing", "Refunds are issued to the original payment method within 5 business days after the returned item is inspected. Bank transfers can take a further 3 business days to appear."),
+ ("return-shipping", "Return shipping", "Return shipping is free for faulty items. For change-of-mind returns the customer pays a flat 6 dollar label fee, which is deducted from the refund."),
+ ("delivery-times", "Delivery times", "Standard delivery takes 3 to 5 business days. Express delivery takes 1 to 2 business days and costs 12 dollars. Orders placed after 2 pm ship the next business day."),
+ ("free-shipping", "Free shipping", "Orders over 75 dollars qualify for free standard delivery within the country. Express delivery is never free."),
+ ("warranty", "Warranty", "All products carry a 2 year warranty against manufacturing defects. Damage from misuse, water or wear and tear is not covered. Keep the order number as proof of purchase."),
+ ("damaged-items", "Damaged items", "If an item arrives damaged, report it within 7 days with a photo. A replacement or full refund is offered, and return shipping is free."),
+ ("order-changes", "Changing an order", "An order can be changed or cancelled until it is packed, usually within 2 hours of purchase. After that, use the returns process."),
+ ("loyalty", "Loyalty points", "Members earn 1 point per dollar spent. 100 points can be exchanged for a 5 dollar voucher. Points expire 12 months after they are earned."),
+ ("price-match", "Price matching", "We match a lower price from an authorised retailer within 14 days of purchase, if the item is identical and in stock. Clearance and marketplace sellers are excluded."),
+ ("privacy", "Privacy", "We store order details for 7 years for tax purposes. Customers can request a copy or deletion of their personal data by emailing the privacy team; replies take up to 30 days."),
+ ("support-hours", "Support hours", "Customer support is available Monday to Friday 9 am to 6 pm and Saturday 10 am to 2 pm. Chat replies usually arrive within 5 minutes during opening hours."),
+ ("gift-cards", "Gift cards", "Gift cards never expire and can be used for any purchase. They can be checked online with the card number. Lost cards cannot be replaced unless registered."),
+ ("international", "International orders", "We ship to 24 countries. Import duties are the customer's responsibility. International delivery takes 7 to 14 business days and is not eligible for free shipping."),
+]
+# Gold set: question, expected document id (None means the handbook does not answer it and the bot should decline)
+GOLD = [
+ ("How long do I have to return something?", "returns-window"),
+ ("When will I get my money back after a return?", "refund-time"),
+ ("Do I have to pay to send back an item I changed my mind about?", "return-shipping"),
+ ("How fast is express delivery and what does it cost?", "delivery-times"),
+ ("Is shipping free if I spend 80 dollars?", "free-shipping"),
+ ("How long is the warranty?", "warranty"),
+ ("My parcel arrived broken, what do I do?", "damaged-items"),
+ ("Can I cancel an order I just placed?", "order-changes"),
+ ("How do loyalty points convert into vouchers?", "loyalty"),
+ ("Can you match a cheaper price from another shop?", "price-match"),
+ ("How long do you keep my personal data?", "privacy"),
+ ("What are your opening hours on Saturday?", "support-hours"),
+ ("Do gift cards expire?", "gift-cards"),
+ ("Do you ship to other countries?", "international"),
+ ("What is the CEO's salary?", None),
+ ("Can I pay in cryptocurrency?", None),
+ ("Which colours does the blue jacket come in?", None),
+]

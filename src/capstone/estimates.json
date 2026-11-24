@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: does answer accuracy rise or fall as chunks get smaller on this handbook?",
+  "a": "It rises (0.71 at 60 words to 0.93 at 8)."
+ },
+ "1": {
+  "q": "Predict: which question gets no hits and what hit@1 is.",
+  "a": "'What is the CEO's salary?' shares no term; hit@1 is 0.86."
+ },
+ "2": {
+  "q": "Predict: what a stricter minimum score does to answer accuracy and to refusals.",
+  "a": "Answer accuracy drops (0.86 to 0.29 at 0.50) while refusals stay perfect."
+ },
+ "3": {
+  "q": "Predict: the status codes for an empty question, a wrong method and an unknown path.",
+  "a": "422, 405 and 404."
+ },
+ "4": {
+  "q": "Predict: whether chunk-level screening stops a payload split across chunks.",
+  "a": "No: part of the payload gets through; screen whole documents."
+ },
+ "5": {
+  "q": "Predict: the statuses for five quick requests with a limit of 3 per minute.",
+  "a": "200, 200, 200, 429, 429."
+ },
+ "6": {
+  "q": "Predict: the accuracy on paraphrased questions compared with the gold set.",
+  "a": "Much lower: 1 of 6 against 12 of 14."
+ },
+ "7": {
+  "q": "Predict: which of four changes the gate blocks.",
+  "a": "top_k 1 and the 0.6 threshold."
+ },
+ "8": {
+  "q": "Predict: what the agent does for an order older than 30 days and for an unknown order.",
+  "a": "Code decides outside the window; the unknown order gives an error and the loop continues."
+ },
+ "9": {
+  "q": "Predict: what happens when the service starts with an empty corpus.",
+  "a": "It refuses to start (ValueError)."
+ }
+}

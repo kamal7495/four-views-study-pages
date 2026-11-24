@@ -1,0 +1,80 @@
+{
+  "name": "AI Capstone Projects",
+  "slug": "ai-capstone-projects",
+  "sub": "Capstone projects for an AI engineer, built and measured in one small help bot: scoping with a gold set, chunking and retrieval written from scratch, grounded answers that cite or decline, a FastAPI service, prompt-injection defences, rate limits and cost, evaluation and regression gates, a tool-using agent loop and deployment checks. Twelve concepts, a ten-step lab with no model calls (a scripted generator, stated plainly), a trace of one question through the system, a scenario quiz, 20 quiz questions and ten failures.",
+  "palette": {
+    "light": [
+      "--bg:#F7F4EF; --surface:#FFFFFF; --ink:#26180C; --muted:#75604A; --line:#EADFCF;",
+      "--accent:#C2570C; --on-accent:#FFFFFF; --tint:#FBE9D8; --tag:#9E4509;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#1B120A; --code-head:#271B10; --code-ink:#F5EBDD; --code-dim:#BFA98F;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#9A8770; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#140D07; --surface:#1F1409; --ink:#F5EBDD; --muted:#BDA98F; --line:#35261A;",
+      "--accent:#F2A25A; --on-accent:#331703; --tint:#3A2310; --tag:#F7C08E;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0C0704; --code-head:#150E07;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts for a capstone you can defend: scope, chunking, retrieval, grounded answers, the service, injection, limits and cost, evaluation, regression gates, agents, deployment and review. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Build and measure a help bot in ten steps and predict each result first: chunk size, TF-IDF retrieval, grounding and thresholds, a FastAPI service, injection, rate limits and cost, evaluation, regression gates, a tool loop and deployment checks. The lab (src/labs/capstone) uses a fictional 14-document handbook, a scripted generator and no network; numbers are from real runs of that code.",
+    "quiz": "Twenty questions on gold sets, chunk size, retrieval, refusal thresholds, validation, logging, injection, rate limits, held-out sets, gates, agents and deployment. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: a bot that answers what it should not, a threshold that broke recall, a poisoned document, a split payload, a paraphrase gap, a runaway client, an endless agent, an unsafe tool argument, a release without a gate and a service that starts with nothing."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Run the code",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to build, evaluate and defend an AI project.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Capstone-ready engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "rocket",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One customer question through the whole help bot: validation, limits, screening, retrieval, a grounded answer or a refusal, and the log line. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the engineer shipping an AI help bot: refusals, retrieval, injection, cost, evaluation, changes and releases. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

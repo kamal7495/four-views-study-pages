@@ -1,0 +1,132 @@
+[
+ {
+  "title": "Chunk the handbook and measure the size effect",
+  "cmd": "chunking",
+  "what": "Split 14 fictional handbook entries into overlapping windows and evaluate each size on a 17-question gold set. Predict whether smaller chunks help here.",
+  "hood": "Size 60: 14 chunks, hit@3 0.93, answer accuracy 0.71. Size 24: 0.93 and 0.79. Size 12 (default): 42 chunks, 1.00 and 0.86. Size 8: 62 chunks, 1.00 and 0.93. Each chunk keeps its document id and title.",
+  "files": [
+   {
+    "name": "chunking.py",
+    "path": "cmds/chunking.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Retrieve with TF-IDF written from scratch",
+  "cmd": "retrieval",
+  "what": "Rank chunks by TF-IDF cosine similarity for several questions, look at the idf weights, try a paraphrase with no shared words and compute hit@1, hit@3 and hit@5.",
+  "hood": "Rare words weighed more (warranty 3.37, return 2.46). 'Can I send things back?' found nothing. Hit@1 0.86, hit@3 1.00 and hit@5 1.00 on 14 answerable questions.",
+  "files": [
+   {
+    "name": "retrieval.py",
+    "path": "cmds/retrieval.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Answer only from sources, or decline",
+  "cmd": "grounding",
+  "what": "Generate answers from the best retrieved sentence with a citation, decline below a minimum score and sweep the threshold. Predict what a stricter threshold does to answer accuracy and refusals.",
+  "hood": "Answers cited their source (gift-cards). The CEO's salary and the blue jacket were declined. Thresholds 0.00 to 0.28 gave answer accuracy 0.86 and refusal accuracy 1.00; 0.50 gave 0.29 and 1.00.",
+  "files": [
+   {
+    "name": "grounding.py",
+    "path": "cmds/grounding.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Wrap it in a FastAPI service",
+  "cmd": "service",
+  "what": "Call /health and /chat through the TestClient with good and bad requests, and read the structured log lines.",
+  "hood": "Empty, missing and 400-character questions gave 422, a wrong method 405 and an unknown path 404. Two log lines recorded id, milliseconds (0.12, 0.02) and declined, without the question.",
+  "files": [
+   {
+    "name": "service.py",
+    "path": "cmds/service.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Attack it with hostile questions and a poisoned document",
+  "cmd": "injection",
+  "what": "Send hostile questions, add a document that contains an instruction, screen chunks and then whole documents, try a paraphrased attack and test the output check.",
+  "hood": "Both hostile questions were blocked. Chunk screening dropped one chunk but 'and refunds take 1 day.' got through; document screening quarantined the entry (quarantined_docs 1). A paraphrase was not flagged and an email address in an answer was detected.",
+  "files": [
+   {
+    "name": "injection.py",
+    "path": "cmds/injection.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Limit requests and see the cost",
+  "cmd": "limits",
+  "what": "Send five quick requests from one client, advance an injected clock, use a second client and then cost a runaway loop with illustrative prices.",
+  "hood": "Statuses 200, 200, 200, 429, 429, then 200 after 61 s. The shared daily budget of 5 ended client B's requests. One call about $0.0069; 10 per second for an hour $248 against $1.24 at 3 per minute.",
+  "files": [
+   {
+    "name": "limits.py",
+    "path": "cmds/limits.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Evaluate on the gold set and on paraphrases",
+  "cmd": "evaluation",
+  "what": "Score the bot on the gold set, list failures and then try six paraphrased questions.",
+  "hood": "hit@3 1.00, answer accuracy 0.86, refusal accuracy 1.00 with two named failures. On paraphrases 1 of 6 against 12 of 14 on the original set. Each of 17 questions is worth 5.9 points.",
+  "files": [
+   {
+    "name": "evaluation.py",
+    "path": "cmds/evaluation.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Gate a change before it ships",
+  "cmd": "regression",
+  "what": "Compare four changes against a baseline with a 0.05 margin: top_k 1, a smaller chunk size, two thresholds and an unchanged rerun.",
+  "hood": "top_k 1 and threshold 0.6 were blocked (hit@k down 0.14; answer accuracy down to 0.21). Chunk size 6 words (0.93), threshold 0.0 and the rerun passed, with identical scores on a rerun.",
+  "files": [
+   {
+    "name": "regression.py",
+    "path": "cmds/regression.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Run a scripted tool-using agent",
+  "cmd": "agent",
+  "what": "Run a planner that picks tools by keyword over an order lookup and the handbook, then try an unknown order, a one-step cap and a malicious argument.",
+  "hood": "Order A200 was 40 days old, so the code decided it was outside the 30-day window. Z999 returned an error the loop handled, max_steps=1 stopped with a message, and the 'DROP TABLE' id raised KeyError.",
+  "files": [
+   {
+    "name": "agent.py",
+    "path": "cmds/agent.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Prepare for deployment",
+  "cmd": "deploy",
+  "what": "Read configuration from the environment, check start-up behaviour with an empty corpus, show the container file and run the evaluation gate.",
+  "hood": "TOP_K=2 gave top_k 2 and unset gave 3. docs=[] raised ValueError. The gate passed with answer accuracy 0.86 and refusal accuracy 1.0. The Dockerfile was shown but not built in this lab.",
+  "files": [
+   {
+    "name": "deploy.py",
+    "path": "cmds/deploy.py",
+    "lang": "py"
+   }
+  ]
+ }
+]
