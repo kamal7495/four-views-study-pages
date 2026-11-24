@@ -1,0 +1,62 @@
+[
+ {
+  "title": "Find out what names, copies and mutation really do",
+  "cmd": "names",
+  "what": "Bind several names to one list, copy it three ways, pass lists into functions that mutate and that rebind, and compare == with is. Predict which names change when one is modified.",
+  "hood": "b = a made one list with two names (a is b was True) and b.append(4) changed a; list(a) made a separate list. A function that appends changed the caller's list ([1, 'x']) while one that rebinds did not ([1]). A tuple holding a list changed when the list did. A shallow copy of [[1, 2], [3, 4]] shared its inner lists and a deepcopy did not, and [[0] * 3] * 3 repeated one row three times."
+ },
+ {
+  "title": "Trigger the mutable default and the late-binding closure",
+  "cmd": "defaults",
+  "what": "Call a function with a mutable default twice, a default computed at definition time, a list of lambdas that read a loop variable, and keyword-only and positional-only parameters. Predict the second call's result and the three lambdas' values.",
+  "hood": "The second call returned ['a', 'b']: the default list is created once and add_tag.__defaults__ held it. time.time() as a default returned the same value for two calls 0.2 s apart. [lambda: i for i in range(3)] called to [2, 2, 2] and lambda i=i: i gave [0, 1, 2]. A missing keyword-only argument and a positional-only violation both raised TypeError."
+ },
+ {
+  "title": "Compare a list with a generator for memory",
+  "cmd": "generators",
+  "what": "Sum the squares of a million numbers with a list comprehension and a generator expression while tracking peak memory with tracemalloc, check that a generator is consumed once and evaluated lazily, write a chunking generator and count matching lines in a file. Predict the memory ratio.",
+  "hood": "The list version peaked at 40.4 MB (the list alone is 8.4 MB) and the generator version near 0 with the same result; the generator object is 200 bytes. A second pass over a generator returned []. Finding the first value above 4 called the function 6 times, not 1,000. Counting matches in a 1.4 MB file by iterating it peaked at 0.02 MB."
+ },
+ {
+  "title": "Time loops, lookups, queues and sorting",
+  "cmd": "speed",
+  "what": "Time a for loop, a comprehension, map and sum; membership in a list and a set at three sizes; list.pop(0) against deque.popleft; string building; and sorted with a key against cmp_to_key. Predict which grows with the size and which stays flat.",
+  "hood": "For 100,000 items the loop took 1.8 ms, the comprehension 1.7 ms and map with a lambda 3.1 ms; built-in sum took 0.64 ms. List membership took 2.6, 26.5 and 265.4 us at 1,000, 10,000 and 100,000 items while set membership stayed at 0.01 us. Emptying 100,000 items took 583 ms with list.pop(0) and 1.7 ms with deque.popleft. sorted with key took 12 ms and with cmp_to_key 54 ms."
+ },
+ {
+  "title": "Use closures, decorators and a cache",
+  "cmd": "closures",
+  "what": "Build counters with a closure, a timing decorator with and without functools.wraps, a memoised Fibonacci with lru_cache and a retry decorator, and a context manager from a generator. Predict how many times the cached function body runs for fib(30).",
+  "hood": "Two counters kept separate state (1, 2 and 1). Without functools.wraps the decorated function reported the name 'wrapper' and no docstring. fib(30) ran the body 31 times (cache hits 28, misses 31) and the uncached recurrence at n = 30 took 0.05 s. The retry decorator succeeded on the third attempt and the context manager printed enter, using, exit."
+ },
+ {
+  "title": "Control failures with try, finally and with",
+  "cmd": "exceptions",
+  "what": "Run try, except, else and finally paths, show a bare except hiding a type bug, chain exceptions with raise from, nest two context managers while an exception propagates, and catch an ExceptionGroup with except*. Predict the order in which the managers close.",
+  "hood": "finally ran on both paths and else only on success. parse('x') and parse(None) both returned 0 under a bare except, while catching ValueError and TypeError exposed the TypeError. ConfigError kept the original ValueError as __cause__. With two context managers the inner one (b) closed first and the RuntimeError then propagated; contextlib.suppress swallowed an expected FileNotFoundError, and except* caught the ValueError and TypeError separately."
+ },
+ {
+  "title": "Compare plain classes, dataclasses, slots and type hints",
+  "cmd": "classes",
+  "what": "Compare a plain class with a frozen dataclass, define __eq__ without __hash__, try a mutable dataclass default, measure per-object memory with and without __slots__, call a typed function with the wrong type and resolve a diamond inheritance. Predict which of these fail at run time.",
+  "hood": "Point(1, 2) == Point(1, 2) was True for the dataclass and False for the plain class; assigning to a frozen dataclass raised FrozenInstanceError and the instance was hashable. A class with __eq__ and no __hash__ raised TypeError on hashing, and a mutable dataclass default raised ValueError. __slots__ cut 96 bytes per object to 64. double('ab') returned 'abab' (annotations are not enforced) and the diamond's method resolution order was D, B, C, A, object."
+ },
+ {
+  "title": "Try threads, processes and asyncio on CPU and I/O work",
+  "cmd": "concurrency",
+  "what": "Run four CPU-bound jobs sequentially, in four threads and in four processes, then 20 waits of 0.1 s sequentially, in threads and with asyncio, then update a shared counter from four threads and look at the bytecode of the update. Predict which approach speeds up which kind of work.",
+  "hood": "The four CPU jobs took 0.29 s sequentially and 0.29 s in threads, and 0.13 s in four processes (10 cores). The 20 waits took 2.08 s sequentially, 0.11 s in threads and 0.10 s with asyncio. The unlocked counter happened to reach 800,000 (races depend on timing) and counter['n'] += 1 compiled to 12 bytecode instructions, so a thread switch can fall between the read and the write."
+ },
+ {
+  "title": "Profile before you optimise",
+  "cmd": "profiling",
+  "what": "Profile a handler with cProfile, replace a list-based membership scan with a set, take a tracemalloc snapshot of 100,000 dictionaries and use timeit repeats. Predict where the time goes and how much the set helps.",
+  "hood": "The profile showed time split between building the data, building an index and the list scan. On 20,000 rows the list version took 3.6 ms and the set version 1.1 ms, and the set handled 200,000 rows in 12.0 ms. 100,000 small dicts held 38.3 MB, nearly all at the line that built them, and five timeit repeats of a sort ranged only from 0.0067 to 0.0068 ms."
+ },
+ {
+  "title": "Write tests, mock a slow dependency and run doctests",
+  "cmd": "testing",
+  "what": "Run six unittest tests (one of which exposes a real defect), patch a function that would sleep for five seconds, and run doctests from a docstring. Predict which test fails.",
+  "hood": "Six tests ran with one failure: test_slug_punctuation, because slugify kept the comma and exclamation mark. All three subTest cases passed. With mock.patch the conversion returned 20.0 in 0.000 s instead of waiting five seconds, and the doctest ran 2 examples with 0 failures."
+ }
+]

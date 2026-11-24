@@ -1,0 +1,4 @@
+{"python-q-10":{"1":"It loses its name and docstring ('wrapper'), which breaks tools","0":"The decorated function can no longer be called at all after that","3":"The function is copied, so it uses twice the memory it needs here"},
+"python-q-13":{"0":"b, then a, and the exception still propagates","2":"Neither is closed, because the exception stops the whole with block"},
+"python-q-15":{"2":"It returns 'abab': hints are not enforced","1":"The string is converted to an integer automatically by the call"},
+"python-q-16":{"3":"The GIL lets one thread run Python bytecode at a time","0":"Threads always take the same time as a loop, even for I/O work"}}

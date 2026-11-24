@@ -1,0 +1,80 @@
+{
+  "name": "Python Fundamentals",
+  "slug": "python-fundamentals",
+  "sub": "Python for engineers who already program, checked by running it: names, objects and mutability, default arguments and closures, iterators and generators, data-structure costs, decorators and caching, exceptions and context managers, dataclasses and type hints, the GIL with threads, processes and asyncio, profiling, testing with unittest and mocks, environments and idioms. Twelve concepts, a ten-step lab on Python 3.12 with the standard library only (every number from a real run), a trace of one request through the language's machinery, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F7F5EC; --surface:#FFFFFF; --ink:#211E10; --muted:#6B6648; --line:#E6E1CC;",
+      "--accent:#2F6FB0; --on-accent:#FFFFFF; --tint:#E3EDF8; --tag:#245A92;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#16160F; --code-head:#201F15; --code-ink:#F0EDDC; --code-dim:#B0AA8A;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#9A957A; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#121109; --surface:#1B1A10; --ink:#F0EDDC; --muted:#B3AD8D; --line:#302E1C;",
+      "--accent:#E9C74A; --on-accent:#2A2205; --tint:#3A3310; --tag:#F2DB84;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0B0B06; --code-head:#14140B;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts from names and objects to idioms: mutability, defaults and closures, generators, containers and their costs, decorators, exceptions, dataclasses and typing, the GIL, profiling, testing and environments. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Run Python's behaviour in ten steps and predict each result before you run it: aliasing and copies, mutable defaults and late binding, generator memory, timing of loops and lookups, closures and caches, exceptions and with, dataclasses and slots, threads against processes against asyncio, profiling and testing. The lab (src/labs/python) uses only the standard library on Python 3.12.16; timings and memory vary a little between runs.",
+    "quiz": "Twenty questions on aliasing, identity, defaults, closures, generators, data-structure costs, decorators, exceptions, hashing, type hints, the GIL, races, profiling and mocks. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: a list sorted behind the caller's back, tags shared between requests, a grid whose rows change together, lambdas that all print the last index, a job that runs out of memory, a slowing queue, a scanning lookup, a bare except, threads that do not speed up CPU work and a type hint that is not enforced."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Run the code",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to write, debug and speed up Python with confidence.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Python engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One request-processing function through the language's machinery: names and defaults, a generator pipeline, a cached helper, a guarded resource, a dataclass result and a concurrency choice. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the engineer maintaining a Python service: shared state, memory, speed, errors, concurrency, tests, typing and environments. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

@@ -1,0 +1,251 @@
+## names
+python 3.12.16
+== names refer to objects ==
+a = [1, 2, 3]; b = a; c = list(a)
+a is b: True, a is c: False, a == c: True, id(a) == id(b): True
+after b.append(4): a = [1, 2, 3, 4], c = [1, 2, 3]   (a and b are the same list)
+a function that appends to its argument changed the caller's list: [1, 'x']
+a function that rebinds the name left the caller's list alone: [1]
+
+== mutable and immutable ==
+strings are immutable: s = 'abcd' after s += 'd', t = 'abc'
+a tuple holds references: (1, [2, 3]) became (1, [2, 3, 4]) after appending to the inner list
+assigning to a tuple item: TypeError: 'tuple' object does not support item assignment
+
+== shallow and deep copies ==
+original [[1, 2, 99], [3, 4]] | shallow copy [[1, 2, 99], [3, 4]] | deep copy [[1, 2], [3, 4]]
+[[0] * 3] * 3 then grid[0][0] = 1 gives [[1, 0, 0], [1, 0, 0], [1, 0, 0]]: one row repeated three times
+with a comprehension: [[1, 0, 0], [0, 0, 0], [0, 0, 0]]
+
+== is against == ==
+x == y: True; 1000000 == 1000000: True; use == for values and 'is' only for None, True and False (identity of small ints and strings is an implementation detail)
+None is None: True; [] == []: True; [] is []: False
+
+## defaults
+== a mutable default argument is created once ==
+add_tag('a') -> ['a']
+add_tag('b') -> ['a', 'b']    <- the same list as the first call
+defaults are evaluated when the function is defined: add_tag.__defaults__ = (['a', 'b'],)
+with None as the default:  ['a'] ['b']
+
+== the default that is evaluated too early ==
+two calls 0.2 s apart returned the same value: True
+
+== late binding in closures and loops ==
+[lambda: i for i in range(3)] called: [2, 2, 2]
+with i=i bound at definition: [0, 1, 2]
+
+== arguments: positional, keyword, *args and **kwargs ==
+(1, 2, (), 3, {})
+(1, 5, (6, 7), 3, {'d': 4})
+missing keyword-only argument: TypeError: f() missing 1 required keyword-only argument: 'c'
+positional-only and keyword-only: (1, 2, 3)
+g(a=1, ...): TypeError: g() got some positional-only arguments passed as keyword arguments: 'a'
+
+## generators
+== a list against a generator: sum of squares of 1,000,000 numbers ==
+list comprehension: result 333332833333500000, peak memory 40.4 MB
+generator expression: result 333332833333500000, peak memory 0.000 MB
+sys.getsizeof of the list: 8.4 MB; of the generator object: 200 bytes
+
+== a generator is consumed once ==
+first pass: [0, 1, 2] second pass: []
+
+== lazy evaluation and early exit ==
+first value above 4 is 5, and noisy() was called 6 times, not 1000
+
+== writing a generator ==
+chunks(range(10), 4) -> [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]
+counting 'error' in a 100,000-line file by iterating it: 14286 lines, peak memory 0.02 MB (the file is 1.4 MB)
+
+== iterator protocol ==
+list(Countdown(3)) -> [3, 2, 1]
+
+## speed
+== loop, comprehension and built-in ==
+build a list of 100,000 doubled numbers: for loop with append 1.8 ms, list comprehension 1.6 ms, map with a lambda 3.1 ms
+summing the same range: built-in sum 0.64 ms: use built-ins that run in C
+
+== membership: list, set and dict ==
+size          x in list     x in set
+1000             2.6 us      0.01 us
+10000           26.5 us      0.01 us
+100000         265.5 us      0.01 us
+the list lookup grows with the size (O(n)); the set lookup stays flat (O(1) on average)
+
+== queues: list.pop(0) against deque.popleft() ==
+size          list.pop(0)  deque.popleft
+10000              3.8 ms         0.2 ms
+100000           592.7 ms         1.7 ms
+
+== string building ==
+20,000 pieces: += in a loop 1.1 ms, ''.join 0.8 ms
+
+== sorted with a key against a custom comparison ==
+100,000 numbers: key function 12 ms, cmp_to_key 53 ms
+
+## closures
+== a closure remembers variables, not values ==
+two counters: c1() c1() c2() -> 1 2 1
+inc.__closure__ holds the cell: cell, value 2
+
+== a decorator is a function that returns a function ==
+slow_add(2, 3) = 5, took 0.05 s; name 'slow_add' and doc 'Add two numbers slowly.' preserved by functools.wraps
+without wraps the function looks like 'wrapper' with doc None
+
+== caching with functools.lru_cache ==
+fib(30) = 832040 with 31 calls to the body; cache info: CacheInfo(hits=28, misses=31, maxsize=None, currsize=31)
+the same recurrence without a cache, n = 30: 0.05 s
+lru_cache needs hashable arguments and keeps results in memory; do not cache functions with side effects or methods that hold large objects without thinking
+
+== a decorator with arguments, and a context manager made from a generator ==
+ok after 3 attempts
+  enter resource
+  using resource
+  exit resource
+
+## exceptions
+== finally always runs; the else branch runs only without an exception ==
+  try 2
+  else
+  finally
+f(2) -> 5
+  try 0
+  except: integer division or modulo by zero
+  finally
+f(0) -> error
+
+== catching too much ==
+bare except hides everything, even a typo: parse('x') -> 0 and parse(None) -> 0 (a bug turned into a zero)
+catching the specific exceptions shows the real problem: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'
+
+== exception chaining ==
+raised ConfigError('port must be a number') from ValueError("invalid literal for int() with base 10: 'abc'")
+
+== context managers release resources ==
+  open a
+  open b
+  close b | exception: RuntimeError
+  close a | exception: RuntimeError
+  the RuntimeError propagated after both resources were closed (b first)
+contextlib.suppress swallowed the FileNotFoundError
+
+== exception groups and the traceback ==
+except* caught ["ValueError('a')"]
+except* caught ["TypeError('b')"]
+traceback last line: KeyError: 'missing'
+
+== errors should be loud: assert, EAFP and LBYL ==
+EAFP: try d['b'] except KeyError -> default | d.get('b', 'default') -> default
+
+## classes
+== a plain class against a dataclass ==
+PlainPoint(1, 2) == PlainPoint(1, 2): False;  Point(1, 2) == Point(1, 2): True
+repr of the plain object starts: <__main__.PlainPoint object at 0x...>;  of the dataclass: Point(x=1, y=2)
+frozen dataclass: FrozenInstanceError: cannot assign to field 'x'
+a frozen dataclass is hashable, so it can be a dict key or set member: {Point(x=1, y=2): 'a'}
+
+== equality and hashing must agree ==
+a class that defines __eq__ without __hash__ is unhashable: TypeError: unhashable type: 'Bad'
+
+== a mutable default in a dataclass ==
+ValueError: mutable default <class 'list'> for field items is not allowed: use default_factory
+with default_factory each cart has its own list: a.items = ['x'], b.items = []
+
+== __slots__ and memory ==
+per object: regular class 96 bytes, with __slots__ 64 bytes (100,000 objects)
+
+== type hints are not enforced at run time ==
+double('ab') -> abab (no error: annotations are metadata; use a type checker such as mypy or pyright, and validation such as Pydantic at the edges)
+annotations: {'x': <class 'int'>, 'return': <class 'int'>}
+first([]) -> None | first(['a']) -> a
+
+== a protocol: duck typing with a name ==
+any object with close() fits the protocol, no inheritance needed: closed
+method resolution order of a diamond (D inherits B and C, both from A): ['D', 'B', 'C', 'A', 'object']
+
+## concurrency
+cores available: 10 | the GIL lets one thread run Python bytecode at a time
+
+== CPU-bound work: sequential, threads, processes (4 jobs) ==
+sequential 0.28 s | 4 threads 0.26 s (no speed-up: the GIL) | 4 processes 0.12 s
+
+== I/O-bound work: 20 waits of 0.1 s ==
+sequential 2.08 s | 20 threads 0.11 s | asyncio 0.10 s (waiting releases the GIL, so overlapping works)
+
+== a race condition on shared state ==
+4 threads x 200,000 increments without a lock: n = 800000 (expected 800,000)
+with a lock: n = 800000
+note: on CPython 3.12 the unlocked count may happen to be exact because of how the interpreter switches threads; `n += 1` is still not atomic and is not safe to rely on
+
+the statement counter['n'] += 1 compiles to 12 bytecode instructions: RESUME, LOAD_NAME, LOAD_CONST, COPY, COPY, BINARY_SUBSCR, LOAD_CONST, BINARY_OP, SWAP, SWAP, STORE_SUBSCR, RETURN_CONST
+a thread switch can happen between the load and the store, which is why the update is not atomic even when this run lost nothing
+
+## profiling
+== find the slow part before optimising ==
+         80057 function calls in 0.016 seconds
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.016    0.016 profiling.py:15(handler)
+        1    0.004    0.004    0.008    0.008 profiling.py:10(build_index)
+        1    0.004    0.004    0.004    0.004 profiling.py:3(load)
+        1    0.004    0.004    0.004    0.004 profiling.py:4(slow_unique_tags)
+
+== the same function after replacing the list with a set ==
+20,000 rows: list-based 3.7 ms, set-based 1.2 ms
+200,000 rows with the set: 11.4 ms (grows in proportion to the data)
+
+== memory: where do the bytes go? ==
+100,000 small dicts take 38.3 MB; top allocation sites:
+  38.3 MB at profiling.py:3
+  0.0 MB at tracemalloc.py:551
+
+== measuring correctly: timeit repeats, the minimum is the least noisy ==
+5 repeats of 2,000 sorts: ['0.0067', '0.0067', '0.0068', '0.0068', '0.0067'] ms each; min 0.0067 ms, max 0.0068 ms (noise from other processes)
+
+## testing
+== a small module, its tests and a failing test ==
+ran 6 tests: 1 failures, 0 errors
+FAIL: test_slug_punctuation -> + hello-world
+subTest reports each failing case of a loop separately instead of stopping at the first; all three cases in test_subtests passed
+
+== mocking a dependency ==
+convert(10) with fetch_rate replaced: 20.0 in 0.000 s
+
+== doctest: examples in docstrings are tests ==
+doctest: 2 examples run, 0 failed
+
+== assertions and test design ==
+assert statements are removed when Python runs with -O, so use them for internal invariants, not for input validation
+a good unit test is small, deterministic, independent and named for the behaviour it checks; slow or random tests belong in a separate suite
+
+## debug
+## d01  the list that changed under the caller's feet
+normalise(orig) sorted the caller's list in place: orig = [1, 2, 3]
+
+## d02  tags that pile up between requests
+second request sees: ['a', 'b']
+
+## d03  a grid whose rows change together
+[[0] * 2] * 2 after g[0][0] = 5: [[5, 0], [5, 0]]
+
+## d04  every button prints the same number
+[2, 2, 2]
+
+## d05  memory climbs with a million rows
+list: peak 40.4 MB; generator: peak 0.000 MB
+
+## d06  the queue that gets slower as it grows
+100,000 items: list.pop(0) 612 ms, deque.popleft 1.6 ms
+
+## d07  the lookup that scans
+200 lookups in a 100,000-item list: 53.3 ms; in a set: 0.006 ms
+
+## d08  bare except turned a bug into a zero
+parse('12') -> 12; parse(None) -> 0; parse(['x']) -> 0
+
+## d09  four threads, no speed-up
+4 CPU-bound jobs: sequential 0.19 s, in 4 threads 0.18 s
+
+## d10  the typed function that accepted a string
+double('ab') -> abab (annotations are not checked at run time)
+

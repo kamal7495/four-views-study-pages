@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "Engineer maintaining a Python service",
+  "subtitle": "Eight decisions where knowing how Python works settles the argument.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You maintain a Python service that processes customer files, scores records and serves results. It grew from a script: a few shared helpers, some global state, tests that call real services and a laptop-only setup.",
+      "Incidents so far: data leaking between requests, an out-of-memory kill, a 40-minute de-duplication, a wrong total with no error, parallel code that is not faster and an environment that behaves differently everywhere."
+    ],
+    "role": {
+      "title": "You are the maintainer",
+      "description": "You decide how state, memory, containers, errors, concurrency, tests, types and environments are handled."
+    },
+    "goal": "Make the service correct first, then fast, with behaviour you can explain from how Python actually works."
+  },
+  "questions": [
+    {
+      "id": "defaults",
+      "situation": "Kick-off. A Python service builds a response object in a helper with a default argument tags=[]. After a day in production, customers see other customers' tags in their responses.",
+      "prompt": "What is the fix?",
+      "options": [
+        {
+          "text": "Restart the service every hour so that the shared list is reset regularly",
+          "tempting": "It clears the list.",
+          "why": "A restart hides the bug and still leaks data between customers within the hour.",
+          "trap": true
+        },
+        {
+          "text": "Copy the list at the end of every request that uses the helper in any way",
+          "tempting": "Copies are safe.",
+          "why": "Copying after the leak does not stop one request from seeing another's data."
+        },
+        {
+          "text": "Default to None and create the list inside the function body each call",
+          "correct": true,
+          "why": "A default is evaluated once at definition: add_tag returned ['a', 'b'] on the second call in the lab."
+        },
+        {
+          "text": "Wrap the helper in a lock so that two requests never use it at the same time",
+          "tempting": "Locks fix sharing problems.",
+          "why": "A lock serialises calls but the shared list is still shared."
+        }
+      ],
+      "takeaway": "Never use mutable defaults: None plus creation in the body."
+    },
+    {
+      "id": "memory",
+      "situation": "A nightly report loads a 5 GB file into a list with [parse(l) for l in open(path)] and the container is killed for memory. The business only needs totals per customer.",
+      "prompt": "How do you redesign it?",
+      "options": [
+        {
+          "text": "Stream the file with a generator and aggregate as you go, in a with block",
+          "correct": true,
+          "why": "A generator holds one line at a time: the lab's million squares peaked at 40.4 MB as a list and near 0 as a generator."
+        },
+        {
+          "text": "Ask for a machine with 64 GB so the whole file fits comfortably in memory",
+          "tempting": "More RAM is easy to get.",
+          "why": "It works until the file grows, and costs more for a job that needs only totals.",
+          "trap": true
+        },
+        {
+          "text": "Read the file twice, once for counting rows and once for processing them",
+          "tempting": "Counting first helps planning.",
+          "why": "Two passes do not reduce the memory of building the whole list."
+        },
+        {
+          "text": "Convert the list to a tuple after loading to make it smaller in memory",
+          "tempting": "Tuples are lighter.",
+          "why": "A tuple of the same items uses about as much memory as the list."
+        }
+      ],
+      "takeaway": "Stream and aggregate; hold only what you need."
+    },
+    {
+      "id": "lookup",
+      "situation": "A de-duplication step takes 40 minutes on 2 million rows. The profile shows most time in 'row.id not in seen', where seen is a list.",
+      "prompt": "What do you change?",
+      "options": [
+        {
+          "text": "Sort the list on every iteration so that the scan can stop earlier on average",
+          "tempting": "Sorted lists are faster.",
+          "why": "Sorting inside the loop costs far more than the scan it saves.",
+          "trap": true
+        },
+        {
+          "text": "Run the loop in four threads to share the scan between the available cores",
+          "tempting": "More threads means more speed.",
+          "why": "Threads do not speed up pure-Python CPU work because of the GIL."
+        },
+        {
+          "text": "Rewrite the loop in a lower-level language before looking at the algorithm",
+          "tempting": "C is always faster.",
+          "why": "The complexity stays quadratic; the algorithm is the problem."
+        },
+        {
+          "text": "Make seen a set, so that membership is a constant-time hash lookup",
+          "correct": true,
+          "why": "A list scan took 265 us at 100,000 items against 0.01 us for a set, and the cost grows with the data."
+        }
+      ],
+      "takeaway": "Fix the algorithm (a set) before the constants."
+    },
+    {
+      "id": "except",
+      "situation": "A reconciliation total is wrong by a small amount and no error is logged. The parser has try: return int(s) except: return 0.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Keep the bare except and add a print statement in the handler for each failure",
+          "tempting": "It makes failures visible.",
+          "why": "Printing still treats programming errors as bad data and the total stays wrong.",
+          "trap": true
+        },
+        {
+          "text": "Catch only ValueError for bad input, log it, and let other exceptions surface",
+          "correct": true,
+          "why": "A bare except turned parse(None) into 0 in the lab, which hid a TypeError bug behind a plausible value."
+        },
+        {
+          "text": "Return None instead of 0 and let downstream code deal with the missing values",
+          "tempting": "None is more honest.",
+          "why": "It pushes the ambiguity downstream and still hides what actually failed."
+        },
+        {
+          "text": "Remove the try block and let any bad record stop the whole nightly batch run",
+          "tempting": "Crashing is simplest.",
+          "why": "Real bad input then fails the job; handle ValueError deliberately instead."
+        }
+      ],
+      "takeaway": "Catch the narrowest exception you can handle."
+    },
+    {
+      "id": "cpu",
+      "situation": "A pure-Python scoring step takes 40 s per batch. Someone wraps it in a ThreadPoolExecutor with 16 threads and the run time does not change.",
+      "prompt": "What should you use?",
+      "options": [
+        {
+          "text": "Increase the thread count to 64, since more threads must give more speed",
+          "tempting": "16 did nothing but 64 might.",
+          "why": "Threads cannot run Python bytecode in parallel, so more of them add overhead only.",
+          "trap": true
+        },
+        {
+          "text": "Switch to asyncio with a task per record to overlap the scoring step itself",
+          "tempting": "Async is the modern way.",
+          "why": "asyncio overlaps waiting, not computation; CPU work still blocks the loop."
+        },
+        {
+          "text": "Add lru_cache to the scoring function so that results are reused for all inputs",
+          "tempting": "Caching speeds up anything.",
+          "why": "A cache helps repeated inputs only and the batch has mostly distinct records."
+        },
+        {
+          "text": "A ProcessPoolExecutor with importable functions, or a vectorised library",
+          "correct": true,
+          "why": "The GIL runs one thread of Python bytecode at a time: 4 processes took 0.13 s against 0.29 s for 4 threads in the lab."
+        }
+      ],
+      "takeaway": "CPU-bound Python needs processes (or C-level libraries); threads are for waiting."
+    },
+    {
+      "id": "tests",
+      "situation": "Unit tests call a currency-rate service and take six minutes, and they fail when the service is down. Developers have stopped running them locally.",
+      "prompt": "How do you fix the suite?",
+      "options": [
+        {
+          "text": "Delete the tests that call the service, because they are flaky and slow to run",
+          "tempting": "Fewer flaky tests.",
+          "why": "You would lose coverage of the conversion logic that matters.",
+          "trap": true
+        },
+        {
+          "text": "Run the whole suite only once a week on a server with a fast network connection",
+          "tempting": "The suite stays unchanged.",
+          "why": "Late feedback finds regressions days after they are introduced."
+        },
+        {
+          "text": "Patch the service call in unit tests, keep a few real integration tests",
+          "correct": true,
+          "why": "mock.patch replaced a 5 s call and returned in 0.000 s in the lab; mocks encode assumptions, so some real tests stay."
+        },
+        {
+          "text": "Increase the timeouts in the tests, so that the failures happen less often",
+          "tempting": "Fewer failures.",
+          "why": "Longer timeouts make the suite even slower and still dependent on the service."
+        }
+      ],
+      "takeaway": "Mock slow dependencies in unit tests and keep a few real integration tests."
+    },
+    {
+      "id": "typing",
+      "situation": "A function annotated with price: float receives the string '12,50' from a CSV and silently produces wrong totals. CI has no type checking.",
+      "prompt": "What do you add?",
+      "options": [
+        {
+          "text": "A comment above each function describing the expected types of its arguments",
+          "tempting": "Documentation is cheap.",
+          "why": "Comments are not checked by anything and drift from the code.",
+          "trap": true
+        },
+        {
+          "text": "A type checker in CI, plus validation of untrusted input at the boundary",
+          "correct": true,
+          "why": "Annotations are not enforced at run time (double('ab') returned 'abab'); validate data from outside and check types statically."
+        },
+        {
+          "text": "assert isinstance(...) checks at the start of every function that is used inside",
+          "tempting": "Asserts are built in.",
+          "why": "Asserts disappear with -O, are noisy and do not cover untrusted data properly."
+        },
+        {
+          "text": "Convert every value to a string first so that every function receives one type",
+          "tempting": "One type is simple.",
+          "why": "Strings make arithmetic wrong and hide the real parsing problem."
+        }
+      ],
+      "takeaway": "Type-check internal code and validate external data at the edge."
+    },
+    {
+      "id": "env",
+      "situation": "The service works on one developer's laptop and fails in CI and in production with ImportError and different behaviour. Dependencies were installed with a global pip install over several months.",
+      "prompt": "How do you make it reproducible?",
+      "options": [
+        {
+          "text": "A project virtual environment with pinned dependencies, installed from a file",
+          "correct": true,
+          "why": "One environment per project with pinned versions installs the same packages everywhere, from a clean checkout."
+        },
+        {
+          "text": "Copy the developer's site-packages folder into the production image as it is",
+          "tempting": "It is exactly what works.",
+          "why": "It copies months of unrecorded history, platform-specific files and unused packages.",
+          "trap": true
+        },
+        {
+          "text": "Install the latest version of every package on each deploy to stay up to date",
+          "tempting": "Latest is best.",
+          "why": "Unpinned installs make builds differ from day to day and can break without notice."
+        },
+        {
+          "text": "Document the install steps in the wiki and ask people to follow them by hand",
+          "tempting": "Documentation is enough.",
+          "why": "Manual steps drift and are not tested, so environments still differ."
+        }
+      ],
+      "takeaway": "One virtual environment per project with pinned, scripted installs."
+    }
+  ],
+  "summary": {
+    "heading": "A Python service you can reason about, in eight decisions",
+    "closing": [
+      "You removed shared mutable defaults, streamed instead of loading, used sets for membership, narrowed exception handling, chose processes for CPU work, mocked slow dependencies, added static and boundary type checks and made the environment reproducible.",
+      "The traps were the quick paths (restart hourly, more RAM, sort in the loop, print in the bare except, more threads, delete flaky tests, comments, copy site-packages) and each failed against something measured in the lab."
+    ]
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "title": "One batch job through Python's machinery",
+  "subtitle": "A job reads a large file, parses and de-duplicates records, enriches them with a cached lookup, builds typed results, writes them safely and chooses how to run in parallel. Figures come from the lab on Python 3.12.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "in", "name": "Input" },
+    { "id": "core", "name": "Processing" }
+  ],
+  "participants": [
+    { "id": "file", "name": "Input file", "role": "5 GB of lines", "kind": "service", "zone": "in" },
+    { "id": "gen", "name": "Generator", "role": "lazy lines", "kind": "app", "zone": "in" },
+    { "id": "parse", "name": "Parse and dedupe", "role": "try, set", "kind": "app", "zone": "core" },
+    { "id": "enrich", "name": "Cached lookup", "role": "lru_cache", "kind": "service", "zone": "core" },
+    { "id": "out", "name": "Writer", "role": "with, dataclass", "kind": "server", "zone": "core" }
+  ],
+  "channels": [
+    { "id": "data", "name": "Data", "color": "blue" },
+    { "id": "ctl", "name": "Control", "color": "green" },
+    { "id": "err", "name": "Errors", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "file", "to": "gen", "channel": "data",
+      "payload": "iterate lines",
+      "title": "Stream the file instead of loading it",
+      "wire": "with open(path) as fh:\n    for line in fh: ...        # one line in memory\nlist of 1,000,000 squares peaked at 40.4 MB; the generator near 0",
+      "why": "A ((generator)) holds only its current state, and the with block closes the file on every path. Counting matches in a 1.4 MB file by iterating used 0.02 MB.",
+      "check": {
+        "type": "choice",
+        "prompt": "The job must make two passes over the data. What do you keep?",
+        "options": [
+          { "text": "The recipe (a function that opens the file again) or a list, not the generator", "correct": true, "why": "Right. A generator is exhausted after one pass (the second list(g) was [])." },
+          { "text": "The same generator object, iterating it twice", "why": "The second pass would be empty." },
+          { "text": "A global variable holding the last line", "why": "That keeps neither the data nor the order." }
+        ]
+      }
+    },
+    {
+      "from": "gen", "to": "parse", "channel": "data",
+      "payload": "line -> record",
+      "title": "Parse with narrow exceptions and remember what was seen",
+      "wire": "try: rec = parse(line)\nexcept ValueError: bad.append(line)        # not a bare except\nif rec.id in seen: continue; seen.add(rec.id)        # a set, O(1)",
+      "why": "A bare except turned parse(None) into 0 in the lab and hid a bug. Membership in a list took 265 us at 100,000 items against 0.01 us in a set.",
+      "check": {
+        "type": "choice",
+        "prompt": "Parsing raises TypeError for None. What should the handler do?",
+        "options": [
+          { "text": "Not catch it: a TypeError here is a bug to surface, while ValueError means bad input", "correct": true, "why": "Right. Catch only what you can handle; let programming errors propagate." },
+          { "text": "Return 0 so the job finishes", "why": "That is how a typo became a plausible total in the lab." },
+          { "text": "Catch everything and log nothing", "why": "Silent failures are the hardest to find." }
+        ]
+      }
+    },
+    {
+      "from": "parse", "to": "enrich", "channel": "ctl",
+      "payload": "lookup(key)",
+      "title": "Cache a pure lookup, with its limits in mind",
+      "wire": "@functools.lru_cache(maxsize=10_000)\ndef rate(currency): ...        # hashable argument, no side effects\nfib(30): 31 body calls, hits 28, misses 31",
+      "why": "Caching suits pure functions with hashable arguments; set maxsize so memory stays bounded and never cache anything that depends on time or has side effects."
+    },
+    {
+      "from": "enrich", "to": "out", "channel": "data",
+      "payload": "Result(...)",
+      "title": "Build typed, immutable results",
+      "wire": "@dataclass(frozen=True)\nclass Result: id: int; total: float\nequality, repr and hash for free; default_factory for lists",
+      "why": "A frozen dataclass can be a set member or dict key and cannot be changed by accident. Type hints are not enforced at run time, so run a checker in CI."
+    },
+    {
+      "from": "out", "to": "out", "channel": "err",
+      "payload": "with, finally",
+      "title": "Write with context managers so every path cleans up",
+      "wire": "with open(tmp, 'w') as fh: write(...)\nos.replace(tmp, final)        # the file is closed even if write raises",
+      "why": "Context managers unwind in reverse order and the exception still propagates, so the temporary file is closed and the error is not swallowed."
+    },
+    {
+      "from": "parse", "to": "out", "channel": "ctl",
+      "payload": "processes or threads",
+      "title": "Choose the concurrency model from the bottleneck",
+      "wire": "CPU-bound parsing: 4 processes 0.13 s against 0.29 s for 4 threads\nI/O waits: 20 threads 0.11 s against 2.08 s sequential",
+      "why": "The ((GIL)) serialises Python bytecode, so CPU work needs processes (functions importable by the children and a __main__ guard) while I/O overlaps in threads or asyncio.",
+      "check": {
+        "type": "choice",
+        "prompt": "The parsing step is pure-Python CPU work. What should you use?",
+        "options": [
+          { "text": "A process pool, with importable functions and an if __name__ == '__main__' guard", "correct": true, "why": "Right. The lab's four processes finished in 0.13 s against 0.29 s sequentially and in threads." },
+          { "text": "A thread pool of 64 threads", "why": "Threads gave no speed-up for CPU-bound work (0.29 s against 0.29 s)." },
+          { "text": "asyncio, because it is the newest option", "why": "asyncio overlaps waiting; it does not make CPU work parallel." }
+        ]
+      }
+    },
+    {
+      "from": "out", "to": "parse", "channel": "ctl",
+      "payload": "profile, test",
+      "title": "Profile and test before declaring it done",
+      "wire": "cProfile, tracemalloc and timeit on realistic data; unittest with mock.patch for slow dependencies\nthe list scan cost 3.6 ms against 1.1 ms for a set on 20,000 rows",
+      "why": "Measure where the time and memory go, change one thing, re-measure, and keep deterministic tests that run on every change."
+    }
+  ],
+  "glossary": [
+    { "term": "generator", "definition": "A function that yields values lazily, one at a time, keeping only its own state; it is exhausted after one pass." },
+    { "term": "GIL", "definition": "The global interpreter lock: in CPython only one thread runs Python bytecode at a time, so threads do not speed up CPU-bound pure Python." }
+  ],
+  "closing": [
+    "Most Python surprises are the same few facts seen from different places: names refer to shared objects, defaults and closures bind late or early, iterators are consumed once, and the GIL serialises bytecode.",
+    "The habits that follow are cheap: stream, use the right container, catch narrowly, clean up with with, pick concurrency by the bottleneck, and measure."
+  ]
+}

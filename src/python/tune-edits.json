@@ -1,0 +1,62 @@
+{
+ "python-q-03": {
+  "2": "The copy shows it too: the inner lists are shared"
+ },
+ "python-q-05": {
+  "0": "2, 2 and 2, because they read i when called"
+ },
+ "python-q-06": {
+  "1": "The generator produces one value at a time"
+ },
+ "python-q-08": {
+  "3": "Each check scans the list"
+ },
+ "python-q-09": {
+  "0": "pop(0) shifts all the remaining items each time"
+ },
+ "python-q-11": {
+  "2": "When it has side effects or depends on time"
+ },
+ "python-q-12": {
+  "3": "A TypeError (a programming error) is treated like bad input"
+ },
+ "python-q-14": {
+  "1": "TypeError: the class becomes unhashable"
+ },
+ "python-q-18": {
+  "1": "Nothing: counter['n'] += 1 is several bytecodes, so a race is possible"
+ },
+ "python-q-19": {
+  "2": "Profile it with realistic data, find the hot spot"
+ },
+ "python-q-20": {
+  "3": "To keep the test fast and deterministic"
+ },
+ "python-d-01": {
+  "0": "The function mutated its argument; return sorted(items)"
+ },
+ "python-d-02": {
+  "1": "The default list is created once and shared by all calls"
+ },
+ "python-d-03": {
+  "2": "The outer list holds three references to one inner list"
+ },
+ "python-d-04": {
+  "3": "Closures capture the variable, not its value"
+ },
+ "python-d-05": {
+  "0": "Stream with a generator and a with block"
+ },
+ "python-d-06": {
+  "1": "list.pop(0) shifts every remaining item; use collections.deque"
+ },
+ "python-d-08": {
+  "3": "Catch only ValueError so that a TypeError surfaces"
+ },
+ "python-d-09": {
+  "0": "The GIL lets one thread run Python bytecode at a time"
+ },
+ "python-d-10": {
+  "1": "Hints are metadata: run a type checker in CI"
+ }
+}

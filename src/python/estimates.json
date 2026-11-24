@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: after b = a for a list, then b.append(4), what is a? What do a function that appends to its argument and one that rebinds it do to the caller's list? What does [[0] * 3] * 3 give after setting one cell?",
+  "a": "a becomes [1, 2, 3, 4] (same object). The appending function changes the caller's list and the rebinding one does not. [[0] * 3] * 3 is one row three times, so one assignment changes all three rows."
+ },
+ "1": {
+  "q": "Predict: the second call of add_tag('b') with a mutable default, and the values of [lambda: i for i in range(3)] called later.",
+  "a": "['a', 'b'], because the default list is created once; [2, 2, 2], because the lambdas read i when called (lambda i=i: i gives [0, 1, 2])."
+ },
+ "2": {
+  "q": "Back of the envelope: a list of 1,000,000 squares as 8-byte pointers to integers. About how much memory does the list itself need, and what does a generator need?",
+  "a": "About 8 MB for the pointers (measured 8.4 MB for the list object, 40.4 MB peak including the integers) against a few hundred bytes (200) for the generator, whose peak was near zero."
+ },
+ "3": {
+  "q": "Predict: how does 'x in list' scale from 1,000 to 100,000 items, and what does 'x in set' do? What about emptying 100,000 items with list.pop(0) against deque.popleft()?",
+  "a": "The list grows 100x (2.6 us to 265.4 us); the set stays about 0.01 us. pop(0) took 583 ms against 1.7 ms for popleft."
+ },
+ "4": {
+  "q": "Predict: how many times does the body of an lru_cache'd fib run for fib(30), and what does a decorator without functools.wraps do to the function's name?",
+  "a": "31 times (hits 28, misses 31); the name becomes 'wrapper' and the docstring is lost."
+ },
+ "5": {
+  "q": "Predict: which of a bare except and an except for (ValueError, TypeError) shows the bug in parse(None)? In what order do two nested context managers close?",
+  "a": "Only the specific handler shows the TypeError (the bare except returned 0). The inner manager closes first, then the outer, and the exception still propagates."
+ },
+ "6": {
+  "q": "Predict: Point(1, 2) == Point(1, 2) for a plain class and for a dataclass, what happens to hash() when only __eq__ is defined, and what does double('ab') return for a function annotated with int?",
+  "a": "False for the plain class and True for the dataclass; TypeError (unhashable); 'abab', because hints are not enforced."
+ },
+ "7": {
+  "q": "Predict: four CPU-bound jobs in 4 threads against 4 processes, and 20 waits of 0.1 s in threads. Which gives a speed-up?",
+  "a": "Threads gave none for CPU work (0.29 s, same as sequential) while processes took 0.13 s; the 20 waits took 0.11 s in threads against 2.08 s sequentially."
+ },
+ "8": {
+  "q": "Predict: where does a profile point for a list-based membership scan, and what does switching to a set do for 20,000 rows?",
+  "a": "At the scan (the cumulative time in the function using 'not in' on a list); the step dropped from 3.6 ms to 1.1 ms, and 200,000 rows took 12.0 ms."
+ },
+ "9": {
+  "q": "Predict: of six unittest tests on slugify and average, which fails, and how long does a mocked 5-second dependency take?",
+  "a": "test_slug_punctuation fails (punctuation is kept); the mocked call returns in 0.000 s. Doctest ran 2 examples with 0 failures."
+ }
+}
