@@ -563,6 +563,59 @@ $ docker compose -p labc down -v
 $ docker ps -a --filter name=labc --format '{{.Names}}' | wc -l | tr -d ' '
   0`}},
 
+{title:`Order startup with healthchecks and completion conditions`,
+ what:`Start a client that calls a slow-starting backend twice: once with plain depends_on, and once with depends_on conditions (service_healthy for the backend and service_completed_successfully for a one-off init job). Predict whether the first request succeeds and how long up -d takes.`,
+ files:[{name:`compose/startup-healthy.yaml`,lang:`yaml`,code:`services:
+  init:
+    image: python:3.12-slim
+    command: ["python", "-c", "import time; time.sleep(2); print('init: migration done')"]
+  backend:
+    image: python:3.12-slim
+    volumes: ["./backend.py:/app/backend.py:ro"]
+    command: ["python", "/app/backend.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+      start_period: 3s
+  client:
+    image: python:3.12-slim
+    volumes: ["./client.py:/app/client.py:ro"]
+    command: ["python", "/app/client.py"]
+    depends_on:
+      backend: {condition: service_healthy}
+      init: {condition: service_completed_successfully}`},
+  {name:`compose/backend.py`,lang:`py`,code:`import time, http.server
+time.sleep(6)   # a slow start, like a database that is still initialising
+http.server.HTTPServer(("", 8000), http.server.SimpleHTTPRequestHandler).serve_forever()`},
+  {name:`compose/client.py`,lang:`py`,code:`import urllib.request
+try:
+    urllib.request.urlopen("http://backend:8000/", timeout=2)
+    print("client: first request succeeded")
+except Exception as e:
+    print("client: first request failed:", type(e).__name__, getattr(e, "reason", e))`}],
+ hood:`With depends_on: [backend] the client started 0.05 s after the backend (the backend was still "starting") and its first request failed with Connection refused. With service_healthy and service_completed_successfully, up -d took 6.8 s, the init job finished first, the backend reported healthy, and the client started 6.6 s after the backend and its first request succeeded. Compose waits for a container to be running, not ready, unless a healthcheck condition says otherwise. Timings vary a little between runs.`,
+ run:{cmd:`$ python lab.py startup
+== depends_on: [backend] only waits for the container to start
+$ docker compose -f startup-list.yaml up -d   (returned after 0.2 s, exit 0)
+$ docker compose logs client
+  client: first request failed: URLError [Errno 111] Connection refused
+$ docker inspect labs-backend-1 --format '{{.State.Health.Status}}' && docker inspect labs-client-1 labs-backend-1 --format '{{.Name}} started={{.State.StartedAt}}' | cut -c1-80
+  starting
+  /labs-client-1 started=2026-11-24T16:02:07.905830039Z
+  /labs-backend-1 started=2026-11-24T16:02:07.856958965Z
+
+== depends_on with service_healthy and service_completed_successfully
+$ docker compose -f startup-healthy.yaml up -d   (returned after 6.8 s, exit 0)
+$ docker compose logs client init
+  init: migration done
+  client: first request succeeded
+$ docker inspect labs-backend-1 --format '{{.State.Health.Status}}' && docker inspect labs-client-1 labs-backend-1 --format '{{.Name}} started={{.State.StartedAt}}' | cut -c1-80
+  healthy
+  /labs-client-1 started=2026-11-24T16:02:26.076683701Z
+  /labs-backend-1 started=2026-11-24T16:02:19.505059606Z`}},
+
 {title:`Find a baked-in secret and harden the container`,
  what:`Build an image that sets a secret with ENV and read it back with docker history and docker image inspect, compare the user of the base image with the lab image, then try a read-only filesystem, dropped capabilities and no-new-privileges, ending with the service running under all of them. Predict which commands fail.`,
  files:[{name:`cmds/security.py`,lang:`py`,code:`q("docker rm -f lab-sec")

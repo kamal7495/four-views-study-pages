@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const LAB = path.join(__dirname, '..', 'labs', 'docker');
 const rd = f => fs.readFileSync(path.join(LAB, f), 'utf8').replace(/\s+$/, '');
 const out = {};
-const NAMES = 'run|images|sizes|limits|network|volumes|signals|health|compose|security|debug';
+const NAMES = 'run|images|sizes|limits|network|volumes|signals|health|compose|startup|security|debug';
 rd('out/all.txt').split(new RegExp('^## (' + NAMES + ')\\n', 'm')).slice(1).reduce((k, v, i, a) => { if (i % 2 === 0) out[v] = a[i + 1].replace(/\s+$/, ''); return k; }, 0);
 const cut = (src, a, b) => { const i = src.indexOf(a), j = b ? src.indexOf(b, i + a.length) : src.length; if (i < 0 || j < 0) throw new Error('marker ' + a); return src.slice(i, j).replace(/\s+$/, ''); };
 const esc = s => s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/<\/script/gi, '<\\/script');
@@ -57,6 +57,11 @@ const steps = [
    files: [f('compose/compose.yaml', rd('compose/compose.yaml'), 'yaml'), f('compose/nginx.conf', rd('compose/nginx.conf'), 'text'), cmdf('compose')],
    hood: 'docker compose up --build --scale api=2 started two api containers, both reported healthy, and the proxy published port 18080. Of 20 requests through the proxy all 20 were answered, 11 by 172.18.0.2 and 9 by 172.18.0.3, because the name api resolves to one address per replica (the exact split varies). docker compose down -v removed the containers and the network, leaving none behind.',
    run: { cmd: run('compose') } },
+ { title: 'Order startup with healthchecks and completion conditions',
+   what: 'Start a client that calls a slow-starting backend twice: once with plain depends_on, and once with depends_on conditions (service_healthy for the backend and service_completed_successfully for a one-off init job). Predict whether the first request succeeds and how long up -d takes.',
+   files: [f('compose/startup-healthy.yaml', rd('compose/startup-healthy.yaml'), 'yaml'), f('compose/backend.py', rd('compose/backend.py')), f('compose/client.py', rd('compose/client.py'))],
+   hood: 'With depends_on: [backend] the client started 0.05 s after the backend (the backend was still "starting") and its first request failed with Connection refused. With service_healthy and service_completed_successfully, up -d took 6.8 s, the init job finished first, the backend reported healthy, and the client started 6.6 s after the backend and its first request succeeded. Compose waits for a container to be running, not ready, unless a healthcheck condition says otherwise. Timings vary a little between runs.',
+   run: { cmd: run('startup') } },
  { title: 'Find a baked-in secret and harden the container',
    what: 'Build an image that sets a secret with ENV and read it back with docker history and docker image inspect, compare the user of the base image with the lab image, then try a read-only filesystem, dropped capabilities and no-new-privileges, ending with the service running under all of them. Predict which commands fail.',
    files: [cmdf('security')],

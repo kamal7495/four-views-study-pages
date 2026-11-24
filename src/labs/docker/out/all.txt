@@ -283,6 +283,27 @@ $ docker compose -p labc down -v
 $ docker ps -a --filter name=labc --format '{{.Names}}' | wc -l | tr -d ' '
   0
 
+## startup
+== depends_on: [backend] only waits for the container to start
+$ docker compose -f startup-list.yaml up -d   (returned after 0.2 s, exit 0)
+$ docker compose logs client
+  client: first request failed: URLError [Errno 111] Connection refused
+$ docker inspect labs-backend-1 --format '{{.State.Health.Status}}' && docker inspect labs-client-1 labs-backend-1 --format '{{.Name}} started={{.State.StartedAt}}' | cut -c1-80
+  starting
+  /labs-client-1 started=2026-11-24T16:02:07.905830039Z
+  /labs-backend-1 started=2026-11-24T16:02:07.856958965Z
+
+== depends_on with service_healthy and service_completed_successfully
+$ docker compose -f startup-healthy.yaml up -d   (returned after 6.8 s, exit 0)
+$ docker compose logs client init
+  init: migration done
+  client: first request succeeded
+$ docker inspect labs-backend-1 --format '{{.State.Health.Status}}' && docker inspect labs-client-1 labs-backend-1 --format '{{.Name}} started={{.State.StartedAt}}' | cut -c1-80
+  healthy
+  /labs-client-1 started=2026-11-24T16:02:26.076683701Z
+  /labs-backend-1 started=2026-11-24T16:02:19.505059606Z
+
+
 ## security
 == secrets baked into an image ==
 $ docker build -q -f Dockerfile.secret -t lab-secret . | cut -c1-20

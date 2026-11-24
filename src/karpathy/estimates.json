@@ -36,7 +36,11 @@
   "a": "-ln(1/65) = 4.1744 (measured 4.1721). Parameters: 211,777. KV cache: 2 x 4 layers x 64 channels x 64 tokens x 4 bytes = 131,072 bytes. Validation loss reached 1.84 after 1,500 steps."
  },
  "9": {
-  "q": "Predict: how many UTF-8 bytes is 'héllo 👋', and what must decode(encode(text)) return?",
-  "a": "11 bytes for 7 characters (é is 2 bytes, the emoji 4). decode(encode(text)) must equal the text exactly for every string; 200 merges also compressed held-out text 1.82x (60,000 bytes to 32,877 tokens)."
+  "q": "Predict: how many UTF-8 bytes is 'h\u00e9llo \ud83d\udc4b', and what must decode(encode(text)) return?",
+  "a": "11 bytes for 7 characters (\u00e9 is 2 bytes, the emoji 4). decode(encode(text)) must equal the text exactly for every string; 200 merges also compressed held-out text 1.82x (60,000 bytes to 32,877 tokens)."
+ },
+ "10": {
+  "q": "Predict: does a self-attention layer notice that its tokens were shuffled, what happens to held-out loss with dropout 0.3 on 20 noisy points, and what shape is the learning-rate schedule?",
+  "a": "No: the outputs just shuffle with the tokens (difference ~1e-7) until position encodings are added; dropout trades a higher train loss (0.033 against 0.003) for a lower held-out loss (0.156 against 0.189); a linear warm-up followed by a cosine decay."
  }
 }

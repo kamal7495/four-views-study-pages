@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 PY="${PY:-../api/.venv/bin/python}"
 mkdir -p out
 : > out/all.txt
-for c in run images sizes limits network volumes signals health compose security debug; do
+for c in run images sizes limits network volumes signals health compose startup security debug; do
   echo "## $c" >> out/all.txt
   $PY lab.py $c >> out/all.txt 2>&1
   echo >> out/all.txt

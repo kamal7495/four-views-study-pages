@@ -26,7 +26,7 @@ docker history lab-cached --format '{{.Size}}  {{.CreatedBy}}'        # what eac
 {id:'cache',short:'Dockerfile, build cache',title:`The Dockerfile and the build cache: order by how often things change`,
  body:[
   `Each instruction produces a layer, and the builder reuses a cached layer only if the instruction and everything before it are unchanged. Put slow, rarely-changing steps first and fast, frequently-changing ones last. The lab built the same app with two Dockerfiles. The naive one copied the whole folder and then installed packages, so a one-line code edit invalidated the copy and the install ran again (4.7 s, only the FROM step cached). The cached one copied requirements.txt, installed, then copied the code, so the same edit rebuilt only the last COPY in 0.3 s with three steps cached.`,
-  `Pin dependency versions in a requirements file so that the install layer is reproducible, use --no-cache-dir for pip so the download cache does not stay in the layer, and chain related shell commands in one RUN where a separate layer would leave junk behind. For a dependency that changes rarely against code that changes daily, the saving on every rebuild in CI is what pays for the discipline.`],
+  `Pin dependency versions in a requirements file so that the install layer is reproducible, use --no-cache-dir for pip so the download cache does not stay in the layer, and chain related shell commands in one RUN where a separate layer would leave junk behind. For a dependency that changes rarely against code that changes daily, the saving on every rebuild in CI is what pays for the discipline. Four more habits come from the Docker build best-practice guide (not run in the lab): pair apt-get update with apt-get install in one RUN so a cached layer never holds a stale package list, start a RUN that uses a pipe with set -o pipefail so a failure in the first command fails the build, fetch remote files with ADD --checksum (or prefer COPY for local files), and pin base images to a digest while letting a tool such as Dependabot propose updates.`],
  analogy:`Like packing a suitcase in the order you will unpack it: the things you change daily on top, so you never have to take everything out to reach them.`,
  codes:[
   {file:'Instead of: copy everything, then install',lang:'text',code:`COPY . /app
@@ -125,7 +125,7 @@ docker run --restart on-failure:3 my-image`}],
 {id:'compose',short:'Compose',title:`Docker Compose: several services from one file`,
  body:[
   `Compose describes a multi-container application in one file: services, images or builds, ports, volumes, environment and dependencies, on a project network where service names resolve. The lab's file defined api (built from the multi-stage Dockerfile) and an nginx proxy with a mounted configuration; docker compose up --build --scale api=2 started two api replicas and the proxy, both api containers became healthy, and 20 requests through the proxy were answered 11 times by one replica and 9 times by the other, because the service name api resolves to one address per replica.`,
-  `Compose is excellent for development, tests and small single-host deployments. It is not a cluster scheduler: it does not move containers between machines or restart unhealthy ones by itself. Keep the file in version control, pin image versions, use named volumes for data and .env files kept out of git for secrets, and use docker compose down -v to clean up (the lab left no containers behind).`],
+  `Compose is excellent for development, tests and small single-host deployments. It is not a cluster scheduler: it does not move containers between machines or restart unhealthy ones by itself. Keep the file in version control, pin image versions, use named volumes for data and .env files kept out of git for secrets, and use docker compose down -v to clean up (the lab left no containers behind). Startup order needs care: depends_on: [api] only waits for the container to be started. In a separate run a client calling a backend that needs 6 seconds got Connection refused on its first request with the plain list form, while depends_on with condition: service_healthy (the backend's healthcheck passing) and service_completed_successfully (a one-off init job finishing) made up -d take 6.8 s and the first request succeed. The Docker docs describe the same three conditions (service_started is the default) and a healthcheck start_period for slow starters.`],
  analogy:`Like a stage plan for a play: it says which actors go where, who talks to whom and when they enter, and the director (an orchestrator) takes over for a long run.`,
  codes:[
   {file:'Instead of: a README with eight docker run commands',lang:'text',code:`docker network create app; docker run ... db; docker run ... api; docker run ... proxy        # in the right order, with the right flags`},
@@ -721,6 +721,59 @@ $ docker compose -p labc down -v
   ... (11 more lines)
 $ docker ps -a --filter name=labc --format '{{.Names}}' | wc -l | tr -d ' '
   0`}},
+
+{title:`Order startup with healthchecks and completion conditions`,
+ what:`Start a client that calls a slow-starting backend twice: once with plain depends_on, and once with depends_on conditions (service_healthy for the backend and service_completed_successfully for a one-off init job). Predict whether the first request succeeds and how long up -d takes.`,
+ files:[{name:`compose/startup-healthy.yaml`,lang:`yaml`,code:`services:
+  init:
+    image: python:3.12-slim
+    command: ["python", "-c", "import time; time.sleep(2); print('init: migration done')"]
+  backend:
+    image: python:3.12-slim
+    volumes: ["./backend.py:/app/backend.py:ro"]
+    command: ["python", "/app/backend.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+      start_period: 3s
+  client:
+    image: python:3.12-slim
+    volumes: ["./client.py:/app/client.py:ro"]
+    command: ["python", "/app/client.py"]
+    depends_on:
+      backend: {condition: service_healthy}
+      init: {condition: service_completed_successfully}`},
+  {name:`compose/backend.py`,lang:`py`,code:`import time, http.server
+time.sleep(6)   # a slow start, like a database that is still initialising
+http.server.HTTPServer(("", 8000), http.server.SimpleHTTPRequestHandler).serve_forever()`},
+  {name:`compose/client.py`,lang:`py`,code:`import urllib.request
+try:
+    urllib.request.urlopen("http://backend:8000/", timeout=2)
+    print("client: first request succeeded")
+except Exception as e:
+    print("client: first request failed:", type(e).__name__, getattr(e, "reason", e))`}],
+ hood:`With depends_on: [backend] the client started 0.05 s after the backend (the backend was still "starting") and its first request failed with Connection refused. With service_healthy and service_completed_successfully, up -d took 6.8 s, the init job finished first, the backend reported healthy, and the client started 6.6 s after the backend and its first request succeeded. Compose waits for a container to be running, not ready, unless a healthcheck condition says otherwise. Timings vary a little between runs.`,
+ run:{cmd:`$ python lab.py startup
+== depends_on: [backend] only waits for the container to start
+$ docker compose -f startup-list.yaml up -d   (returned after 0.2 s, exit 0)
+$ docker compose logs client
+  client: first request failed: URLError [Errno 111] Connection refused
+$ docker inspect labs-backend-1 --format '{{.State.Health.Status}}' && docker inspect labs-client-1 labs-backend-1 --format '{{.Name}} started={{.State.StartedAt}}' | cut -c1-80
+  starting
+  /labs-client-1 started=2026-11-24T16:02:07.905830039Z
+  /labs-backend-1 started=2026-11-24T16:02:07.856958965Z
+
+== depends_on with service_healthy and service_completed_successfully
+$ docker compose -f startup-healthy.yaml up -d   (returned after 6.8 s, exit 0)
+$ docker compose logs client init
+  init: migration done
+  client: first request succeeded
+$ docker inspect labs-backend-1 --format '{{.State.Health.Status}}' && docker inspect labs-client-1 labs-backend-1 --format '{{.Name}} started={{.State.StartedAt}}' | cut -c1-80
+  healthy
+  /labs-client-1 started=2026-11-24T16:02:26.076683701Z
+  /labs-backend-1 started=2026-11-24T16:02:19.505059606Z`}},
 
 {title:`Find a baked-in secret and harden the container`,
  what:`Build an image that sets a secret with ENV and read it back with docker history and docker image inspect, compare the user of the base image with the lab image, then try a read-only filesystem, dropped capabilities and no-new-privileges, ending with the service running under all of them. Predict which commands fail.`,

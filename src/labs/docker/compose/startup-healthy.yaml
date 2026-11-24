@@ -1,0 +1,21 @@
+services:
+  init:
+    image: python:3.12-slim
+    command: ["python", "-c", "import time; time.sleep(2); print('init: migration done')"]
+  backend:
+    image: python:3.12-slim
+    volumes: ["./backend.py:/app/backend.py:ro"]
+    command: ["python", "/app/backend.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+      start_period: 3s
+  client:
+    image: python:3.12-slim
+    volumes: ["./client.py:/app/client.py:ro"]
+    command: ["python", "/app/client.py"]
+    depends_on:
+      backend: {condition: service_healthy}
+      init: {condition: service_completed_successfully}

@@ -173,6 +173,19 @@ why tokenization causes surprises:
   '1234567'   -> ['1', '2', '3', '4', '5', '6', '7']
   '12 345'    -> ['1', '2', ' ', '3', '4', '5']
 
+## position
+== self-attention alone ignores order: shuffle the tokens, the outputs shuffle the same way
+permutation: [4, 1, 0, 2, 5, 3] | max |attn(x[perm]) - attn(x)[perm]| = 1.19e-07 (zero up to float error: no sense of position)
+with sinusoidal positions added to the slots: max |attn(x[perm] + pe) - attn(x + pe)[perm]| = 0.421 (a different order now gives different outputs)
+== sinusoidal encodings: similarity falls with distance
+cosine(position 0, position d) for d = 0,1,2,4,8,16,32: [1.0, 0.957, 0.858, 0.729, 0.658, 0.495, 0.602]
+== dropout: a wide MLP on 20 noisy points, mean over 5 seeds (train and held-out loss)
+  dropout 0.0: train loss 0.003 | held-out loss 0.189 (the noise floor is 0.09)
+  dropout 0.3: train loss 0.033 | held-out loss 0.156 (the noise floor is 0.09)
+  in train mode two forward passes differ: True | in eval mode they match: True
+== learning-rate schedule: linear warm-up, then cosine decay (peak 6e-4, 100 warm-up steps, 1000 total)
+{0: 0.06, 49: 3.0, 99: 6.0, 100: 6.0, 300: 5.368, 550: 3.3, 800: 1.232, 999: 0.6} (values in units of 1e-4)
+
 ## debug
 
 == d01: no p.grad = 0.0 before backward (micrograd MLP on two moons)

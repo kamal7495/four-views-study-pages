@@ -36,6 +36,10 @@
   "a": "All 20 are answered, 11 by one replica and 9 by the other (the split varies); no containers or network remain after down -v."
  },
  "9": {
+  "q": "Predict: with plain depends_on, does the client's first request to a backend that needs 6 seconds to start succeed? What changes with service_healthy?",
+  "a": "It fails (Connection refused) because Compose only waited for the container to start; with service_healthy (and a healthcheck) the client starts only after the backend is healthy and its first request succeeds."
+ },
+ "10": {
   "q": "Predict: where can ENV API_TOKEN=... be read, which user do python:3.12-slim and the lab image run as, and which of --read-only and --cap-drop ALL make a write and a chown fail?",
   "a": "In docker history --no-trunc and docker image inspect by anyone who can pull the image; root (uid 0) against app (uid 10001); --read-only fails the write ('Read-only file system') and --cap-drop ALL fails the chown ('Operation not permitted')."
  }
