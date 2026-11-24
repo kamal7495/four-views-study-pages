@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "Engineer who owns the data pipeline",
+  "subtitle": "Eight decisions where how NumPy and pandas behave settles the argument.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You own the nightly data pipeline behind a reporting dashboard and a churn model. It began as one notebook and grew into scripts that nobody fully trusts.",
+      "Incidents so far: a join that raised a total, zeros that lowered an average, a model that scored perfectly, a six-minute apply, a forecast that broke in production, a silent schema change, an out-of-memory error and an update that never happened."
+    ],
+    "role": {
+      "title": "You own the pipeline",
+      "description": "You decide how joins, missing values, speed, leakage, splits, schemas, memory and copies are handled."
+    },
+    "goal": "Make the numbers trustworthy first, then fast, using what the lab measured."
+  },
+  "questions": [
+    {
+      "id": "join",
+      "situation": "Kick-off. After adding a customer-name join, the revenue report total rose from 465 to 500 and nobody was warned.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Subtract the difference from the report so that it matches again",
+          "tempting": "Quick fix.",
+          "why": "It hides the symptom and the doubled rows remain in other outputs.",
+          "trap": true
+        },
+        {
+          "text": "Switch to an outer join so that no rows can disappear",
+          "tempting": "Keeps rows.",
+          "why": "An outer join still duplicates the order rows."
+        },
+        {
+          "text": "Validate the join as m:1 and fix the duplicate key",
+          "correct": true,
+          "why": "validate='m:1' raised MergeError and the duplicate had doubled order 12."
+        },
+        {
+          "text": "Round the amounts to whole numbers before summing them",
+          "tempting": "Smaller error.",
+          "why": "Rounding cannot account for a whole row counted twice."
+        }
+      ],
+      "takeaway": "Defend joins with validation and total checks."
+    },
+    {
+      "id": "missing",
+      "situation": "25% of amounts are missing. An analyst fills them with 0 so that the average has no gaps.",
+      "prompt": "What do you recommend?",
+      "options": [
+        {
+          "text": "Keep an indicator, leave NaN or impute with a stated method",
+          "correct": true,
+          "why": "Filling with 0 moved the lab's mean from 1,355.94 to 1,016.96."
+        },
+        {
+          "text": "Accept the zeros, since missing amounts probably mean no sale",
+          "tempting": "Zero means none.",
+          "why": "That is a guess about the business, not something the data says.",
+          "trap": true
+        },
+        {
+          "text": "Delete the column, because a quarter missing makes it useless",
+          "tempting": "Cleaner data.",
+          "why": "Three quarters of the information is lost, and the missingness itself matters."
+        },
+        {
+          "text": "Fill with the maximum value to keep the totals on the safe side",
+          "tempting": "Conservative.",
+          "why": "It inflates totals by an arbitrary amount."
+        }
+      ],
+      "takeaway": "Never let a fill value pass as data."
+    },
+    {
+      "id": "speed",
+      "situation": "A scoring step with apply(axis=1) takes 6 minutes on the full table and the team asks for a bigger server.",
+      "prompt": "What do you try first?",
+      "options": [
+        {
+          "text": "Buy a larger instance, since row-wise code must scale with hardware",
+          "tempting": "More cores.",
+          "why": "You pay more for the same loop; the cost is per-row Python calls.",
+          "trap": true
+        },
+        {
+          "text": "Run apply in a loop over chunks to reduce memory pressure",
+          "tempting": "Smaller pieces.",
+          "why": "The per-row Python overhead is unchanged by chunking."
+        },
+        {
+          "text": "Convert the frame to strings so that the operations are lighter",
+          "tempting": "Lighter data.",
+          "why": "Strings make arithmetic slower and wrong."
+        },
+        {
+          "text": "Rewrite it as column operations and measure again",
+          "correct": true,
+          "why": "The same sum took 365 ms with apply and 0.17 ms vectorised."
+        }
+      ],
+      "takeaway": "Vectorise before scaling hardware."
+    },
+    {
+      "id": "leak",
+      "situation": "A churn model scores 1.000 on the test set after a new feature 'cancelled_flag' was added.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Ship it, because a perfect score is the best result a model can get",
+          "tempting": "Best score.",
+          "why": "It will fail in production, where the flag does not exist yet.",
+          "trap": true
+        },
+        {
+          "text": "Treat it as leakage, remove the feature and re-evaluate honestly",
+          "correct": true,
+          "why": "A label-derived feature gave 1.000 against an honest 0.852."
+        },
+        {
+          "text": "Reduce the test set to make the score look less suspicious",
+          "tempting": "Smaller test.",
+          "why": "It changes the optics, not the problem."
+        },
+        {
+          "text": "Add noise to the features until the score drops to a believable level",
+          "tempting": "Realistic score.",
+          "why": "A tuned score is still not a measurement of real performance."
+        }
+      ],
+      "takeaway": "A too-good score is a leak until proven otherwise."
+    },
+    {
+      "id": "split",
+      "situation": "A demand forecast validates well on a random 80/20 split but errs badly in production.",
+      "prompt": "What changes?",
+      "options": [
+        {
+          "text": "Use a bigger random test set so that the estimate is more stable",
+          "tempting": "More data.",
+          "why": "It gives a stable estimate of the wrong quantity.",
+          "trap": true
+        },
+        {
+          "text": "Shuffle with a different seed until the validation score is lower",
+          "tempting": "New seed.",
+          "why": "A different shuffle does not change the leakage across time."
+        },
+        {
+          "text": "Train on the test period, since it is closer to production",
+          "tempting": "Closer data.",
+          "why": "That is leakage by design."
+        },
+        {
+          "text": "Split by time: train on the past and validate on the future",
+          "correct": true,
+          "why": "Nearest-in-time error was 0.75 shuffled and 2.54 forward."
+        }
+      ],
+      "takeaway": "Validate the way you will predict."
+    },
+    {
+      "id": "schema",
+      "situation": "A vendor renames a column. The nightly job still runs, and a downstream dashboard shows empty values for a week.",
+      "prompt": "How do you prevent a repeat?",
+      "options": [
+        {
+          "text": "Ask the vendor never to change anything in the export format",
+          "tempting": "Ask nicely.",
+          "why": "You do not control them, and the next change is already on its way.",
+          "trap": true
+        },
+        {
+          "text": "Read columns by position instead of name so that renames are ignored",
+          "tempting": "Position is stable.",
+          "why": "A reordering then silently shifts every value to the wrong field."
+        },
+        {
+          "text": "Validate schema and ranges at load, quarantine failures and alert",
+          "correct": true,
+          "why": "The lab's check reported the missing qty column and a per-run count."
+        },
+        {
+          "text": "Wrap the job in try/except and continue with whatever loaded",
+          "tempting": "Keep running.",
+          "why": "Partial loads hide the problem and produce wrong numbers."
+        }
+      ],
+      "takeaway": "Check inputs where they enter."
+    },
+    {
+      "id": "memory",
+      "situation": "A new 5 GB export no longer fits in memory with default read_csv.",
+      "prompt": "What is the first change?",
+      "options": [
+        {
+          "text": "Provision a machine with more RAM and keep the same code as before",
+          "tempting": "Easy fix.",
+          "why": "It may work now, and fails again at the next growth step.",
+          "trap": true
+        },
+        {
+          "text": "Read only needed columns with compact dtypes, in chunks if needed",
+          "correct": true,
+          "why": "Categories and small types cut the lab's table 9.7 times."
+        },
+        {
+          "text": "Convert every column to strings so that pandas can store them lazily",
+          "tempting": "Lazy storage.",
+          "why": "Strings use more memory and slow down every operation."
+        },
+        {
+          "text": "Read the file twice and concatenate the results at the end",
+          "tempting": "Two passes.",
+          "why": "Two copies cost more memory, not less."
+        }
+      ],
+      "takeaway": "Shrink and stream before scaling out."
+    },
+    {
+      "id": "copy",
+      "situation": "After upgrading to pandas 3, a flag column is never set: df[df.qty > 0]['flag'] = True does nothing.",
+      "prompt": "What is the right fix?",
+      "options": [
+        {
+          "text": "Use df.loc[mask, 'flag'] = True and pin and test the version",
+          "correct": true,
+          "why": "Under copy-on-write the chained form updated a temporary copy."
+        },
+        {
+          "text": "Pin the old version forever so that nothing ever changes again",
+          "tempting": "Stability.",
+          "why": "You avoid fixing the code and fall behind on security and features.",
+          "trap": true
+        },
+        {
+          "text": "Call the line twice so that the second run takes effect",
+          "tempting": "Run again.",
+          "why": "The second run updates another temporary copy."
+        },
+        {
+          "text": "Convert the frame to a list of dicts and edit that in a Python loop",
+          "tempting": "Plain Python.",
+          "why": "Slow, and it throws away the column operations you rely on."
+        }
+      ],
+      "takeaway": "Write updates explicitly; test version upgrades."
+    }
+  ],
+  "summary": {
+    "heading": "A data pipeline you can trust, in eight decisions",
+    "closing": [
+      "You validated joins, kept missing values honest, vectorised, treated a perfect score as a leak, split by time, checked schemas, shrank memory first and wrote explicit updates.",
+      "The traps were the quick paths (subtract the difference, fill zeros, buy hardware, ship the perfect model, bigger random test set, ask the vendor, more RAM, pin the old version) and each failed against something the lab showed."
+    ]
+  }
+}

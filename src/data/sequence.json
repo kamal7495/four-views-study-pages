@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "title": "One nightly data job, raw export to validated table",
+  "subtitle": "A nightly job receives a messy export, checks its schema, cleans with counted rules, joins a lookup, aggregates, builds features and quarantines bad rows. Figures come from the lab on pandas 3.1.1.",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "src",
+      "name": "Source"
+    },
+    {
+      "id": "job",
+      "name": "The job"
+    }
+  ],
+  "participants": [
+    {
+      "id": "export",
+      "name": "Raw export",
+      "role": "CSV, 9 rows",
+      "kind": "service",
+      "zone": "src"
+    },
+    {
+      "id": "lookup",
+      "name": "Customer table",
+      "role": "lookup",
+      "kind": "service",
+      "zone": "src"
+    },
+    {
+      "id": "clean",
+      "name": "Load and clean",
+      "role": "counted rules",
+      "kind": "app",
+      "zone": "job"
+    },
+    {
+      "id": "model",
+      "name": "Join and features",
+      "role": "validated",
+      "kind": "app",
+      "zone": "job"
+    },
+    {
+      "id": "store",
+      "name": "Output and quarantine",
+      "role": "table + bin",
+      "kind": "server",
+      "zone": "job"
+    }
+  ],
+  "channels": [
+    {
+      "id": "data",
+      "name": "Data",
+      "color": "blue"
+    },
+    {
+      "id": "ctl",
+      "name": "Checks",
+      "color": "green"
+    },
+    {
+      "id": "err",
+      "name": "Rejects",
+      "color": "amber"
+    }
+  ],
+  "steps": [
+    {
+      "from": "export",
+      "to": "clean",
+      "channel": "ctl",
+      "payload": "schema check",
+      "title": "Check the schema before reading rows",
+      "wire": "expected columns present? an upstream rename (quantity for qty) was caught\ndtype rules: na_values=['N/A'], thousands=','",
+      "why": "Fail early on a changed shape; reading and guessing on a renamed column silently produces wrong numbers.",
+      "check": {
+        "type": "choice",
+        "prompt": "A new export renames qty to quantity. What should the job do?",
+        "options": [
+          {
+            "text": "Stop or quarantine with a clear message naming the missing column",
+            "correct": true,
+            "why": "Right. The lab's check listed ['qty'] as missing."
+          },
+          {
+            "text": "Fill the missing column with zeros and carry on",
+            "why": "That invents data and hides the change."
+          },
+          {
+            "text": "Drop every row, since the file looks different",
+            "why": "That loses everything and says nothing about the cause."
+          }
+        ]
+      }
+    },
+    {
+      "from": "clean",
+      "to": "clean",
+      "channel": "data",
+      "payload": "clean rules",
+      "title": "Clean with explicit, counted rules",
+      "wire": "1 duplicate dropped; names stripped and title-cased; 2 dates became NaT; 1 qty flagged\nmean 1,355.94 ignoring NaN against 1,016.96 filled with 0",
+      "why": "Each rule is code with a count, so the result can be audited and the job can run again."
+    },
+    {
+      "from": "lookup",
+      "to": "model",
+      "channel": "data",
+      "payload": "customers",
+      "title": "Defend the join",
+      "wire": "merge(how='left', validate='m:1', indicator=True)\nduplicate key: inner join total 500 against 465; validate raised MergeError",
+      "why": "A join can change totals without an error. Validate the key relationship and compare row counts and totals before and after.",
+      "check": {
+        "type": "choice",
+        "prompt": "The lookup contains the same customer twice. What do you do?",
+        "options": [
+          {
+            "text": "De-duplicate it (or fix the source) and validate m:1",
+            "correct": true,
+            "why": "Right. Otherwise orders are doubled."
+          },
+          {
+            "text": "Use an outer join so that nothing is lost",
+            "why": "An outer join still duplicates the order rows."
+          },
+          {
+            "text": "Round the totals afterwards",
+            "why": "Rounding does not undo a doubled row."
+          }
+        ]
+      }
+    },
+    {
+      "from": "clean",
+      "to": "model",
+      "channel": "data",
+      "payload": "cleaned frame",
+      "title": "Aggregate and vectorise",
+      "wire": "groupby('region').agg(revenue=..., orders=...)\ncolumn arithmetic 0.17 ms against apply(axis=1) 365 ms for the same 60,071,712",
+      "why": "Use column operations (the same arithmetic ((broadcasting)) makes cheap) and named aggregations. Weight when combining group means (100.1577 against 100.1571)."
+    },
+    {
+      "from": "model",
+      "to": "model",
+      "channel": "data",
+      "payload": "features",
+      "title": "Build features that production can repeat",
+      "wire": "is_weekend, amount_missing, one-hot country, log1p(amount)\nNaT gave is_weekend False; skewness 10.06 -> 0.06 after log1p",
+      "why": "Features live in functions used in training and production, with missing values handled first, and nothing that causes ((leakage)).",
+      "check": {
+        "type": "choice",
+        "prompt": "Which split protects a model from leakage on time-ordered data?",
+        "options": [
+          {
+            "text": "Train on the past, test on the future, and fit scalers on train only",
+            "correct": true,
+            "why": "Right. A random split gave error 0.75 against 2.54 forward."
+          },
+          {
+            "text": "Shuffle everything and fit the scaler on all rows",
+            "why": "Both leak information from the test period."
+          },
+          {
+            "text": "Use the future to train and the past to test",
+            "why": "The model would see information it can never have."
+          }
+        ]
+      }
+    },
+    {
+      "from": "model",
+      "to": "store",
+      "channel": "err",
+      "payload": "3 bad rows",
+      "title": "Quarantine instead of dropping",
+      "wire": "validate: 1 qty < 1, 2 unparseable dates, amount missing in 25% (limit 20%)\n5 rows kept, 3 quarantined for review",
+      "why": "Set bad rows aside with a reason; do not drop or repair them silently."
+    },
+    {
+      "from": "store",
+      "to": "export",
+      "channel": "ctl",
+      "payload": "run counts",
+      "title": "Publish counts so drift is visible",
+      "wire": "rows_in 9, rows_out 5, duplicates_removed 1, null_amount 2, quarantined 3\nrerun on the same input: identical output",
+      "why": "Counts per run turn a silent change in the source into an alert, and idempotence makes reruns safe."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "broadcasting",
+      "definition": "NumPy's rule for combining arrays of different shapes by stretching size-1 dimensions."
+    },
+    {
+      "term": "leakage",
+      "definition": "Information from outside the training data (the label, the test set or the future) reaching the model and inflating its measured score."
+    }
+  ],
+  "closing": [
+    "Most data bugs are silent: a join that doubles a row, a fill that changes an average, a split that leaks the future.",
+    "The defence is cheap: validate keys and schemas, count every change, split before fitting and publish run numbers."
+  ]
+}

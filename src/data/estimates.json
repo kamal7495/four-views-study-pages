@@ -1,0 +1,46 @@
+{
+ "0": {
+  "q": "Predict: row sums, whether (3,4) + (3,) broadcasts, and whether writing through a slice changes the original.",
+  "a": "[6, 22, 38]; no, it fails; yes, a slice is a view."
+ },
+ "1": {
+  "q": "Predict: memory of the 200,000-row table and what category and smaller types do to it.",
+  "a": "About 15.5 MB, about 1.6 MB after conversion."
+ },
+ "2": {
+  "q": "Predict: which columns read as text and how many duplicates and missing values the file has.",
+  "a": "amount is text; 1 duplicate; 3 missing amounts."
+ },
+ "3": {
+  "q": "Predict: how many dates fail strict parsing and what filling missing amounts with 0 does to the mean.",
+  "a": "2 dates; the mean falls from 1,355.94 to 1,016.96."
+ },
+ "4": {
+  "q": "Predict: the row count and total after an inner and a left join when the lookup has a duplicate key.",
+  "a": "Inner: 4 rows and total 500; left: 5 rows and total 540."
+ },
+ "5": {
+  "q": "Predict: how the mean of group means compares with the overall mean when groups differ in size.",
+  "a": "They differ slightly (100.1577 against 100.1571)."
+ },
+ "6": {
+  "q": "Predict: how much faster column arithmetic is than apply(axis=1) on 200,000 rows.",
+  "a": "About 2,000 times faster (365 ms against 0.17 ms)."
+ },
+ "7": {
+  "q": "Predict: what a missing date does to a weekend flag, and how skew changes under log1p.",
+  "a": "The flag is False for NaT; skewness drops from 10.06 to 0.06."
+ },
+ "8": {
+  "q": "Predict: held-out accuracy with a label-derived feature, and the effect of fitting a scaler on test data.",
+  "a": "1.000, which is too good; the scaler's mean shifts from 0.058 to 0.108."
+ },
+ "9": {
+  "q": "Predict: how many problems validation finds and how many rows are quarantined.",
+  "a": "3 problems and 3 rows quarantined."
+ },
+ "10": {
+  "q": "Predict: whether a chained assignment changes the original frame under copy-on-write.",
+  "a": "No; use .loc."
+ }
+}

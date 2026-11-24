@@ -1,0 +1,80 @@
+{
+  "name": "Data Engineering with NumPy and Pandas",
+  "slug": "data-engineering-numpy-pandas",
+  "sub": "Data engineering for AI work, checked by running it: NumPy arrays and broadcasting, dtypes and memory, reading messy CSV files, cleaning with counted rules, joins, groupby, vectorisation, feature engineering, leakage and validation splits, reproducible pipelines with quality checks and pandas 3 copy semantics. Twelve concepts, an eleven-step lab on pandas 3.1.1 and NumPy 2.5 with synthetic data and fixed seeds, a trace of one nightly data job, a scenario quiz, 20 quiz questions and ten data failures.",
+  "palette": {
+    "light": [
+      "--bg:#F6F4F8; --surface:#FFFFFF; --ink:#1E1428; --muted:#665A78; --line:#E4DEEC;",
+      "--accent:#7B3FB0; --on-accent:#FFFFFF; --tint:#EFE5F8; --tag:#62308E;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#150F1C; --code-head:#201729; --code-ink:#EEE6F5; --code-dim:#AE9FC0;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8F82A2; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0F0B14; --surface:#19131F; --ink:#EEE6F5; --muted:#B3A6C4; --line:#2E2438;",
+      "--accent:#C69BF0; --on-accent:#220F36; --tint:#2D1B3F; --tag:#DAB9F6;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#09060D; --code-head:#120D18;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts from arrays to pipelines: broadcasting, dtypes, messy input, cleaning, joins, groupby, vectorisation, features, leakage, pipelines, copy semantics and quality checks. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Run the data work in eleven steps and predict each result first: arrays, dtypes and memory, a messy CSV, counted cleaning, joins that change totals, groupby, vectorising, features, leakage, a validated pipeline and copy semantics. The lab (src/labs/data) uses pandas 3.1.1 and NumPy 2.5 on synthetic data with fixed seeds; timings vary a little between machines.",
+    "quiz": "Twenty questions on broadcasting, views, dtypes, memory, read rules, dates, imputation, joins, group means, apply cost, encoding, leakage, time splits, pipelines and chained assignment. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: a join that raised the total, an average dragged down by zeros, a model that looked perfect, a slow apply, a memory error, an update that never happened, a weekend flag for a missing date, a forecast that broke in production, a silent schema change and a leaky scaler."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Run the code",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to clean, join and validate data with confidence.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Data engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "table",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One nightly data job from raw export to a validated table: schema check, cleaning, a defended join, aggregation, features and a quarantine. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the engineer who owns the data pipeline: joins, missing values, vectorising, leakage, splits, schema changes and copies. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

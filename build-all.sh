@@ -21,8 +21,9 @@ src/fastapi/build-data.sh
 src/docker/build-data.sh
 src/python/build-data.sh
 src/linux/build-data.sh
+src/data/build-data.sh
 src/java17/build-data.sh
-for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa aipdlc rag java17 sql karpathy mcp prompting aisec finetune classicml mathai restapi fastapi docker python linux; do
+for d in spring cucumber angular playwright git devops sysdesign architecture aif cyber english langgraph dsa aipdlc rag java17 sql karpathy mcp prompting aisec finetune classicml mathai restapi fastapi docker python linux data; do
   "$NODE" src/engine/build-page.js "$d"
 done
 "$NODE" src/hub/build.js            # index.html + src/hub/out/four-views-library.html (run last: it reads the pages)

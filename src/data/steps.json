@@ -1,0 +1,145 @@
+[
+ {
+  "title": "Understand arrays: shapes, broadcasting, views and dtypes",
+  "cmd": "arrays",
+  "what": "Build a small array and predict row and column sums, broadcast with and without keepdims, write through a slice and a fancy index, and trigger overflow, float and NaN surprises.",
+  "hood": "Row sums [6, 22, 38], column sums [12, 15, 18, 21]. Shape (3,4) + (3,) failed to broadcast. A slice shared memory (a[0,1] became 99) and a fancy index did not. np.int8(127) + 1 gave -128, 0.1 + 0.2 == 0.3 was False and a sum with nan was nan.",
+  "files": [
+   {
+    "name": "arrays.py",
+    "path": "cmds/arrays.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Choose dtypes and see the memory change",
+  "cmd": "dtypes",
+  "what": "Generate 200,000 synthetic sales rows and measure memory per column, then convert to category and smaller numeric types.",
+  "hood": "15.5 MB total (10.7 MB for the region text), 1.6 MB after category, int8, int16 and float32 (9.7x smaller). float32 turned 1234567.89 into 1.2345679e+06. An integer column with a missing value became float64. pandas 3.1.1 uses a str dtype for text.",
+  "files": [
+   {
+    "name": "dtypes.py",
+    "path": "cmds/dtypes.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Inspect a messy CSV before touching it",
+  "cmd": "messy",
+  "what": "Read a nine-row sales file and report dtypes, missing values, duplicates and the distinct spellings, then read it again with explicit na_values and thousands.",
+  "hood": "amount came in as text. 1 exact duplicate, 3 missing amounts and 1 missing status, spellings ' Alice ', 'bob', 'Shipped'. With na_values=['N/A'] and thousands=',' the amounts became numbers.",
+  "files": [
+   {
+    "name": "messy.py",
+    "path": "cmds/messy.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Clean with counted rules",
+  "cmd": "clean",
+  "what": "Apply cleaning rules one at a time with a log: de-duplicate, normalise text, parse dates strictly, flag bad quantities and keep missing amounts as NaN. Predict how the mean changes if NaN is filled with 0.",
+  "hood": "1 duplicate dropped, 2 dates became NaT, 1 quantity flagged and 2 amounts left missing. Mean 1,355.94 with NaN ignored against 1,016.96 filled with 0. 03/01/2026 is 3 January day-first and 1 March month-first.",
+  "files": [
+   {
+    "name": "clean.py",
+    "path": "cmds/clean.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Join without losing or doubling rows",
+  "cmd": "merge",
+  "what": "Join four orders to a customer table that lists one customer twice. Predict the row count and total for inner and left joins, then validate the key relationship.",
+  "hood": "Inner: 4 rows, total 500 (order 13 lost, order 12 doubled). Left: 5 rows, total 540. validate='m:1' raised MergeError. After de-duplicating: 4 rows, total 465, 1 unmatched customer.",
+  "files": [
+   {
+    "name": "merge.py",
+    "path": "cmds/merge.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Aggregate with groupby",
+  "cmd": "groupby",
+  "what": "Group 200,000 orders by region, use named aggregations, transform and pivot_table, and compare the mean of means with the overall mean.",
+  "hood": "About 50,000 rows per region and means near 100. transform kept 200,000 rows. The mean of region means was 100.1577 against 100.1571 overall.",
+  "files": [
+   {
+    "name": "groupby.py",
+    "path": "cmds/groupby.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Measure vectorisation",
+  "cmd": "speed",
+  "what": "Compute the same revenue sum with an itertuples loop, apply(axis=1), column arithmetic and np.dot; then time string methods, index lookups and growing a frame by concat.",
+  "hood": "About 60 ms (loop), 365 ms (apply), 0.17 ms (vectorised) and 0.08 ms (np.dot) for 60,071,712. Concat in a loop took 91 ms against 0.14 ms for building once. A sorted index looked up in 0.011 ms.",
+  "files": [
+   {
+    "name": "speed.py",
+    "path": "cmds/speed.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Engineer features",
+  "cmd": "features",
+  "what": "Derive date, missing-value, encoding and scaling features from the cleaned file, and test skew and outlier sensitivity.",
+  "hood": "NaT gave is_weekend False. Median 755.25 filled orders 1003 and 1007. One-hot gave c_GB, c_IN and c_US. Skewness went from 10.06 to 0.06 with log1p, and one outlier moved the mean from 11.5 to 200,009.2 but the median only to 12.0.",
+  "files": [
+   {
+    "name": "features.py",
+    "path": "cmds/features.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Cause and cure leakage",
+  "cmd": "leakage",
+  "what": "Fit a threshold model honestly, then add a label-derived feature, fit a scaler on all the data, split time-ordered data at random and duplicate rows across the split.",
+  "hood": "Honest held-out accuracy 0.852; leaked feature 1.000. Scaler mean 0.058 (train) against 0.108 (all). Nearest-in-time error 0.75 random split against 2.54 forward. 38 of 50 test rows also appeared in training.",
+  "files": [
+   {
+    "name": "leakage.py",
+    "path": "cmds/leakage.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Assemble a validated pipeline",
+  "cmd": "pipeline",
+  "what": "Run load, clean and features in order, validate the result, detect a renamed column and quarantine bad rows with per-run counts.",
+  "hood": "9x7, 8x7, 8x9 rows by columns. Validation found 3 problems, a column rename was caught (qty missing), 5 rows kept and 3 quarantined. Re-running gave the same output.",
+  "files": [
+   {
+    "name": "pipeline.py",
+    "path": "cmds/pipeline.py",
+    "lang": "py"
+   }
+  ]
+ },
+ {
+  "title": "Copies and chained assignment in pandas 3",
+  "cmd": "copies",
+  "what": "Try chained assignment, .loc assignment, changing a subset and changing an extracted column, then check whether NumPy views are writable.",
+  "hood": "Chained assignment left b as [0, 0, 0]; .loc gave [1, 0, 1]. Changing a subset or a column left the parent alone, and the NumPy array from a column was read-only.",
+  "files": [
+   {
+    "name": "copies.py",
+    "path": "cmds/copies.py",
+    "lang": "py"
+   }
+  ]
+ }
+]

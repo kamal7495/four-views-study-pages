@@ -39,3 +39,4 @@ src/labs/mcp/inspector/
 __pycache__/
 
 src/labs/finetune/ckpt/
+src/labs/data/.venv/
