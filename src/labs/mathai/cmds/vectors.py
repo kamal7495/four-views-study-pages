@@ -1,0 +1,20 @@
+from common import *
+r = np.random.default_rng(0)
+print("== dot product, norm and cosine ==")
+a, b, c = np.array([1.0, 2.0, 0.0]), np.array([2.0, 4.0, 0.0]), np.array([3.0, 0.0, 4.0])
+print("a=%s b=%s (same direction as a, twice as long) c=%s" % (a, b, c))
+print("a.b = %.0f, |a| = %.3f, |b| = %.3f, cosine(a,b) = %.3f, cosine(a,c) = %.3f" % (a @ b, np.linalg.norm(a), np.linalg.norm(b), cosine(a, b), cosine(a, c)))
+print()
+print("== ranking by dot product versus cosine ==")
+q = np.array([1.0, 1.0]); docs = {"short, same direction": np.array([1.0, 1.0]) * 0.5, "long, similar direction": np.array([5.0, 3.0]), "long, wrong direction": np.array([9.0, -2.0]), "medium, same direction": np.array([2.0, 2.0])}
+print("%-26s %8s %8s" % ("document", "dot", "cosine"))
+for k, v in docs.items(): print("%-26s %8.2f %8.3f" % (k, q @ v, cosine(q, v)))
+print("by dot product the best match is '%s'; by cosine it is '%s' (ties broken by order)" % (max(docs, key=lambda k: q @ docs[k]), max(docs, key=lambda k: cosine(q, docs[k]))))
+print()
+print("== random vectors in high dimensions ==")
+print("%-8s %22s %26s" % ("dim", "cosine of two random vectors", "distance spread (max-min)/min over 1,000 points"))
+for d in (2, 10, 100, 1000, 10000):
+    X = r.normal(size=(1000, d)); u, v = r.normal(size=(2000, d)), r.normal(size=(2000, d)); cs = (u * v).sum(1) / (np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1))
+    q0 = r.normal(size=d); dist = np.linalg.norm(X - q0, axis=1)
+    print("%-8d   mean %+.3f, sd %.3f  (1/sqrt(d) = %.3f)   %10.3f" % (d, cs.mean(), cs.std(), 1 / math.sqrt(d), (dist.max() - dist.min()) / dist.min()))
+print("in 10,000 dimensions the nearest and the farthest of 1,000 random points are almost the same distance away")

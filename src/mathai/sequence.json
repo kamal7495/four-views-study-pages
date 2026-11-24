@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "title": "One training step, as mathematics",
+  "subtitle": "A batch goes through shapes and a scaled attention score, a stable log-softmax and cross-entropy, the chain rule backwards, a clipped Adam update and the checks around it. Numbers come from the lab; the model is generic.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "fwd", "name": "Forward" },
+    { "id": "bwd", "name": "Backward and update" }
+  ],
+  "participants": [
+    { "id": "batch", "name": "Batch", "role": "tokens (B, T)", "kind": "service", "zone": "fwd" },
+    { "id": "model", "name": "Model", "role": "matmuls, attention", "kind": "app", "zone": "fwd" },
+    { "id": "loss", "name": "Loss", "role": "log-softmax, cross-entropy", "kind": "service", "zone": "fwd" },
+    { "id": "grad", "name": "Autograd", "role": "chain rule", "kind": "server", "zone": "bwd" },
+    { "id": "opt", "name": "Optimiser", "role": "clip, Adam", "kind": "app", "zone": "bwd" }
+  ],
+  "channels": [
+    { "id": "fwd", "name": "Forward values", "color": "blue" },
+    { "id": "bwd", "name": "Gradients", "color": "green" },
+    { "id": "chk", "name": "Checks", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "batch", "to": "model", "channel": "fwd",
+      "payload": "(B, T, d)",
+      "title": "Embeddings enter as a stack of matrices",
+      "wire": "tokens (B, T) -> embeddings (B, T, d)\nevery layer is a matmul: (B, T, d) @ (d, d') -> (B, T, d')\nthe first debugging question: do the shapes compose?",
+      "why": "A matrix is a linear map and the shape rule decides whether two maps compose. Most of a transformer's compute and memory is this arithmetic, and shape errors are the first class of bug."
+    },
+    {
+      "from": "model", "to": "model", "channel": "fwd",
+      "payload": "scaled scores",
+      "title": "Attention scores are scaled by the square root of d",
+      "wire": "S = Q K^T / sqrt(d), mask later tokens with -inf, softmax over each row\nsd of q.k: 2.00 (d = 4) ... 31.94 (d = 1,024); largest weight unscaled 0.960, scaled 0.246",
+      "why": "A dot product of unit-variance vectors has variance d. Without the scale the softmax saturates and passes almost no gradient (Jacobian norm 0.053 against 0.30 at d = 1,024).",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is the factor 1/sqrt(d) and not 1/d?",
+        "options": [
+          { "text": "The standard deviation of q.k grows as sqrt(d), so dividing by sqrt(d) restores unit spread", "correct": true, "why": "Right. Variance grows as d, standard deviation as sqrt(d); the lab measured 31.94 at d = 1,024 and 1.00 after scaling." },
+          { "text": "Dividing by d makes the scores exactly zero", "why": "It would shrink them far too much and flatten the attention instead." },
+          { "text": "The square root is faster to compute", "why": "Speed has nothing to do with it; it is about the variance of a sum of d terms." }
+        ]
+      }
+    },
+    {
+      "from": "model", "to": "loss", "channel": "fwd",
+      "payload": "logits (B, T, V)",
+      "title": "Turn logits into a stable cross-entropy",
+      "wire": "log p = z - logsumexp(z)        (subtract the maximum first)\nloss = -log p[true class], averaged: negative log-likelihood\nnaive softmax of [1000, 1001, 1002]: NaN; shifted: [0.09, 0.2447, 0.6652]",
+      "why": "Cross-entropy is the negative log-likelihood of the true class; a confident wrong prediction costs 3.40 nats against 0.105 for a confident right one. Computing it with ((log-sum-exp)) in log space avoids overflow and underflow.",
+      "check": {
+        "type": "choice",
+        "prompt": "The loss becomes NaN at step 300. What do you look for first?",
+        "options": [
+          { "text": "The first operation that produced an inf or NaN (an exp, a log of zero, a division), then make it stable", "correct": true, "why": "Right. NaN spreads, so find where it started; subtracting the maximum and using log-sum-exp fixes the commonest cause." },
+          { "text": "Restart with another random seed and hope", "why": "The bug is in the arithmetic and will come back." },
+          { "text": "Increase the batch size", "why": "That does not remove an overflow." }
+        ]
+      }
+    },
+    {
+      "from": "loss", "to": "grad", "channel": "bwd",
+      "payload": "dL/dlogits = p - y",
+      "title": "The chain rule runs backwards, and the first factor is simple",
+      "wire": "dL/dz = softmax(z) - onehot(y)          (analytic and numeric agree to 3.0e-10)\nthen through each layer: dL/dx = dL/dy . dy/dx, reusing the stored forward values",
+      "why": "Backpropagation is the chain rule from the loss backwards. Long products of factors below 1 vanish and above 1 explode, which normalisation, residual paths and clipping manage."
+    },
+    {
+      "from": "grad", "to": "grad", "channel": "chk",
+      "payload": "gradient check",
+      "title": "Verify a new or hand-written layer with finite differences",
+      "wire": "central difference, h = 1e-5, a few parameters\ncorrect backward pass: max relative difference 5.5e-08\none wrong factor (0.5): 0.33",
+      "why": "A numeric check is a test for a backward pass, not a training method. Central differences near 1e-5 work in float64; a much smaller step is swamped by rounding error (error 1.9e-02 at 1e-14).",
+      "check": {
+        "type": "choice",
+        "prompt": "Your analytic and numeric gradients differ by a relative 0.3. What is the likely cause?",
+        "options": [
+          { "text": "A bug in the backward pass (a wrong factor or missing term)", "correct": true, "why": "Right. A correct implementation agreed to about 5e-08 in the lab; 0.3 is orders of magnitude worse." },
+          { "text": "Normal noise in numeric gradients", "why": "Numeric noise at a sensible step is around 1e-8 to 1e-10, not 0.3." },
+          { "text": "The learning rate is too high", "why": "The learning rate does not affect a gradient check." }
+        ]
+      }
+    },
+    {
+      "from": "grad", "to": "opt", "channel": "bwd",
+      "payload": "clip, then Adam",
+      "title": "Clip the gradient norm and take an Adam step",
+      "wire": "g <- g * min(1, 1.0 / |g|)\nm, s <- running averages of g and g^2; w <- w - lr * m_hat / (sqrt(s_hat) + eps)\nlr chosen on a log scale; stability limit is about 2 / largest curvature for plain descent",
+      "why": "Adam rescales each coordinate, which helps badly scaled problems (189 steps whatever the condition number on the lab's quadratic) but the learning rate still has to suit the problem; above the stability limit the iteration diverges, and a large ((condition number)) makes it slow."
+    },
+    {
+      "from": "opt", "to": "batch", "channel": "chk",
+      "payload": "evaluate, with intervals",
+      "title": "Judge the change with statistics, not one number",
+      "wire": "held-out score with a Wilson or bootstrap interval; several seeds\n20 variants compared: P(at least one false 'win') = 0.642 -> correct for the number of tests\nerror shrinks as 1/sqrt(n): halving it needs four times the test items",
+      "why": "The same mathematics governs the evaluation: intervals must cover properly (Wald covered 55% at a rate of 2%, Wilson 95.7%), and the best of many variants is expected to look good by chance."
+    }
+  ],
+  "glossary": [
+    { "term": "condition number", "definition": "The ratio of the largest to the smallest stretching of a matrix; it measures how much a solve or an optimiser is slowed or how many digits are lost." },
+    { "term": "log-sum-exp", "definition": "The stable way to compute log(sum(exp(z))): subtract the maximum first, then add it back." }
+  ],
+  "closing": [
+    "A training step is a short chain of ordinary mathematics: shapes compose, scores are scaled, logs are stable, gradients follow the chain rule, steps stay below the stability limit and the result is judged with intervals.",
+    "When something goes wrong, the fastest route is usually a number you can check by hand: a shape, a variance, a condition number, a base rate or a finite difference."
+  ]
+}

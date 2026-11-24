@@ -52,8 +52,8 @@
     function prose(el){var c=el.cloneNode(true);[].slice.call(c.querySelectorAll('pre')).forEach(function(p){p.remove();});return c.textContent;} /* code blocks may legitimately contain ]] or ${ */
     go('build');var all='';qa('#v-build [data-step]').forEach(function(b,k){q('#v-build [data-step="'+k+'"]').click();all+=prose(q('#v-build'));});
     all+=prose(q('#v-learn'));
-    all=all.replace(/undefined steps/g,'');   /* Cucumber's own term for steps without a definition is not leaked JavaScript */
-    var bad=[];[/\[\[/, /\]\]/, /\bundefined\b/, /\bNaN\b/, /\$\{/, /<\/?(span|code|mark)/].forEach(function(re){var m=all.match(re);if(m)bad.push(re+': ...'+all.substr(Math.max(0,m.index-40),90).replace(/\n/g,' ')+'...');});
+    all=all.replace(/undefined steps/g,'');   /* Cucumber's own term for steps without a definition is not leaked JavaScript; the word NaN is legitimate prose on the maths and numerics pages, so only NaN used as a value (NaN%, $NaN, NaN / 20) counts as a leak */
+    var bad=[];[/\[\[/, /\]\]/, /\bundefined\b/, /\bNaN(?=%|\s*\/\s*\d|\s*(points?|items?|ms|px)\b)|\$NaN\b/, /\$\{/, /<\/?(span|code|mark)/].forEach(function(re){var m=all.match(re);if(m)bad.push(re+': ...'+all.substr(Math.max(0,m.index-40),90).replace(/\n/g,' ')+'...');});
     out.strayMarkup=bad;
     out.errors=R.errors;out.notes=R.notes;
     var pre=document.createElement('pre');pre.id='harness-result';pre.textContent=JSON.stringify(out);document.body.appendChild(pre);

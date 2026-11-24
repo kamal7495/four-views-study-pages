@@ -1,0 +1,80 @@
+{
+  "name": "Maths for AI",
+  "slug": "maths-for-ai",
+  "sub": "The mathematics an AI engineer actually uses, checked by running it: vectors, dot products and cosine, high-dimensional geometry, matrices and rank, conditioning, the SVD and low-rank structure, derivatives and gradient checking, gradient descent, momentum and Adam, probability and Bayes, Monte Carlo and the central limit theorem, maximum likelihood, cross-entropy and KL divergence, interval estimates and multiple testing, floating-point stability, and the mathematics of attention. Fifteen concepts, a ten-step numpy lab (seeded simulations and exact arithmetic, nothing downloaded), a training-step trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F6F4F1; --surface:#FFFFFF; --ink:#211A14; --muted:#6A5E52; --line:#E4DCD2;",
+      "--accent:#A8431F; --on-accent:#FFFFFF; --tint:#F7E4DA; --tag:#873415;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#1A130E; --code-head:#251C15; --code-ink:#F3EBE2; --code-dim:#B4A594;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#9C8E7E; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#140E0A; --surface:#1E1610; --ink:#F3EBE2; --muted:#B7A998; --line:#35291F;",
+      "--accent:#F59A72; --on-accent:#2D1005; --tint:#3A2216; --tag:#F8B896;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#0C0806; --code-head:#17100B;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Fifteen concepts from vectors to attention: dot products and cosine, high dimensions, matrices and rank, conditioning, SVD, derivatives and gradient checks, gradient descent and conditioning, momentum and Adam, Bayes, Monte Carlo, maximum likelihood and cross-entropy, intervals and multiple testing, floating point and the maths of attention. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Run the mathematics in ten steps and predict each result before you run it: dot product against cosine and the geometry of high dimensions, shapes, rank and conditioning, the SVD, finite differences and a checked backward pass, optimisers and the learning rate, Bayes' rule and simulation, cross-entropy and KL divergence, interval coverage and multiple tests, floating-point failures, and why attention divides by the square root of d. Everything is numpy in src/labs/mathai with seeded simulations and exact arithmetic.",
+    "quiz": "Twenty questions on similarity, rank, conditioning, SVD, gradients, step sizes, optimisers, Bayes, Monte Carlo, cross-entropy, intervals, multiple tests and attention. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: retrieval that returns the longest documents, neighbours that stop discriminating, a normal-equations fit that fails, a gradient check with a tiny step, a learning rate above the stability limit, slow training on raw features, a base-rate misreading, an interval that is wrong half the time, a NaN softmax and a winner out of twenty tests."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Run the maths",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to read, debug and design AI systems with the maths behind them.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Maths-fluent engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One training step as mathematics: a batch through shapes and a scaled attention score, a stable log-softmax and cross-entropy, the chain rule backwards with a gradient check, a clipped Adam update, and the numerical and statistical checks around it. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the engineer who has to debug training, retrieval and evaluation: a NaN loss, a diverging learning rate, a failed gradient check, slow training, odd retrieval, a lucky experiment, a rare-event interval and a low-rank adapter. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

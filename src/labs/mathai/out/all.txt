@@ -1,0 +1,284 @@
+## vectors
+== dot product, norm and cosine ==
+a=[1. 2. 0.] b=[2. 4. 0.] (same direction as a, twice as long) c=[3. 0. 4.]
+a.b = 10, |a| = 2.236, |b| = 4.472, cosine(a,b) = 1.000, cosine(a,c) = 0.268
+
+== ranking by dot product versus cosine ==
+document                        dot   cosine
+short, same direction          1.00    1.000
+long, similar direction        8.00    0.970
+long, wrong direction          7.00    0.537
+medium, same direction         4.00    1.000
+by dot product the best match is 'long, similar direction'; by cosine it is 'short, same direction' (ties broken by order)
+
+== random vectors in high dimensions ==
+dim      cosine of two random vectors distance spread (max-min)/min over 1,000 points
+2          mean +0.004, sd 0.710  (1/sqrt(d) = 0.707)       39.496
+10         mean +0.002, sd 0.314  (1/sqrt(d) = 0.316)        4.048
+100        mean -0.002, sd 0.099  (1/sqrt(d) = 0.100)        0.568
+1000       mean -0.000, sd 0.031  (1/sqrt(d) = 0.032)        0.125
+10000      mean -0.000, sd 0.010  (1/sqrt(d) = 0.010)        0.038
+in 10,000 dimensions the nearest and the farthest of 1,000 random points are almost the same distance away
+
+## matrices
+== shapes: (n x k) @ (k x m) = (n x m) ==
+A (3, 4) @ B (4, 2) -> (3, 2); B @ A raises: ValueError (matmul: Input operand 1 has a mismatch in its core dimension)
+a 100 x 80 matrix built as (100 x 3) @ (3 x 80): rank 3, parameters in the factors 540 against 8000 in the matrix (7%)
+
+== solving Ax = b: conditioning ==
+n           cond(A)     rel. error float64     rel. error float32
+4          1.55e+04               3.12e-14               1.02e-04
+8          1.53e+10               8.31e-08               1.29e+01
+10         1.60e+13               3.81e-04               2.18e+01
+12         1.72e+16               1.03e-01               1.12e+01
+rule of thumb: you lose about log10(cond) digits; float64 has about 16, float32 about 7
+
+== least squares: normal equations square the condition number ==
+polynomial design matrix 40 x 12: cond(A) = 1.18e+08, cond(A^T A) = 1.32e+16
+normal equations   residual 3.30e-08   coefficient error 1.20e-01
+QR decomposition   residual 1.68e-15   coefficient error 1.67e-09
+lstsq (SVD)        residual 3.39e-15   coefficient error 1.06e-09
+
+## svd
+a 200 x 200 matrix: true rank-5 structure plus noise (sd 0.5)
+largest singular values: [222.7 217.6 194.1 182.6 177.7  13.7  13.5] ... then a plateau near 12.7
+
+rank     rel. error    energy kept     parameters (%)
+1             0.873          23.7%               1.0%
+2             0.732          46.4%               2.0%
+5             0.213          95.5%               5.0%
+10            0.203          95.9%              10.0%
+50            0.136          98.2%              50.1%
+200           0.000         100.0%             200.5%
+Eckart-Young: the rank-k truncation is the best rank-k approximation; error beyond rank 5 is the noise
+
+== power iteration (from scratch) against the library ==
+after  1 iterations: estimate of top singular value 201.1557   (library 222.7289)
+after  3 iterations: estimate of top singular value 207.6629   (library 222.7289)
+after 10 iterations: estimate of top singular value 217.4552   (library 222.7289)
+after 30 iterations: estimate of top singular value 219.6716   (library 222.7289)
+
+== a weight update that is nearly low-rank: why LoRA works when it does ==
+rank-1  approximation of the update: relative error 0.801, parameters 0.8% of the full matrix
+rank-2  approximation of the update: relative error 0.629, parameters 1.6% of the full matrix
+rank-4  approximation of the update: relative error 0.053, parameters 3.1% of the full matrix
+rank-8  approximation of the update: relative error 0.051, parameters 6.2% of the full matrix
+rank-16 approximation of the update: relative error 0.048, parameters 12.5% of the full matrix
+
+## gradients
+== derivative by finite differences: step size ==
+f(x) = sin(x) exp(x) at x = 1; exact derivative 3.756049227095
+step h        forward error    central error
+1e-01              1.44e-01         2.74e-03
+1e-03              1.47e-03         2.73e-07
+1e-05              1.47e-05         2.87e-11
+1e-08              2.21e-08         1.05e-10
+1e-11              1.29e-05         9.30e-06
+1e-14              1.87e-02         1.87e-02
+truncation error falls as h shrinks, rounding error grows; central differences are far better at the same step
+
+== a two-layer network: backpropagation by hand, checked numerically ==
+correct backward pass                            largest relative difference between analytic and numeric gradient: 5.5e-08
+one factor wrong (0.5 on the tanh derivative)    largest relative difference between analytic and numeric gradient: 3.3e-01
+a correct implementation agrees to about 1e-7 or better here; a wrong one disagrees by orders of magnitude more
+
+== softmax with cross-entropy: the gradient is p - y ==
+analytic p - y: [ 0.167272  0.418818 -0.8878    0.054593  0.247117]
+numeric:       [ 0.167272  0.418818 -0.8878    0.054593  0.247117]
+max difference 3.0e-10
+
+## optim
+== gradient descent on f(x) = 0.5 (x1^2 + kappa x2^2): steps to reach |x| < 1e-6 from (1, 1) ==
+the Hessian has eigenvalues 1 and kappa, so the largest stable step is 2/kappa and the best fixed step is 2/(1+kappa)
+kappa        plain GD momentum 0.9      Adam (lr 0.1)     Newton
+1                   1            -                189          1
+10                 71          249                189          1
+100               709          264                189          1
+1000             7082         1246                189          1
+
+== the learning rate: kappa = 100, step sizes around the stability limit 2/kappa = 0.02 ==
+lr 0.0010  not converged after 5000 steps (|x| = 6.7e-03)
+lr 0.0100  converged in 1375 steps
+lr 0.0199  converged in 1375 steps
+lr 0.0201  diverges after 2777 steps
+lr 0.0500  diverges after 20 steps
+
+== Rosenbrock valley f = (1-x)^2 + 100 (y - x^2)^2, start (-1.2, 1), optimum (1, 1) ==
+plain GD lr 0.001          after 5,000 steps: f = 3.76e-03, position (0.939, 0.881)
+momentum 0.9, lr 0.0005    after 5,000 steps: f = 1.97e-10, position (1.000, 1.000)
+Adam lr 0.02               after 5,000 steps: f = 1.02e-23, position (1.000, 1.000)
+
+== stochastic gradients: logistic regression on 2,000 rows, 5 epochs, lr 0.05 ==
+batch size 1     final loss mean 0.3983, spread across 5 seeds 0.0050, updates per epoch 2000
+batch size 32    final loss mean 0.4109, spread across 5 seeds 0.0003, updates per epoch 62
+batch size 2000  final loss mean 0.6667, spread across 5 seeds 0.0000, updates per epoch 1
+
+## prob
+== Bayes' rule and the base rate ==
+prevalence 1%, sensitivity 95%, false positive rate 5%
+P(positive) = 0.0590; P(disease | positive) = 0.1610
+simulation of 1,000,000 people: 58782 positives, 9505 of them sick = 0.1617
+two independent positive tests: exact 0.7848, simulated 0.7861
+
+== Monte Carlo error falls as 1 / sqrt(n) ==
+samples    pi estimate (mean of 20 runs) error    typical |error|
+100                 3.14800                0.09784   (1/sqrt(n) = 0.10000)
+10,000              3.14268                0.01712   (1/sqrt(n) = 0.01000)
+1,000,000           3.14197                0.00139   (1/sqrt(n) = 0.00100)
+
+== the birthday problem: formula against simulation ==
+10 people: P(shared birthday) exact 0.117, simulated 0.120
+23 people: P(shared birthday) exact 0.507, simulated 0.516
+40 people: P(shared birthday) exact 0.891, simulated 0.890
+
+== Simpson's paradox: a treatment that wins in each group and loses overall ==
+group           treatment A success  treatment B success
+mild cases               81/87      93%       234/270     87%
+severe cases            192/263     73%        55/80      69%
+all patients            273/350     78%       289/350     83%
+A is better in both groups, B looks better overall, because A was given to far more severe cases
+
+## dist
+== maximum likelihood for a coin and for a Gaussian ==
+50 flips of a coin with true p = 0.3: 13 heads; the log-likelihood peaks at p = 0.26 (closed form k/n = 0.26)
+likelihood is a product, so use the sum of logs: the product of 50 probabilities near 0.1 is 1.0e-50, which float64 handles, but 1,000 of them underflows to 0.0
+Gaussian with true mean 5 and variance 4, n = 8 samples: MLE variance (divide by n) 3.72, unbiased (divide by n-1) 4.26
+averaged over 100,000 samples of size 5: MLE variance 3.206 (biased low by a factor (n-1)/n = 0.8), unbiased 4.008, truth 4.000
+
+== cross-entropy is the negative log-likelihood ==
+mean negative log-likelihood of the true class 1.80041; cross-entropy of one-hot labels 1.80041
+a uniform guess over 4 classes has loss ln 4 = 1.3863; a model that is 90% sure and right has loss 0.1054, and 90% sure and wrong has loss 3.4012
+
+== entropy and KL divergence ==
+entropy of a fair coin 0.6931 nats (ln 2 = 0.6931), of a 90/10 coin 0.3251
+KL(P||Q) = 0.1838, KL(Q||P) = 0.1920 (not symmetric); cross-entropy H(P,Q) = H(P) + KL(P||Q) = 0.8018 + 0.1838 = 0.9856
+
+== softmax temperature ==
+temperature 0.25  probabilities [0.982 0.018 0.   ] entropy 0.094
+temperature 1.00  probabilities [0.659 0.242 0.099] entropy 0.847
+temperature 4.00  probabilities [0.417 0.324 0.259] entropy 1.080
+
+## stats
+== do 95% intervals cover 95% of the time? n = 40 trials, true rate p ==
+p         Wald interval Wilson interval
+0.50              92.2%          96.1%
+0.10              91.6%          94.0%
+0.05              86.7%          95.6%
+0.02              55.4%          95.7%
+coverage of the usual Wald interval collapses for rare events; the Wilson interval stays near 95%
+
+== the central limit theorem: means of a skewed variable ==
+exponential data have skewness 2; skewness of the mean of n draws (200,000 repetitions):
+  n = 1    skewness 2.02 (theory 2/sqrt(n) = 2.00), sd of the mean 0.999 (theory 1/sqrt(n) = 1.000)
+  n = 5    skewness 0.89 (theory 2/sqrt(n) = 0.89), sd of the mean 0.445 (theory 1/sqrt(n) = 0.447)
+  n = 30   skewness 0.37 (theory 2/sqrt(n) = 0.37), sd of the mean 0.183 (theory 1/sqrt(n) = 0.183)
+  n = 200  skewness 0.15 (theory 2/sqrt(n) = 0.14), sd of the mean 0.071 (theory 1/sqrt(n) = 0.071)
+
+== bootstrap interval for a median ==
+60 skewed observations: sample median 1.194, bootstrap 95% interval 0.721 to 1.668 (true median 1.000)
+
+== many tests, one 'significant' result ==
+tests      P(at least one p < 0.05) simulated (all nulls true)
+1                             0.050                    0.052
+5                             0.226                    0.225
+20                            0.642                    0.646
+100                           0.994                    0.995
+Bonferroni: with 20 tests use alpha = 0.05 / 20 = 0.0025; P(at least one false positive) = 0.049
+
+== how many test examples to see a 2-point accuracy gain? ==
+accuracy near 80%: about 6271 examples per model for 80% power at alpha 0.05 (unpaired); paired comparisons on the same items need fewer
+accuracy near 90%: about 3527 examples per model for 80% power at alpha 0.05 (unpaired); paired comparisons on the same items need fewer
+accuracy near 95%: about 1862 examples per model for 80% power at alpha 0.05 (unpaired); paired comparisons on the same items need fewer
+
+## numerics
+== floating point: the facts ==
+float16  largest 6.550e+04, smallest normal 6.10e-05, machine epsilon 9.77e-04 (about 3 decimal digits)
+float32  largest 3.403e+38, smallest normal 1.18e-38, machine epsilon 1.19e-07 (about 6 decimal digits)
+float64  largest 1.798e+308, smallest normal 2.23e-308, machine epsilon 2.22e-16 (about 15 decimal digits)
+0.1 + 0.2 == 0.3 is False (difference 5.55e-17); 1e16 + 1 == 1e16 is True
+
+== softmax overflow ==
+logits [1000. 1001. 1002.]: naive exp(z)/sum(exp(z)) = [nan nan nan]
+subtract the maximum first: [0.09   0.2447 0.6652]
+in float16, exp(12) = inf (exp(12) = 162,755 and the largest float16 is 65,504); in float32 it is 162754.8
+
+== log of softmax: underflow ==
+log(softmax(z)) = [  0. -inf] (the second probability is 0.0e+00 and underflows to 0)
+log-softmax computed as z - logsumexp(z) = [   0. -800.]
+
+== variance: the textbook formula against two-pass and Welford ==
+data: 100,000 values with mean 1e9 and true variance 1
+E[x^2] - E[x]^2: 384.000   two-pass: 1.0003   Welford streaming: 1.0003
+
+== summing many small numbers ==
+sum of ten million 0.1s: float32 pairwise (np.sum) 1000000.1, float64 1000000.0, exact 1000000.0
+float32 cannot count past 2^24 one at a time: 16777216 + 1 = 16777216
+
+== log(1 + x) for tiny x ==
+x = 1e-05: log(1 + x) = 9.999950e-06, log1p(x) = 9.999950e-06
+x = 1e-10: log(1 + x) = 1.000000e-10, log1p(x) = 1.000000e-10
+x = 1e-16: log(1 + x) = 0.000000e+00, log1p(x) = 1.000000e-16
+
+## attention
+== shapes of attention: (B, T, d) ==
+Q, K, V (2, 5, 8) -> scores (2, 5, 5) -> weights (2, 5, 5) (rows sum to 1.0) -> output (2, 5, 8)
+with the causal mask the weight a token gives to later tokens: 0.0
+
+== why divide by sqrt(d)? ==
+a dot product of two vectors with unit-variance entries has variance d. With d = 64 the scores have sd 8, and softmax is nearly one-hot
+d                 sd of q.k  sd of q.k / sqrt(d) mean largest weight (T=16): unscaled | scaled
+4                      2.00                 1.00             0.422 | 0.234
+16                     4.00                 1.00             0.687 | 0.242
+64                     8.04                 1.00             0.845 | 0.247
+256                   16.02                 1.00             0.924 | 0.249
+1024                  31.94                 1.00             0.960 | 0.244
+uniform attention over 16 tokens would give a largest weight of 0.062; unscaled scores approach 1.0 as d grows
+
+== gradients through a saturated softmax (mean over 2,000 random queries and 16 keys each) ==
+d = 4     unscaled  mean largest weight 0.414, mean norm of the softmax Jacobian 0.3257
+d = 4     scaled    mean largest weight 0.235, mean norm of the softmax Jacobian 0.2963
+d = 64    unscaled  mean largest weight 0.847, mean norm of the softmax Jacobian 0.1727
+d = 64    scaled    mean largest weight 0.245, mean norm of the softmax Jacobian 0.3046
+d = 1024  unscaled  mean largest weight 0.960, mean norm of the softmax Jacobian 0.0533
+d = 1024  scaled    mean largest weight 0.246, mean norm of the softmax Jacobian 0.3049
+a saturated softmax passes almost no gradient back, which stalls training; scaling keeps it healthy
+
+## debug
+## d01  retrieval returns the longest document, not the closest
+  short, same direction    dot 1.00  cosine 1.000
+  long, wrong direction    dot 7.00  cosine 0.537
+
+## d02  nearest-neighbour search stops discriminating
+  dim 10     farthest/nearest distance ratio 4.158
+  dim 1000   farthest/nearest distance ratio 1.139
+  dim 10000  farthest/nearest distance ratio 1.044
+
+## d03  least squares by the normal equations returns garbage
+  cond(A) 1.2e+08, cond(A^T A) 1.3e+16; coefficient error: normal equations 7.3e-02, lstsq 3.2e-09
+
+## d04  the gradient check fails at the smallest step
+  central difference with h = 1e-05: error 2.9e-11
+  central difference with h = 1e-14: error 1.9e-02
+
+## d05  a learning rate just above the stability limit
+  lr 0.0199 (stability limit 2/100 = 0.0200): |x| = 1.5e-22 after 5000 steps
+  lr 0.0201 (stability limit 2/100 = 0.0200): diverged after 2777 steps
+
+## d06  plain gradient descent crawls on badly scaled problems
+  condition number 1     best fixed step needs 1 iterations
+  condition number 10    best fixed step needs 71 iterations
+  condition number 100   best fixed step needs 709 iterations
+  condition number 1000  best fixed step needs 7082 iterations
+
+## d07  a positive test and a 16% chance
+  P(disease | positive) = 0.161 although sensitivity is 95%
+
+## d08  the interval that is not 95%
+  Wald coverage for p = 0.02, n = 40: 55.9% (zero successes give the interval [0, 0] in 44.0% of runs)
+
+## d09  softmax returns NaN
+  naive: [nan nan nan]   shifted by the maximum: [0.09   0.2447 0.6652]
+
+## d10  twenty experiments, one winner
+  with 20 independent tests at alpha 0.05 and nothing real going on, P(at least one 'significant') = 0.642; simulated 0.637
+

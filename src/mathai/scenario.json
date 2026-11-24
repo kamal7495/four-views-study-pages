@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "The engineer who has to debug it",
+  "subtitle": "Eight decisions where a few lines of mathematics settle the argument.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the engineer on call for a team that trains transformer models, runs a semantic search and runs product experiments. Things go wrong at awkward moments: losses turn to NaN, learning rates misbehave, searches rank oddly, a test reports a surprising win.",
+      "You have numpy, a notebook and an afternoon. The fastest fixes come from a number you can check by hand: a shape, a variance, a condition number, a base rate or a finite difference."
+    ],
+    "role": {
+      "title": "You are the on-call engineer",
+      "description": "You decide what to look at first, what to change, and what to tell the people who are waiting for an answer."
+    },
+    "goal": "Find the cause with the cheapest check, fix it for good, and report the result with an honest statement of uncertainty."
+  },
+  "questions": [
+    {
+      "id": "nan",
+      "situation": "Kick-off. A transformer trains well for 300 steps, then the loss prints NaN and every later step is NaN. The team's first idea is to restart with a different seed.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Restart with a new seed and hope that the problem does not come back later on",
+          "tempting": "Seeds are the usual cure for flaky runs.",
+          "why": "The bug is in the arithmetic, so it returns whenever the same values appear.",
+          "trap": true
+        },
+        {
+          "text": "Switch every tensor to float16 so that the numbers become smaller and safer to handle",
+          "tempting": "Smaller numbers sound safer.",
+          "why": "float16 overflows at 65,504, so it makes this class of failure more likely, not less."
+        },
+        {
+          "text": "Find the first inf or NaN, then make that operation stable (max shift, log-sum-exp)",
+          "correct": true,
+          "why": "NaN spreads, so the first appearance matters. A naive softmax of logits near 1,000 gives NaN, and subtracting the maximum gives [0.09, 0.2447, 0.6652]."
+        },
+        {
+          "text": "Delete the batch where the NaN appeared and carry on with the training run as before",
+          "tempting": "It makes the symptom go away.",
+          "why": "The same values will reappear in other batches, and the cause stays hidden."
+        }
+      ],
+      "takeaway": "Locate the first NaN, then fix the unstable operation (shift before exp, work in logs)."
+    },
+    {
+      "id": "lr",
+      "situation": "A run is stable at learning rate 0.0199 and the loss explodes at 0.0201. The curvature analysis puts the largest eigenvalue near 100. A teammate suggests a rate of 0.05 'to speed things up'.",
+      "prompt": "How do you pick the rate?",
+      "options": [
+        {
+          "text": "Stay clearly below 2 over the largest curvature, and sweep the rate on a log scale",
+          "correct": true,
+          "why": "For plain descent the stable limit is 2/L = 0.02; 0.0201 diverged after 2,777 steps and 0.05 after 20. A log-scale sweep finds the fast, stable region."
+        },
+        {
+          "text": "Use 0.05, since a larger step must reach the minimum in fewer iterations overall",
+          "tempting": "Bigger steps sound faster.",
+          "why": "Above the limit every step overshoots by more than it corrects; 0.05 diverged after 20 steps.",
+          "trap": true
+        },
+        {
+          "text": "Use 0.0201 and add gradient clipping, so that any divergence stays small and harmless",
+          "tempting": "Clipping feels like a safety net.",
+          "why": "Clipping limits the size of an update but does not fix an unstable step size."
+        },
+        {
+          "text": "Pick the rate at random each step so that it averages out over the whole run",
+          "tempting": "Randomness seems to cover every case.",
+          "why": "A random rate gives the same stability problem on the steps that exceed the limit."
+        }
+      ],
+      "takeaway": "Know the stability limit (2 / largest curvature) and sweep the rate on a log scale."
+    },
+    {
+      "id": "check",
+      "situation": "The new custom attention layer trains, but slowly and oddly. A numeric gradient check on a few parameters shows a relative difference of 0.4 against the analytic gradient.",
+      "prompt": "What do you conclude?",
+      "options": [
+        {
+          "text": "Numeric gradients are always noisy, so a difference of 0.4 is normal and the layer is fine",
+          "tempting": "Finite differences have a reputation for being rough.",
+          "why": "At a sensible step the noise is around 1e-8, not 0.4.",
+          "trap": true
+        },
+        {
+          "text": "The learning rate is too large for this layer, so lower it and run the check again",
+          "tempting": "A smaller rate is the usual fix.",
+          "why": "The learning rate does not enter a gradient check; the two gradients disagree at fixed weights."
+        },
+        {
+          "text": "Use a smaller step of 1e-14 in the check, so that the numeric value is more exact",
+          "tempting": "Smaller steps sound more precise.",
+          "why": "A tiny step is swamped by rounding error (error 1.9e-02 at 1e-14), which makes the check worse."
+        },
+        {
+          "text": "The backward pass has a bug; correct code agreed to about 1e-7, so find the factor",
+          "correct": true,
+          "why": "A relative difference of 0.4 is orders of magnitude above the noise of a central difference (5.5e-08 for correct code, 0.33 for a stray factor)."
+        }
+      ],
+      "takeaway": "A large gradient-check difference at a sensible step means a bug in the backward pass."
+    },
+    {
+      "id": "scale",
+      "situation": "Training on raw tabular features with plain gradient descent takes thousands of iterations. Features range from 1 to 6 and from 40 to 200,000.",
+      "prompt": "What is the first thing to try?",
+      "options": [
+        {
+          "text": "Run ten times as many epochs, since slow progress only needs more time to finish",
+          "tempting": "Patience is cheap.",
+          "why": "More epochs help only slowly when the problem is badly conditioned.",
+          "trap": true
+        },
+        {
+          "text": "Standardise the features, which shrinks the condition number, then retune the rate",
+          "correct": true,
+          "why": "Iterations grow in proportion to the condition number (71, 709 and 7,082 for 10, 100 and 1,000), and one rate cannot suit columns on such different scales."
+        },
+        {
+          "text": "Add more layers so that the network can learn to fit the different scales by itself",
+          "tempting": "A bigger model can adapt.",
+          "why": "Depth does not remove the ill-conditioning of the inputs and adds its own difficulties."
+        },
+        {
+          "text": "Raise the learning rate until the loss starts to oscillate and keep that value",
+          "tempting": "Larger steps look faster.",
+          "why": "Above the stability limit the loss diverges; a rate on the edge is fragile."
+        }
+      ],
+      "takeaway": "Standardise inputs: it reduces the condition number that sets the speed of gradient descent."
+    },
+    {
+      "id": "search",
+      "situation": "A semantic search returns the longest documents for most queries, even when they are off-topic. Vectors come from an embedding model and are ranked by dot product.",
+      "prompt": "What do you change?",
+      "options": [
+        {
+          "text": "Truncate every document to the same length before it is embedded in the index",
+          "tempting": "Equal length sounds fair.",
+          "why": "Truncation loses content, and embedding norms vary for reasons other than text length.",
+          "trap": true
+        },
+        {
+          "text": "Switch to Euclidean distance on the raw vectors instead of using the dot product",
+          "tempting": "A different metric looks like a fix.",
+          "why": "Euclidean distance on unnormalised vectors is also affected by the lengths."
+        },
+        {
+          "text": "Raise the number of results to ten and let the reader choose what is relevant",
+          "tempting": "Recall improves.",
+          "why": "More results shift the work to the reader and the long documents still rank first."
+        },
+        {
+          "text": "Normalise the embeddings or rank by cosine, so that length no longer decides",
+          "correct": true,
+          "why": "The dot product multiplies in the lengths: a long document in the wrong direction scored 7.00 against 1.00 for a short one in the exact direction (cosines 0.537 and 1.000)."
+        }
+      ],
+      "takeaway": "Decide whether length should count; normalise or use cosine when direction is what matters."
+    },
+    {
+      "id": "abtest",
+      "situation": "A growth team ran 20 variants of a page against control and found one with p = 0.03 on conversion. The product manager wants to roll it out to everyone.",
+      "prompt": "What do you advise?",
+      "options": [
+        {
+          "text": "Roll it out, since p = 0.03 is below the usual threshold of 0.05 for significance",
+          "tempting": "The number is under the line.",
+          "why": "The threshold applies to one pre-declared test, not to the best of twenty.",
+          "trap": true
+        },
+        {
+          "text": "Roll it out to half of the users first, which makes the decision a safer one",
+          "tempting": "Staging feels prudent.",
+          "why": "A staged rollout is sensible, but without replication it measures the same noisy winner."
+        },
+        {
+          "text": "Correct for the 20 tests (a 64% chance of a false win) or replicate the winner",
+          "correct": true,
+          "why": "With 20 independent null tests, P(at least one p < 0.05) = 1 - 0.95^20 = 0.642. Bonferroni (0.0025) would not reject p = 0.03."
+        },
+        {
+          "text": "Rerun the same experiment on the same users until the p-value is above 0.05",
+          "tempting": "More data on the same question helps.",
+          "why": "Repeating until the result changes is another form of multiple testing."
+        }
+      ],
+      "takeaway": "Account for how many things you tested; replicate winners on fresh data."
+    },
+    {
+      "id": "rare",
+      "situation": "A safety evaluation observes 0 failures in 40 trials, and the report states a Wald 95% interval of [0, 0] for the failure rate. A reviewer asks whether the system is 'perfectly safe'.",
+      "prompt": "How do you answer?",
+      "options": [
+        {
+          "text": "Yes: no failures were observed, so the failure rate is zero and the matter is settled",
+          "tempting": "Zero is a clean number.",
+          "why": "Absence of observed failures in a small sample is consistent with a rate of several percent.",
+          "trap": true
+        },
+        {
+          "text": "No: with 40 trials the Wilson interval still allows several percent, so test more",
+          "correct": true,
+          "why": "Wald intervals collapse at zero successes (44% of runs at a true rate of 2%) and covered only 55.4% there; Wilson stayed near 95%."
+        },
+        {
+          "text": "Yes, but only for the first 40 trials, which are the only ones that count here",
+          "tempting": "It sounds careful.",
+          "why": "The interval describes what the trials allow you to say about the rate, not just the 40 trials."
+        },
+        {
+          "text": "Report a failure rate of 1 in 40, as that is the smallest rate that can be seen",
+          "tempting": "It avoids a zero in the report.",
+          "why": "A single unseen failure does not give a rate; the interval depends on the number of trials."
+        }
+      ],
+      "takeaway": "Use intervals that behave for rare events, and size the test for the rate you need to exclude."
+    },
+    {
+      "id": "rank",
+      "situation": "You are choosing a rank for a LoRA-style update. The singular values of the full fine-tuning update (a proxy for the needed change) show four large values and then a plateau.",
+      "prompt": "How do you pick the rank?",
+      "options": [
+        {
+          "text": "Start near the knee of the spectrum (about 4), then confirm on held-out data",
+          "correct": true,
+          "why": "The lab's update with 4 real directions had a rank-4 error of 0.053 at 3.1% of the parameters against 0.801 at rank 1; the spectrum guides the grid, evaluation decides."
+        },
+        {
+          "text": "Always use rank 1, since the smallest adapter is the cheapest to train and store",
+          "tempting": "Smaller is cheaper.",
+          "why": "Rank 1 left a relative error of 0.801 in the lab, so it can miss the change entirely.",
+          "trap": true
+        },
+        {
+          "text": "Use the full rank so that no information is lost from the update at all",
+          "tempting": "Nothing is thrown away.",
+          "why": "Full rank has no savings and may fit noise; the plateau means the extra directions are mostly noise."
+        },
+        {
+          "text": "Choose the rank by a coin flip, since all ranks work equally well for any task",
+          "tempting": "Ranks sound interchangeable.",
+          "why": "Quality depends on the rank, and the lab's errors differed by a factor of 15 across ranks."
+        }
+      ],
+      "takeaway": "Read the singular values, then verify the chosen rank on held-out data."
+    }
+  ],
+  "summary": {
+    "heading": "Eight incidents, eight pieces of mathematics",
+    "closing": [
+      "You located the first NaN and stabilised the softmax, stayed below the stability limit and swept the rate, read a failed gradient check as a bug, standardised inputs, normalised embeddings, corrected for twenty tests, used an interval that works for rare events, and chose a rank from the spectrum and confirmed it.",
+      "The traps were the quick paths (a new seed, a bigger step, noise as an excuse, more epochs, truncated documents, shipping the winner, zero as the answer, always rank 1) and each failed against a small calculation."
+    ]
+  }
+}
