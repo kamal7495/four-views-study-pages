@@ -1,0 +1,307 @@
+## files
+$ docker run --rm debian:bookworm-slim bash /lab/files.sh        # inside debian:bookworm-slim; the script is shown on the page
+running as uid 1000, not root, so permission checks apply
+== a file's mode, owner and size ==
+-rw-r--r-- 1000 1000 6 notes.txt
+umask is 0022: new files get mode 666 minus the mask = 644
+== changing the mode ==
+640 -rw-r-----
+700 -rwx------ (u+x, g-r)
+600 -rw-------
+== directories need x to be entered ==
+cat: secret/f: Permission denied
+data
+== umask changes defaults ==
+600 private.txt (umask 077)
+664 shared.txt (umask 002)
+== links ==
+-rw-r--r-- links=2  'a.txt'
+-rw-r--r-- links=2  'hard.txt'
+lrwxrwxrwx links=1  'soft.txt' -> 'a.txt'
+after removing a.txt: hard link still reads: original; symlink reads: cat: soft.txt: No such file or directory
+== special bits ==
+4755 -rwsr-xr-x (setuid: runs as the file owner)
+1777 drwxrwxrwt (sticky bit: only owners may delete their files)
+/tmp is 1777 drwxrwxrwt
+
+## users
+$ docker run --rm debian:bookworm-slim bash /lab/users.sh        # inside debian:bookworm-slim; the script is shown on the page
+== who am I in the container ==
+uid=0(root) gid=0(root) groups=0(root)
+home: /root
+== two users, one shared file ==
+-rw-r----- alice alice
+alice reads: ledger
+bob reads: cat: /srv/data/ledger.txt: Permission denied
+== adding bob to alice's group ==
+uid=1001(bob) groups=1001(bob),1000(alice)
+bob reads now: ledger
+== writing needs write permission ==
+bash: line 1: /srv/data/ledger.txt: Permission denied
+bob appended after chmod 660: 2 lines
+== running as root is different ==
+root can read any file: 20 lines of /etc/shadow; alice: cat: /etc/shadow: Permission denied
+== the least privilege habit ==
+1000
+touch: cannot touch '/etc/x': Permission denied
+can write to her home: yes
+root:0:0:/root:/bin/bash
+alice:1000:1000:/home/alice:/bin/bash
+bob:1001:1001:/home/bob:/bin/bash
+
+## text
+$ docker run --rm debian:bookworm-slim bash /lab/text.sh        # inside debian:bookworm-slim; the script is shown on the page
+log: 2000 lines, first line:
+10.0.1.17 - - [24/Nov/2026:10:00:01] "GET /login HTTP/1.1" 200 51
+== grep, counting and filtering ==
+lines with status 500: 268; not 200: 729
+== the classic pipeline: top paths ==
+    301 /home
+    300 /health
+    299 /api/users
+    296 /login
+== status codes per path with awk ==
+300 /health 200
+181 /login 200
+173 /api/users 200
+172 /home 200
+== cut and tr: unique client networks ==
+4
+== sed: rewrite and print ranges ==
+10.0.2.19 - - [24/Nov/2026:10:00:02] "GET /home HTTP/1.1" 40
+10.0.2.1 - - [24/Nov/2026:10:00:03] "GET /api/orders/42 HTTP
+net-1.17 - - [24/Nov/2026:10:00:01] "GET
+net-2.19 - - [24/Nov/2026:10:00:02] "GET
+== bytes: sum, average, maximum ==
+total 4941247 bytes, mean 2471, max 4999
+== sort numerically, not alphabetically ==
+10 100 9 <- text order
+9 10 100 <- numeric order
+== pipelines and exit codes ==
+grep -q for a missing code exits with status 1
+
+## find
+$ docker run --rm debian:bookworm-slim bash /lab/find.sh        # inside debian:bookworm-slim; the script is shown on the page
+== find by name, type and age ==
+./src/main.py
+./src/util.py
+./docs/readme.md
+./my files/budget 2026.txt
+./my files/it's here.txt
+./src/main.py
+.
+./docs
+./my files
+./src
+== find with -exec ==
+2 total
+== filenames with spaces and quotes break naive pipelines ==
+count with a naive 'for f in $(find ...)': 6 files (the real number is 2)
+find -print0 | xargs -0: 2 files
+== xargs runs one command for many inputs ==
+./src/main.py: 2 bytes
+./src/util.py: 2 bytes
+== grep through a tree ==
+./src/main.py:2:import os
+./src/util.py:2:import sys
+./src/main.py
+./src/util.py
+== wc, sort and uniq ==
+5
+      2 txt
+      2 py
+      1 md
+== a safer delete: print first, then act ==
+./docs/readme.md
+0
+
+## processes
+$ docker run --rm debian:bookworm-slim bash /lab/processes.sh        # inside debian:bookworm-slim; the script is shown on the page
+== PID 1 and the shell itself ==
+this shell is PID 1; PID 1 is: bash
+== start background jobs, get their pids ==
+started sleep jobs 8 and 9; jobs: 2
+state of 8 from /proc: S (sleeping), parent is this shell: 1
+== signals: TERM can be handled, KILL cannot ==
+after SIGTERM exit status: 143 (128 + 15)
+after SIGKILL exit status: 137 (128 + 9)
+== a script that cleans up on SIGTERM ==
+worker: running, lock exists: yes
+worker: got TERM, cleaning up
+worker exit status 0, lock file left behind: no
+== the same script without a trap ==
+exit status 143 and the lock file is left behind: yes
+== exit codes ==
+true -> 0
+false -> 1
+(exit 3) -> 3
+command not found -> 127
+ls of a missing path -> 2
+== timeout runs a command for a limited time ==
+timeout 1 sleep 5 -> exit status 124 (124 means timed out)
+== wait for several jobs ==
+all done
+
+## pipes
+$ docker run --rm debian:bookworm-slim bash /lab/pipes.sh        # inside debian:bookworm-slim; the script is shown on the page
+== stdout and stderr are different streams ==
+out.txt: /etc/hostname | err.txt: ls: cannot access '/nonexistent': No such file or directory
+both streams in one file: 2 lines
+order matters: 2>&1 > file sends stderr to the terminal: 1 line on the pipe
+== a pipeline hides a failure ==
+false | true -> 0
+with pipefail -> 1
+== set -e, -u and -o pipefail make scripts stop on mistakes ==
+step 1
+strict.sh: line 3: UNSET_VARIABLE: unbound variable
+exit status of the strict script: 1
+step 1
+value: 
+step 3 reached with an empty value
+== tee, here-documents and process substitution ==
+a b c | copy.txt has 3 lines
+a here-document keeps $VARIABLES and "quotes" unexpanded because of the quoted delimiter
+2c2
+< b
+---
+> c
+diff found a difference (status 1)
+== a variable set in a pipeline is lost ==
+count after piping into while: 0 (the loop ran in a subshell)
+with process substitution: 3
+== xargs, command substitution and exit codes ==
+3
+status of x=$(false): 1
+
+## quoting
+$ docker run --rm debian:bookworm-slim bash /lab/quoting.sh        # inside debian:bookworm-slim; the script is shown on the page
+== word splitting ==
+unquoted $name passes 2 arguments, quoted passes 1
+rm $name (unquoted) would run: rm [my] [report.txt] ; quoted: rm [my report.txt] 
+== globbing ==
+*.txt expands to: my report.txt other.txt
+quoted '*.txt' stays: *.txt
+a pattern with no match stays literal: *.nomatch
+with nullglob it expands to nothing: []
+== single, double and no quotes ==
+single: $v double: world and a command: $(date +%Y) "in double: hi"
+== $@ against $* ==
+$@ gives 2 args, $* quoted gives 1
+== arrays keep elements whole ==
+array has 2 elements; first: my report.txt
+  item: [my report.txt]
+  item: [other.txt]
+== tests: [ ] against [[ ]] ==
+[ -z $empty ] with an unquoted empty value works by luck
+/lab/quoting.sh: line 20: [: too many arguments
+[[ ]] handles the spaces
+== parameter expansion ==
+app.log | /var/log/app | /var/log | world | default | 16
+== command substitution and arithmetic ==
+42 | 00042 | padded
+== a safe delete pattern ==
+rm -rf "$dir/"*  with an empty dir would become: rm -rf /*  <- never do this; use: rm -rf "${dir:?dir is not set}"/*
+/lab/quoting.sh: line 27: dir: dir is not set
+
+## proc
+$ docker run --rm debian:bookworm-slim bash /lab/proc.sh        # inside debian:bookworm-slim; the script is shown on the page
+== the kernel exposes itself as files under /proc ==
+kernel: Linux 6.8.0-117-generic | architecture aarch64 | CPUs: 2
+memory: 2.8 GB total, 2.5 GB available
+load average (1, 5, 15 min): 0.06 0.06 0.02
+== a process, from its own files ==
+this shell: PID 1, command bash, state S (sleeping)
+open files of this shell: 5 (0 stdin, 1 stdout, 2 stderr, and bash's own)
+limits: open files soft 1024, hard 524288; max user processes unlimited
+environment of the shell has 6 variables; PATH starts with /usr/local/sbin:/usr/local/bin
+== memory use of a process: resident and virtual ==
+VmSize: 62424 kB
+VmRSS: 61320 kB
+(a 30 MB string held in a shell variable raised the resident size accordingly)
+== cgroup limits of this container ==
+memory.max: 536870912   cpu.max: 100000 100000
+== finding which process holds a port or a file, without ps or lsof ==
+sleep is PID 35; my fd 9 points to: /etc/hostname
+== a quick view of all processes, by hand ==
+1 bash
+37 bash
+38 sort
+39 head
+
+## network
+$ docker run --rm debian:bookworm-slim bash /lab/network.sh        # inside debian:bookworm-slim; the script is shown on the page
+== names and addresses without any extra tools ==
+hostname: 64fc687271b7; address: 172.18.0.3
+resolver: nameserver 127.0.0.11
+service name 'web' resolves to: 172.18.0.2
+unknown name: exit status 2 (2 means not found)
+== an HTTP request by hand, with bash's /dev/tcp ==
+HTTP/1.1 200 OK
+== a closed port ==
+/lab/network.sh: connect: Connection refused
+== what is listening, from /proc/net/tcp ==
+sockets in LISTEN state: 1 (only Docker's own DNS resolver on 127.0.0.11; this container runs no server)
+== timeouts matter ==
+a connection to an unreachable address was still hanging after 1 s (killed): always set a timeout
+with timeout 1: exit status 124
+
+## disk
+$ docker run --rm debian:bookworm-slim bash /lab/disk.sh        # inside debian:bookworm-slim; the script is shown on the page
+== disk usage and what df reports ==
+root filesystem: size 9.8G, used 1.6G, avail 7.7G on /
+/dev/shm (tmpfs, in memory): size 64M mounted on /dev/shm
+== real size against apparent size: sparse files ==
+20971520 real.img (apparent)
+104857600 sparse.img (apparent)
+0 KB sparse.img (allocated)
+20480 KB real.img (allocated)
+== du shows where the space went ==
+8196 KB a
+1028 KB b
+== inodes: running out of files, not bytes ==
+inodes: 655360 total, 57645 used (9%)
+3,000 empty files created: 64 KB of blocks in total (one 4 KB block per directory entry page, none per empty file) but 3,000 more inodes
+== deleting an open file does not free its space ==
+usage before rm: 1706556 KB, right after rm (descriptor still open): 1706556 KB: space freed = 0 KB
+the file still exists as: /tmp/d/held.log (deleted)
+after closing it: 1696316 KB (freed 10240 KB)
+== hard link count and inode numbers ==
+same inode: yes, link count 2
+after removing one name: link count 1, contents still: x
+== tmpfs is memory-backed ==
+tmpfs
+
+## debug
+$ docker run --rm debian:bookworm-slim bash /lab/debug.sh        # inside debian:bookworm-slim; the script is shown on the page
+## d01  rm with an unquoted variable
+after rm $f the file left is: my report.txt : it deleted the files 'my' and 'report.txt' and left the intended 'my report.txt' untouched
+
+## d02  a failing step hidden by a pipe
+pipeline status: 0
+with pipefail: 1
+
+## d03  the directory you could not enter
+cat: locked/f: Permission denied
+
+## d04  a counter that stays zero
+n after piping into while: 0
+
+## d05  rm -rf with an empty variable
+would run: rm -rf /* -> /bin /boot /dev /etc /home /lab /lib /me...
+
+## d06  the wrong file wins in PATH
+PATH=bin1:bin2 runs: old; PATH=bin2:bin1 runs: new; which tool decides: bin1/tool
+
+## d07  disk full, but du shows nothing
+deleted a 10 MB file held open: df used changed by 0 KB
+
+## d08  a service killed with SIGTERM leaves its lock file
+exit status 143; lock file present: yes
+
+## d09  a test with an unquoted empty variable
+/lab/debug.sh: line 29: [: =: unary operator expected
+quoted: false, no error
+
+## d10  a hanging connection with no timeout
+timeout 1 -> status 124 (124 = timed out); without it the script would wait for the kernel's default
+

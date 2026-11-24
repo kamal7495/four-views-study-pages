@@ -1,0 +1,80 @@
+{
+  "name": "Linux and Shell",
+  "slug": "linux-and-shell",
+  "sub": "Linux and the shell for engineers who deploy and debug, checked by running real commands in a Debian container: permissions and the umask, users and groups, text pipelines, find and xargs, processes and signals, redirection and strict mode, quoting, /proc and resource limits, networking by layers and disk and inode puzzles. Twelve concepts, a ten-step lab (every output from a real run in debian:bookworm-slim on a local Colima VM), a trace of one deploy script, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F6F2; --surface:#FFFFFF; --ink:#16200F; --muted:#56654A; --line:#DCE3D3;",
+      "--accent:#2E7D32; --on-accent:#FFFFFF; --tint:#E3F1E3; --tag:#25692A;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1A10; --code-head:#182619; --code-ink:#E4F0E2; --code-dim:#9FB59C;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#7F967C; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D140D; --surface:#152016; --ink:#E4F0E2; --muted:#A6B8A3; --line:#25362A;",
+      "--accent:#7BD389; --on-accent:#0C2410; --tint:#18331C; --tag:#A5E6AF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#070D07; --code-head:#0F1A10;"
+    ]
+  },
+  "tabs": {
+    "build": "Lab",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts from permissions to script hygiene: modes and links, users, pipelines, find, processes, signals, streams, quoting, /proc, networking, disks and inodes. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
+    "build": "Run Linux in ten steps and predict each result first: permissions, users, a log pipeline, awkward file names, signals, strict mode, quoting, /proc, a network check and disk puzzles. The lab (src/labs/linux) runs bash scripts inside debian:bookworm-slim on the project's local Colima VM; each script is shown on the page. Sizes and ids vary between machines.",
+    "quiz": "Twenty questions on modes, umask, links, groups, exit codes, signals, pipefail, subshells, quoting, find, uniq, deleted-but-open files, inodes, memory, network failures, PATH and script habits. Pick an answer to see why.",
+    "debug": "Ten failures reproduced in the lab: the wrong files removed, a green pipeline that failed, a directory that cannot be entered, a counter stuck at zero, an empty-variable delete, the wrong tool on PATH, a full disk with nothing to delete, a lock left by SIGTERM, an unquoted test and a connection with no timeout."
+  },
+  "buildHeading": "Lab",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Run the code",
+  "terminalCaption": "Terminal (output from the lab run)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to debug and script on Linux with confidence.",
+    "Solid. Re-read the concepts behind the ones you missed.",
+    "Go back through Learn and the Lab, then retry."
+  ],
+  "ranks": [
+    "Shell-fluent engineer",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "terminal",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One deploy script through the shell's machinery: strict mode, quoting, a lock, a pipeline, a signal trap and a timeout. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight decisions as the engineer who owns a fleet of servers: permissions, deletes, pipelines, signals, disks, network checks and scripts. Built with the NthView Scenario Quiz view."
+    }
+  ]
+}

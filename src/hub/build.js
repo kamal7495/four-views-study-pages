@@ -32,7 +32,8 @@ var PAGES = [
   { dir: 'restapi', group: 'Platform and delivery', verified: 'Lab run against a local FastAPI 0.165 service with real HTTP requests (httpx)' },
   { dir: 'fastapi', group: 'Platform and delivery', verified: 'Lab run against a local FastAPI 0.165 service on uvicorn 0.54' },
   { dir: 'docker', group: 'Platform and delivery', verified: 'Lab run with Docker CLI 29.10 and Colima 0.10 (Linux VM, Docker Engine 29.5)' },
-  { dir: 'python', group: 'Algorithms and data', verified: 'Lab run on Python 3.12.16, standard library only' }
+  { dir: 'python', group: 'Algorithms and data', verified: 'Lab run on Python 3.12.16, standard library only' },
+  { dir: 'linux', group: 'Platform and delivery', verified: 'Lab run in debian:bookworm-slim on a local Colima VM' }
 ].map(function (p) {
   var cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', p.dir, 'page.json'), 'utf8'));
   return { slug: cfg.slug, dir: p.dir, file: cfg.slug + '.html', name: cfg.name, group: p.group, verified: p.verified, cfg: cfg };

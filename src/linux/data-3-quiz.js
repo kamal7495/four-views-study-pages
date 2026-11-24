@@ -1,0 +1,136 @@
+/* ---------- QUIZ data ---------- */
+var QUIZ=[
+{id:'linux-q-01',short:`Directory access`,q:`A directory has mode 644 and holds a readable file. A normal user runs cat dir/file. What happens?`,
+ opts:["It prints the file, since the file itself is readable by the user","It prints nothing but succeeds, since read lets the user list names","Permission denied: entering a directory needs the x bit","It works only for the owner, because 644 means owner-only access"],ans:2,
+ exp:`Reading a file inside needs x on every directory in the path. In the lab, cat secret/f failed with Permission denied at 644 and worked after chmod 755.`},
+{id:'linux-q-02',short:`umask`,q:`With umask 077, what mode does a newly created ordinary file get?`,
+ opts:["600, since the umask removes group and other bits from 666","777, since the mask is added to the default file permission bits","077, because the umask value is used directly as the mode","644, because the umask applies only to new directories created"],ans:0,
+ exp:`The umask is subtracted from 666 for files (777 for directories): 022 gave 644 and 077 gave 600 in the lab.`},
+{id:'linux-q-03',short:`Hard and soft links`,q:`A file has a hard link and a symbolic link. The original name is removed. What does each link do?`,
+ opts:["Both links still read the data, since the content is not deleted","Both links break, since they depend on the original file name","The symlink still works and the hard link points at nothing now","The hard link still reads the data; the symlink is broken"],ans:3,
+ exp:`A hard link is another name for the inode, so data lives on (link count 2 to 1). A symlink stores a path and breaks.`},
+{id:'linux-q-04',short:`Groups`,q:`bob cannot read a file owned by alice with mode 640. What is the least-privilege fix?`,
+ opts:["Make the file mode 644 so that every user on the host can read it","Add bob to the file's group (or share via a dedicated group)","Run bob's commands as root so that permissions are not checked","Change the file's owner to bob and keep the same mode as before"],ans:1,
+ exp:`In the lab, usermod -aG alice bob made the file readable (new sessions only). Broadening to everyone or using root gives far more access than needed.`},
+{id:'linux-q-05',short:`Exit codes`,q:`A process was killed by SIGKILL. What exit status does the shell report?`,
+ opts:["9, the number of the signal that killed the process","137, which is 128 plus signal 9","1, the general status for any failed command run in a shell","0, since the kernel stopped it cleanly instead of failing"],ans:1,
+ exp:`A process killed by signal n reports 128+n: 137 for SIGKILL and 143 for SIGTERM, as recorded in the lab.`},
+{id:'linux-q-06',short:`Signals`,q:`Which signal can a script handle with trap to clean up before exiting?`,
+ opts:["SIGKILL, because it is the signal meant for graceful cleanup","Both SIGKILL and SIGSTOP, since trap can intercept every signal","None, since shell scripts never see signals sent to them","SIGTERM, which a script can catch; SIGKILL cannot be caught"],ans:3,
+ exp:`SIGTERM and SIGINT can be trapped. SIGKILL and SIGSTOP cannot, so a lock file left by a killed process must be recoverable.`},
+{id:'linux-q-07',short:`Pipelines`,q:`In bash without pipefail, what is the status of false | true?`,
+ opts:["0, the status of the last command in the pipeline","1, since the first command failed in the middle of the pipe","127, since the pipeline had a command that could not be found","It is undefined, since both commands run at the same time"],ans:0,
+ exp:`A pipeline reports its last command's status, hiding earlier failures. set -o pipefail made it 1 in the lab.`},
+{id:'linux-q-08',short:`Strict mode`,q:`What does set -u add to a script?`,
+ opts:["It makes every command's output unbuffered as it is printed","It unsets all environment variables before the script starts","It stops the script when an unset variable is expanded","It makes the script ignore errors from commands that fail"],ans:2,
+ exp:`With set -u, \${UNSET_VARIABLE} stopped the strict script with status 1, where the loose script continued with an empty value.`},
+{id:'linux-q-09',short:`Subshell`,q:`A counter is incremented inside while read ... done fed by printf | while. After the loop the counter is 0. Why?`,
+ opts:["The read command resets variables each time it is called by bash","The counter must be declared with export before the loop runs","printf removes the variable because it writes to the same stream","The pipeline ran the loop in a subshell with its own variables"],ans:3,
+ exp:`Each side of a pipe is a subshell. Using done < <(printf ...) kept the loop in the current shell (3 against 0 in the lab).`},
+{id:'linux-q-10',short:`Quoting`,q:`name='my report.txt'. How many arguments does rm $name pass?`,
+ opts:["One, because the variable holds one file name with a space in it","Two (my and report.txt), because of word splitting","Zero, because the shell refuses to expand a variable with a space","Three, because the shell splits on the dot as well as the space"],ans:1,
+ exp:`Unquoted expansions are split on whitespace: the lab showed 2 arguments unquoted and 1 quoted.`},
+{id:'linux-q-11',short:`Glob with no match`,q:`What does echo *.nomatch print in bash when nothing matches, with default options?`,
+ opts:["The literal *.nomatch, since no match leaves it unchanged","An empty line, since an unmatched pattern expands to nothing at all","An error message, since bash checks each pattern against the files","The names of all files in the directory, since no filter applies"],ans:0,
+ exp:`Without nullglob an unmatched pattern is passed unchanged, which is a classic source of surprises.`},
+{id:'linux-q-12',short:`Safe delete`,q:`Which form protects rm -rf "$dir"/* against an empty $dir?`,
+ opts:["rm -rf $dir/* without quotes, since the shell then skips empty names","rm -rf \"$dir/\"* with the star outside the quotes of the variable","rm -rf \"${dir:?dir is not set}\"/*, which stops when it is empty","rm -rf ${dir}/* with braces, because braces reject empty values"],ans:2,
+ exp:`\${var:?message} aborts the command when the variable is empty or unset. An empty $dir would otherwise become rm -rf /*.`},
+{id:'linux-q-13',short:`find and spaces`,q:`What makes a find | xargs pipeline safe for names with spaces and quotes?`,
+ opts:["Wrapping the whole command substitution in double quotes always","find -print0 piped to xargs -0, which separate names by NUL","Using for f in $(find ...) because the shell then splits properly","Piping through sort first so that the awkward names are grouped"],ans:1,
+ exp:`Names can contain anything except NUL and slash. The for-loop version counted 6 files for 2 real ones; -print0 | xargs -0 counted 2.`},
+{id:'linux-q-14',short:`sort and uniq`,q:`Why does a top-N pipeline sort before uniq -c?`,
+ opts:["uniq needs the lines to be in numeric order to count them","sort removes duplicates itself, so uniq would find none left","uniq cannot read from a pipe unless its input is sorted first","uniq only collapses adjacent identical lines"],ans:3,
+ exp:`uniq compares neighbouring lines only, so equal lines must be adjacent. sort | uniq -c | sort -rn was the lab's pipeline.`},
+{id:'linux-q-15',short:`Open deleted file`,q:`After rm of a 10 MB log that a process still has open, df shows no change. Why?`,
+ opts:["df reports cached values that refresh once an hour on most hosts","rm moves the file to a hidden trash directory on the same disk","The data stays allocated until the last open handle closes","The file system needs a reboot to apply deletions of large files"],ans:2,
+ exp:`The directory entry was removed but the inode and blocks remain while a descriptor is open: 0 KB freed, then 10,240 KB after closing.`},
+{id:'linux-q-16',short:`Inodes`,q:`A disk reports free space, but creating files fails with 'No space left'. What should you check?`,
+ opts:["df -i, because the filesystem may be out of inodes","Only du, since it shows how large each directory has grown","The umask, since it limits how many files can be created","The sticky bit, since it blocks creating files in shared places"],ans:0,
+ exp:`Each file needs an inode as well as blocks. df -i shows the inode count (655,360 in the lab filesystem, 9% used).`},
+{id:'linux-q-17',short:`Resident memory`,q:`What does VmRSS in /proc/<pid>/status tell you?`,
+ opts:["The total address space the process has reserved, used or not","The memory the process has written to swap since it started","The memory limit that the kernel has set for the container","The memory the process currently has resident in RAM"],ans:3,
+ exp:`RSS is resident set size. VmSize is the virtual size, including reserved space (61,316 kB against 62,424 kB in the lab).`},
+{id:'linux-q-18',short:`Connection failures`,q:`A connection to a closed port fails instantly while one to an unreachable address hangs. Which is which?`,
+ opts:["Both are timeouts and differ only by how long they take to occur","Refused is quick (a host answered no); a hang means no answer","Refused means a firewall dropped the packet; a hang means no server","A hang means the port is closed and refused means the server is down"],ans:1,
+ exp:`A closed port gets a reset: 'Connection refused' at once. Silence (a drop or no route) hangs until a timeout, so always set one (status 124).`},
+{id:'linux-q-19',short:`PATH`,q:`Two tools named tool exist in bin1 and bin2. PATH=bin1:bin2. Which runs, and how do you check?`,
+ opts:["The one in bin2, since later entries override earlier entries","Both run, in order, since PATH is a list of every match","The one in bin1; command -v tool shows which wins","The newest file, since the shell compares modification times"],ans:2,
+ exp:`PATH is searched left to right and the first match wins; command -v tool shows it. The lab printed old, then new after swapping.`},
+{id:'linux-q-20',short:`Script hygiene`,q:`Which habit makes a script safer to run twice and from cron?`,
+ opts:["Absolute paths, explicit cd with failure handling, and a lock","Relying on the interactive shell's settings from your profile file","Writing to fixed names in /tmp so that the results are easy to find","Running the script as root so that no step can fail on permissions"],ans:0,
+ exp:`Cron has a minimal environment. Set paths and the working directory, use mktemp and flock, and make steps idempotent.`},
+];
+
+var CASES=[
+{id:'linux-d-01',title:`rm removed the wrong files`,
+ symptom:`f='my report.txt'
+rm $f
+ls  ->  my report.txt   (but 'my' and 'report.txt' are gone)`,
+ file:`deploy.sh`,lang:`sh`,code:`rm $f        # look here: unquoted expansion`,
+ opts:["Deleting more than one file means the variable was split; the one wanted survived","Unquoted $f was split into two names; quote it as \"$f\"","Use rm -i to confirm each file before it is removed from the disk","The file system lost track of the name and must be repaired offline"],ans:1,
+ exp:`Word splitting passed 'my' and 'report.txt' to rm, which deleted two different files; quoting keeps one argument.`},
+{id:'linux-d-02',title:`The pipeline said success`,
+ symptom:`cat /nonexistent | sort > out.txt
+echo $?   ->  0
+out.txt is empty and the nightly job reports green`,
+ file:`nightly.sh`,lang:`sh`,code:`cat $INPUT | sort > out.txt
+echo "done"        # look here: no pipefail, status ignored`,
+ opts:["sort swallowed the error, so it must be replaced by a faster tool","The input file is too large and must be split into several parts","echo should be moved before the pipeline so that it runs first","Add set -euo pipefail so a failing stage fails the pipeline"],ans:3,
+ exp:`A pipeline returns the last command's status; pipefail (1 in the lab) makes failures visible and set -e stops the script.`},
+{id:'linux-d-03',title:`Cannot read a file in a directory`,
+ symptom:`$ cat secret/f
+cat: secret/f: Permission denied
+$ ls -ld secret   ->  drw-r--r-- ...`,
+ file:`terminal`,lang:`text`,code:`chmod 644 secret        # look here: directories`,
+ opts:["The directory lacks the execute bit; use chmod 755 (or 750)","The file needs write permission before it can be read by anyone","The shell cache is stale, so the command must be run a second time","The user needs to be in the root group to read ordinary files"],ans:0,
+ exp:`Traversing a directory needs x. At 644 the lab's cat failed; at 755 it printed the data.`},
+{id:'linux-d-04',title:`The counter is always zero`,
+ symptom:`count=0
+printf 'a\\nb\\nc\\n' | while read -r l; do count=$((count+1)); done
+echo $count   ->  0`,
+ file:`count.sh`,lang:`sh`,code:`printf ... | while read -r l; do   # look here: the loop is in a subshell
+  count=$((count+1))
+done`,
+ opts:["The arithmetic syntax $(( )) is not valid in a bash script","The read command must be given the -s flag to keep its state","The loop runs in a subshell; read it from < <(...) instead","count must be exported so that the loop is able to modify it"],ans:2,
+ exp:`Each side of a pipe has its own variables. Process substitution kept the loop in the current shell (count 3 in the lab).`},
+{id:'linux-d-05',title:`A deploy script wiped the root directory`,
+ symptom:`dir=""
+rm -rf "$dir"/*        # expanded to rm -rf /*`,
+ file:`clean.sh`,lang:`sh`,code:`rm -rf "$dir"/*        # look here: empty variable`,
+ opts:["Use rm -rf $dir/* without quotes, since that is safer when empty","Use ${dir:?msg} so the script stops if it is empty","Run it under sudo so that the failures are logged by the system","Replace rm -rf with rm -r, which refuses to descend into the disk"],ans:1,
+ exp:`An empty variable turns the path into /*. \${var:?msg} aborts instead (the lab's guarded delete printed 'dir is not set').`},
+{id:'linux-d-06',title:`The wrong version of a tool runs`,
+ symptom:`$ tool
+old
+(the new version was installed, but the old output continues)`,
+ file:`terminal`,lang:`text`,code:`PATH=/opt/old/bin:/opt/new/bin:$PATH        # look here: order`,
+ opts:["The old directory is first in PATH; reorder it or use command -v to check","The new version must be installed again, because the first install failed","The shell caches the tool and cannot be refreshed without a reboot","PATH is searched right to left, so the new one must be placed first"],ans:0,
+ exp:`The first match in PATH wins: bin1 first printed old, bin2 first printed new.`},
+{id:'linux-d-07',title:`The disk is full but du finds nothing`,
+ symptom:`df -h /  ->  100% used
+du -sh /*  ->  small; a 10 GB log was deleted an hour ago`,
+ file:`terminal`,lang:`text`,code:`rm /var/log/app.log        # app keeps the file open and keeps writing`,
+ opts:["du is wrong and df is right, so du should be replaced by df everywhere","The disk needs fsck to rebuild its allocation table before it recovers","The log must be deleted again because the first rm failed silently","A process holds the deleted file open; restart it"],ans:3,
+ exp:`Deleted but open files hold their blocks (0 KB freed, then 10,240 KB after the close in the lab). ls -l /proc/*/fd | grep deleted finds them.`},
+{id:'linux-d-08',title:`The lock file never goes away`,
+ symptom:`worker killed by SIGTERM during a deploy
+/tmp/worker.lock still exists; the next start says already running`,
+ file:`worker.sh`,lang:`sh`,code:`touch /tmp/worker.lock
+run_job        # look here: no cleanup on TERM`,
+ opts:["Use SIGKILL for deploys, since it always removes lock files for you","Remove the lock file by hand after every deploy as a standing rule","Add trap 'rm -f /tmp/worker.lock; exit 0' TERM INT, or use flock","Store the lock in /dev/shm because the kernel clears it on signal"],ans:2,
+ exp:`Without a trap the process died with 143 and left its lock (yes); with the trap the lock was removed. A hard kill needs flock or a stale-pid check.`},
+{id:'linux-d-09',title:`The test fails with a cryptic error`,
+ symptom:`v=""
+if [ $v = "x" ]; then ...
+-> [: =: unary operator expected`,
+ file:`check.sh`,lang:`sh`,code:`if [ $v = "x" ]; then   # look here: an unquoted empty variable`,
+ opts:["Quote the variable (\"$v\") or use [[ ]] for the test","The comparison operator should be ==, which is valid in every shell","The variable must be unset first, since an empty value is invalid","if needs a semicolon after the closing bracket to parse the line"],ans:0,
+ exp:`The unquoted empty variable vanished and left [ = x ]. Quoted, the test is just false (no error in the lab).`},
+{id:'linux-d-10',title:`The job hangs for minutes`,
+ symptom:`exec 3<>/dev/tcp/10.255.255.1/80   # an unreachable host
+(no error, no output, until the kernel gives up)`,
+ file:`probe.sh`,lang:`sh`,code:`exec 3<>/dev/tcp/$HOST/80        # look here: no time limit`,
+ opts:["Use a bigger machine so that the connection is established faster","Bound it with timeout (status 124 means it timed out)","Retry in a tight loop until the connection works for the script","Disable the firewall on the client so that packets are not dropped"],ans:1,
+ exp:`Silence has no natural end. timeout 1 returned 124 in the lab; always set a limit on network calls.`},
+];

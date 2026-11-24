@@ -1,0 +1,122 @@
+[
+ {
+  "title": "Read and change permissions, the umask and links",
+  "cmd": "files",
+  "what": "Run as an unprivileged user (uid 1000): look at modes, change them with chmod, see the umask decide new modes, enter a directory without x, make hard and symbolic links and read the special bits. Predict each mode.",
+  "hood": "umask 022 gave 644 and 077 gave 600 (002 gave 664). chmod 640, u+x,g-r and 600 gave 640, 700 and 600. A directory at 644 refused cat (Permission denied) and worked at 755. After removing the original, the hard link still read 'original' and the symlink broke. setuid showed 4755 (rws) and a 1777 sticky directory, like /tmp.",
+  "files": [
+   {
+    "name": "files.sh",
+    "path": "scripts/files.sh"
+   }
+  ]
+ },
+ {
+  "title": "Two users, one file, and root",
+  "cmd": "users",
+  "what": "Create alice and bob, give alice a mode-640 file, test who can read, add bob to her group, test writing and compare root with an unprivileged user.",
+  "hood": "bob was denied until usermod -aG alice bob, then could read; appending needed chmod 660. Root read 20 lines of /etc/shadow while alice was denied. alice could not touch /etc/x but could write to her home.",
+  "files": [
+   {
+    "name": "users.sh",
+    "path": "scripts/users.sh"
+   }
+  ]
+ },
+ {
+  "title": "Analyse a log with a pipeline",
+  "cmd": "text",
+  "what": "Generate a 2,000-line access log and answer questions with grep, awk, sort, uniq, cut and sed. Predict the busiest path and whether sort without -n orders numbers correctly.",
+  "hood": "268 lines had status 500 and 729 were not 200. The busiest paths were /home (301) and /health (300). Bytes: total 4,941,247, mean 2,471, max 4,999. sort without -n gave '10 100 9'; sort -n gave '9 10 100'. grep -q for a missing code exited 1.",
+  "files": [
+   {
+    "name": "text.sh",
+    "path": "scripts/text.sh"
+   }
+  ]
+ },
+ {
+  "title": "find, xargs and awkward file names",
+  "cmd": "find",
+  "what": "Build a small tree with names containing spaces and a quote, then search with find, count the naive way and the null-separated way, and delete after printing.",
+  "hood": "The for loop over $(find ...) iterated 6 times for 2 files; find -print0 | xargs -0 counted 2. grep -rn found both import lines, extension counts were 2 txt, 2 py and 1 md, and -delete removed the markdown file after it was listed.",
+  "files": [
+   {
+    "name": "find.sh",
+    "path": "scripts/find.sh"
+   }
+  ]
+ },
+ {
+  "title": "Background jobs, signals and exit codes",
+  "cmd": "processes",
+  "what": "Start background jobs, send SIGTERM and SIGKILL, compare a script with and without a trap, and print exit codes for common failures. Predict the status of a process killed by each signal.",
+  "hood": "SIGTERM gave 143 and SIGKILL 137. A worker with a TERM trap removed its lock and exited 0; without the trap it exited 143 and the lock stayed. Statuses: true 0, false 1, (exit 3) 3, missing command 127, ls of a missing path 2, timeout 124.",
+  "files": [
+   {
+    "name": "processes.sh",
+    "path": "scripts/processes.sh"
+   }
+  ]
+ },
+ {
+  "title": "Redirection, pipefail and subshells",
+  "cmd": "pipes",
+  "what": "Separate stdout and stderr, show a pipeline hiding a failure, run strict and loose scripts, and lose a variable inside a pipeline.",
+  "hood": "out.txt and err.txt held different streams. false | true gave 0 and 1 with pipefail. The strict script stopped at an unbound variable with status 1 while the loose one continued. The counter stayed 0 when piped into while and became 3 with process substitution.",
+  "files": [
+   {
+    "name": "pipes.sh",
+    "path": "scripts/pipes.sh"
+   }
+  ]
+ },
+ {
+  "title": "Quoting, splitting and globbing",
+  "cmd": "quoting",
+  "what": "Pass a name with a space to a function quoted and unquoted, expand globs with and without matches, compare $@ and $*, use arrays and parameter expansion and try a guarded delete.",
+  "hood": "The unquoted value passed 2 arguments and the quoted one 1. An unmatched glob stayed literal until nullglob was set. $@ passed 2 args and quoted $* passed 1. [ ] failed with 'too many arguments' on a spaced value where [[ ]] worked, and ${dir:?} stopped an rm on an empty variable.",
+  "files": [
+   {
+    "name": "quoting.sh",
+    "path": "scripts/quoting.sh"
+   }
+  ]
+ },
+ {
+  "title": "Read the machine from /proc",
+  "cmd": "proc",
+  "what": "In a container limited to 512 MB and one CPU, read CPU, memory, load, a process's status, its open files, its limits and the cgroup settings without ps.",
+  "hood": "2 CPUs and 2.8 GB were visible in /proc, while memory.max was 536,870,912 and cpu.max 100000 100000. A shell with a 30 MB string had VmRSS 61,316 kB against VmSize 62,424 kB. ulimit -n was 1,024 soft and 524,288 hard, and fd 9 resolved to /etc/hostname.",
+  "files": [
+   {
+    "name": "proc.sh",
+    "path": "scripts/proc.sh"
+   }
+  ]
+ },
+ {
+  "title": "Check a network service by layers",
+  "cmd": "network",
+  "what": "Start nginx on a private network, then check name resolution, make an HTTP request with bash's /dev/tcp, try a closed port and an unreachable address with a timeout.",
+  "hood": "web resolved to 172.18.0.2 and the request returned HTTP/1.1 200 OK. A closed port was refused at once; the unreachable address hung until killed and timeout 1 returned 124.",
+  "files": [
+   {
+    "name": "network.sh",
+    "path": "scripts/network.sh"
+   }
+  ]
+ },
+ {
+  "title": "Find where the disk space went",
+  "cmd": "disk",
+  "what": "Compare apparent and allocated size of a sparse file, check inode use, delete a file that is still open and watch df, then free it.",
+  "hood": "A 100 MB sparse file used 0 KB while a 20 MB file used 20,480 KB. 3,000 empty files used 64 KB of blocks but 3,000 inodes of 655,360 (9%). Deleting a held-open file freed 0 KB until the descriptor closed, then 10,240 KB. The deleted file showed in /proc as '(deleted)'.",
+  "files": [
+   {
+    "name": "disk.sh",
+    "path": "scripts/disk.sh"
+   }
+  ]
+ }
+]

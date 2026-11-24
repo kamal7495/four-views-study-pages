@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: the modes after umask 022 and 077, whether a directory at 644 can be entered, and what remains after the original of a hard and a soft link is deleted.",
+  "a": "644 and 600. No: entering needs x. The hard link still reads the data; the symlink breaks."
+ },
+ "1": {
+  "q": "Predict: can bob read alice's 640 file, what changes after he joins her group, and can he append?",
+  "a": "No; yes after usermod -aG (new session); appending also needs group write (660)."
+ },
+ "2": {
+  "q": "Predict: which path is busiest, what sort gives for 10, 9, 100 without -n, and the exit status of grep -q on a missing value.",
+  "a": "The pipeline ranks /home first; text order is 10 100 9; status 1."
+ },
+ "3": {
+  "q": "Predict: how many files a for loop over $(find) sees for two names with spaces, and how many find -print0 | xargs -0 sees.",
+  "a": "6 for the loop; 2 for the null-separated pipeline."
+ },
+ "4": {
+  "q": "Predict: exit statuses after SIGTERM and SIGKILL, and what a trap changes about the lock file.",
+  "a": "143 and 137; with a TERM trap the lock is removed and the exit is 0; without it the lock remains."
+ },
+ "5": {
+  "q": "Predict: status of false | true with and without pipefail, and the counter after piping into while read.",
+  "a": "0 then 1; counter 0 (subshell), 3 with process substitution."
+ },
+ "6": {
+  "q": "Predict: argument counts for an unquoted and a quoted name with a space, and what an unmatched glob expands to.",
+  "a": "2 and 1; the literal pattern unless nullglob is set."
+ },
+ "7": {
+  "q": "Predict: what memory.max and resident versus virtual sizes will show for a process in a 512 MB container.",
+  "a": "536,870,912 bytes; RSS slightly below VmSize and growing with data held."
+ },
+ "8": {
+  "q": "Predict: what happens to a connection to a closed port, to an unreachable address, and to the same address with timeout 1.",
+  "a": "Refused immediately; hangs; status 124."
+ },
+ "9": {
+  "q": "Predict: allocated size of a sparse file, and the change in df after deleting a file that is still open.",
+  "a": "0 KB allocated; no change until the descriptor closes."
+ }
+}

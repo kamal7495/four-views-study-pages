@@ -1,0 +1,6 @@
+docker("rm -f lab-web"); docker("network rm labnet2")
+docker("network create labnet2")
+code, o = docker("run -d --name lab-web --network labnet2 --network-alias web nginx:alpine")
+time.sleep(1.5)
+run_script("network", extra="--network labnet2")
+docker("rm -f lab-web"); docker("network rm labnet2")

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "title": "Engineer who owns a fleet of Linux servers",
+  "subtitle": "Eight decisions where how the shell and kernel behave settles the argument.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You own a fleet of Linux servers with a pile of cron jobs and deploy scripts that grew over years. They work most nights, and they fail in ways nobody can explain.",
+      "Incidents so far: wrong files deleted, a cleanup that ran on an empty variable, green jobs with empty output, stuck lock files, a full disk with nothing to delete, hangs with no timeout, broad permissions and scripts that differ between servers."
+    ],
+    "role": {
+      "title": "You are the owner",
+      "description": "You decide how scripts quote, fail, stop, share files, use the network and are compared across servers."
+    },
+    "goal": "Make the scripts safe and the failures explainable, using what the shell and kernel actually do."
+  },
+  "questions": [
+    {
+      "id": "quote",
+      "situation": "Kick-off. A cleanup script contains rm $f for files named by users, and last week it deleted two unrelated files when a user uploaded 'my report.txt'.",
+      "prompt": "What is the fix?",
+      "options": [
+        {
+          "text": "Ask users to avoid spaces in file names from now on in the upload form",
+          "tempting": "Simple rule.",
+          "why": "Policy does not stop the next awkward name, quote or newline.",
+          "trap": true
+        },
+        {
+          "text": "Run the cleanup as root so that every deletion is certain to succeed",
+          "tempting": "Fewer failures.",
+          "why": "Root removes more, not less, when the argument list is wrong."
+        },
+        {
+          "text": "Quote the variable as \"$f\" so that it stays one argument",
+          "correct": true,
+          "why": "Unquoted expansions are split on whitespace: 2 arguments unquoted and 1 quoted in the lab."
+        },
+        {
+          "text": "Add rm -f so that errors from deleting the wrong files are not shown",
+          "tempting": "Quieter output.",
+          "why": "-f hides the evidence; the wrong files are still removed."
+        }
+      ],
+      "takeaway": "Quote every expansion."
+    },
+    {
+      "id": "empty",
+      "situation": "A cron cleanup runs rm -rf \"$BUILD_DIR\"/* and a config change left BUILD_DIR empty. Servers lost data.",
+      "prompt": "How do you harden the script?",
+      "options": [
+        {
+          "text": "Use \"${BUILD_DIR:?BUILD_DIR is not set}\" and set -u",
+          "correct": true,
+          "why": "${var:?msg} aborts on an empty value, as the lab's guarded delete did."
+        },
+        {
+          "text": "Remove the quotes around the variable so that an empty value disappears",
+          "tempting": "Less to expand.",
+          "why": "Unquoted, an empty value still gives /*, and spaces now split too.",
+          "trap": true
+        },
+        {
+          "text": "Test the script on a laptop where BUILD_DIR is always set correctly",
+          "tempting": "Tested once.",
+          "why": "It will not be empty there, so the failure is never seen before production."
+        },
+        {
+          "text": "Run it at a quieter hour so that fewer files are affected when it runs",
+          "tempting": "Less traffic.",
+          "why": "Timing does not change what the path expands to."
+        }
+      ],
+      "takeaway": "Make dangerous expansions fail loudly."
+    },
+    {
+      "id": "pipefail",
+      "situation": "A nightly export pipeline 'cat in | transform | gzip > out' reports success while out is empty, because the input path was wrong.",
+      "prompt": "What do you change?",
+      "options": [
+        {
+          "text": "Add echo done at the end so that the log shows the job finished",
+          "tempting": "More logging.",
+          "why": "It prints regardless of the stages' results and adds false comfort.",
+          "trap": true
+        },
+        {
+          "text": "Replace gzip with a faster compressor in the final stage of the pipe",
+          "tempting": "Faster job.",
+          "why": "The failing stage is the first one; speed is not the issue."
+        },
+        {
+          "text": "Run the three stages in parallel with an ampersand after each command",
+          "tempting": "More parallelism.",
+          "why": "Backgrounding removes ordering and the status you need."
+        },
+        {
+          "text": "set -o pipefail (with -e and -u) and check the output exists",
+          "correct": true,
+          "why": "A pipeline reports its last command's status; pipefail made false | true return 1."
+        }
+      ],
+      "takeaway": "A pipeline hides failures unless you ask otherwise."
+    },
+    {
+      "id": "signal",
+      "situation": "Deploys stop a worker with SIGKILL for speed. After a few days the worker refuses to start because a lock file remains.",
+      "prompt": "What is the sound fix?",
+      "options": [
+        {
+          "text": "Delete the lock file by hand before each start, whatever process holds it",
+          "tempting": "Quick fix.",
+          "why": "A second copy could be running, and the manual step will be forgotten.",
+          "trap": true
+        },
+        {
+          "text": "SIGTERM first with a trap, and flock so the lock dies with it",
+          "correct": true,
+          "why": "SIGTERM can be trapped (lock removed, exit 0); SIGKILL cannot, so locks must survive a hard stop."
+        },
+        {
+          "text": "Ignore the lock and start the worker anyway, accepting two copies at times",
+          "tempting": "It starts.",
+          "why": "Two workers can corrupt shared state or double-process work."
+        },
+        {
+          "text": "Move the lock into /dev/shm so that it is bigger and faster to open",
+          "tempting": "Faster lock.",
+          "why": "Where the file lives does not change who removes it."
+        }
+      ],
+      "takeaway": "Ask first (TERM), clean up in a trap, and use locks that die with the process."
+    },
+    {
+      "id": "disk",
+      "situation": "df shows a disk at 100% after someone deleted a 10 GB log, and du shows plenty of free space under every directory.",
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "text": "Delete more files until df finally reports less usage than it does now",
+          "tempting": "More deletion.",
+          "why": "You may delete useful data while the held space stays held.",
+          "trap": true
+        },
+        {
+          "text": "Reboot the server every time that the disk fills up with deleted logs",
+          "tempting": "Reliable reset.",
+          "why": "It works but hides the cause and causes downtime for everything."
+        },
+        {
+          "text": "Trust du, because df is unreliable on containers and cloud volumes",
+          "tempting": "du is exact.",
+          "why": "df counts blocks in use, including deleted-but-open files; du cannot see them."
+        },
+        {
+          "text": "Find the process holding the deleted file (/proc/*/fd), restart it",
+          "correct": true,
+          "why": "Space returns when the last handle closes: 0 KB freed, then 10,240 KB in the lab."
+        }
+      ],
+      "takeaway": "df counts held blocks; find the holder."
+    },
+    {
+      "id": "network",
+      "situation": "A job calls an internal service and sometimes hangs for 15 minutes with no output, blocking the next run.",
+      "prompt": "What do you add?",
+      "options": [
+        {
+          "text": "A retry loop with no limit, so that the call eventually succeeds again",
+          "tempting": "Persistence pays.",
+          "why": "An unbounded loop turns a hang into an endless one.",
+          "trap": true
+        },
+        {
+          "text": "A larger machine so that the connection is established faster each time",
+          "tempting": "More CPU.",
+          "why": "Latency to a dead host is not a capacity problem."
+        },
+        {
+          "text": "A timeout on every call, and check name, port and protocol in turn",
+          "correct": true,
+          "why": "Refused returns at once, an unreachable host hangs; timeout 1 returned 124 in the lab."
+        },
+        {
+          "text": "Disable the firewall on the client in case it blocks the outgoing packets",
+          "tempting": "Fewer blockers.",
+          "why": "It rarely helps and widens exposure for nothing."
+        }
+      ],
+      "takeaway": "Every wait needs a bound."
+    },
+    {
+      "id": "perms",
+      "situation": "A shared directory is written by two services. One cannot read the files the other creates (umask 077). The team proposes chmod -R 777.",
+      "prompt": "What is the least-privilege fix?",
+      "options": [
+        {
+          "text": "chmod -R 777 on the directory so that every user can change every file",
+          "tempting": "It works at once.",
+          "why": "It opens the data to every account and every compromised process.",
+          "trap": true
+        },
+        {
+          "text": "A shared group, setgid on the directory and umask 002 for both services",
+          "correct": true,
+          "why": "Group write via umask 002 gave 664; a dedicated group grants exactly the sharing needed."
+        },
+        {
+          "text": "Run both services as root so that permissions are not checked at all now",
+          "tempting": "No more errors.",
+          "why": "Root bypasses checks, so a bug in either service can damage the system."
+        },
+        {
+          "text": "Copy files between the two services' private directories every minute",
+          "tempting": "Separate dirs.",
+          "why": "Copies lag, double the storage and add a new failure mode."
+        }
+      ],
+      "takeaway": "Grant exactly the sharing needed."
+    },
+    {
+      "id": "debug",
+      "situation": "A script behaves differently on two servers. One has an older tool earlier on PATH. People suggest reinstalling the OS on the odd server.",
+      "prompt": "What do you try first?",
+      "options": [
+        {
+          "text": "Compare command -v tool and PATH on both servers, then pin the path",
+          "correct": true,
+          "why": "PATH is searched left to right: bin1 first ran old, bin2 first ran new."
+        },
+        {
+          "text": "Reinstall the operating system on the odd server to make it identical",
+          "tempting": "Clean slate.",
+          "why": "Heavy and slow; the difference may be one PATH entry.",
+          "trap": true
+        },
+        {
+          "text": "Add sleep commands between steps to make the timing of tools match up",
+          "tempting": "Slower is safer.",
+          "why": "Timing is not the difference between two versions of a tool."
+        },
+        {
+          "text": "Copy the whole home directory from the working server to the other one",
+          "tempting": "Same files.",
+          "why": "It copies unrelated state and can leak keys or settings."
+        }
+      ],
+      "takeaway": "Compare the environment before rebuilding anything."
+    }
+  ],
+  "summary": {
+    "heading": "A fleet you can reason about, in eight decisions",
+    "closing": [
+      "You quoted expansions, guarded empty variables, enabled pipefail, handled SIGTERM with locks that die, found the holder of deleted files, bounded network calls, shared files by group and compared environments before rebuilding.",
+      "The traps were the quick paths (rule for users, deleting more files, reboot, chmod 777, run as root, retry forever, reinstall) and each failed against something measured in the lab."
+    ]
+  }
+}

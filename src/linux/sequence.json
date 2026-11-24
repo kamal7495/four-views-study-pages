@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "title": "One deploy script through the shell's machinery",
+  "subtitle": "A nightly deploy script starts under cron, enters strict mode, takes a lock, runs a quoted pipeline over logs and files, handles a stop signal and bounds its network call. Figures come from the lab in a Debian container.",
+  "theme": "blueprint",
+  "zones": [
+    {
+      "id": "host",
+      "name": "Host"
+    },
+    {
+      "id": "job",
+      "name": "The script"
+    }
+  ],
+  "participants": [
+    {
+      "id": "cron",
+      "name": "Scheduler",
+      "role": "minimal env",
+      "kind": "service",
+      "zone": "host"
+    },
+    {
+      "id": "net",
+      "name": "Remote service",
+      "role": "TCP",
+      "kind": "service",
+      "zone": "host"
+    },
+    {
+      "id": "sh",
+      "name": "Shell",
+      "role": "bash, strict",
+      "kind": "app",
+      "zone": "job"
+    },
+    {
+      "id": "fs",
+      "name": "Filesystem",
+      "role": "modes, locks",
+      "kind": "server",
+      "zone": "job"
+    }
+  ],
+  "channels": [
+    {
+      "id": "ctl",
+      "name": "Control",
+      "color": "green"
+    },
+    {
+      "id": "data",
+      "name": "Data",
+      "color": "blue"
+    },
+    {
+      "id": "err",
+      "name": "Failures",
+      "color": "amber"
+    }
+  ],
+  "steps": [
+    {
+      "from": "cron",
+      "to": "sh",
+      "channel": "ctl",
+      "payload": "start, bare PATH",
+      "title": "Start with a minimal environment",
+      "wire": "cron runs the script with a short PATH and a home directory\nPATH is searched left to right: bin1 first printed old, bin2 first printed new",
+      "why": "Do not rely on a profile file: set PATH, use absolute paths for critical tools and check which one wins with command -v.",
+      "check": {
+        "type": "choice",
+        "prompt": "The script works by hand and fails under cron with 'command not found'. Where do you look first?",
+        "options": [
+          {
+            "text": "The PATH and working directory the scheduler gives it",
+            "correct": true,
+            "why": "Right. Cron's environment is minimal; set both explicitly."
+          },
+          {
+            "text": "The CPU count of the host",
+            "why": "Command not found is a lookup failure, not a capacity one."
+          },
+          {
+            "text": "The file's umask only",
+            "why": "The ((umask)) affects new file modes, not command lookup."
+          }
+        ]
+      }
+    },
+    {
+      "from": "sh",
+      "to": "sh",
+      "channel": "ctl",
+      "payload": "set -euo pipefail",
+      "title": "Turn on strict mode",
+      "wire": "set -euo pipefail\nunset variable: step 1 ran, then 'unbound variable' and status 1\nfalse | true: 0 without pipefail, 1 with it",
+      "why": "Without strict mode (and ((pipefail))) the loose script carried on with an empty value; with it, the script stops where the mistake is."
+    },
+    {
+      "from": "sh",
+      "to": "fs",
+      "channel": "ctl",
+      "payload": "flock -n 9",
+      "title": "Take a lock that disappears with the process",
+      "wire": "exec 9>/var/lock/deploy.lock; flock -n 9 || exit 1\na TERM trap removed the lock (exit 0); no trap: exit 143, lock left",
+      "why": "A lock file survives a hard kill, but an flock is released when the process dies. Trap TERM and INT for any cleanup."
+    },
+    {
+      "from": "fs",
+      "to": "sh",
+      "channel": "data",
+      "payload": "files, log lines",
+      "title": "Process files with quoted, null-separated pipelines",
+      "wire": "find . -name '*.log' -print0 | xargs -0 ...\nfor f in $(find) saw 6 names for 2 files; -print0 | xargs -0 saw 2",
+      "why": "Quote every expansion and separate names by NUL, so a space or quote in a name cannot split an argument or delete the wrong file.",
+      "check": {
+        "type": "choice",
+        "prompt": "The script runs rm -rf \"$dir\"/* and $dir is empty. What stops the disaster?",
+        "options": [
+          {
+            "text": "${dir:?dir is not set}, which aborts when the variable is empty",
+            "correct": true,
+            "why": "Right. Without it the path becomes /*."
+          },
+          {
+            "text": "Removing the quotes",
+            "why": "Unquoted, it is still /* when empty (and splitting adds risk)."
+          },
+          {
+            "text": "Running it more slowly",
+            "why": "Speed changes nothing about what is deleted."
+          }
+        ]
+      }
+    },
+    {
+      "from": "sh",
+      "to": "net",
+      "channel": "data",
+      "payload": "GET /health",
+      "title": "Check the remote service by layers, with a timeout",
+      "wire": "getent hosts web -> 172.18.0.2; GET / -> HTTP/1.1 200 OK\nclosed port: refused at once; unreachable: hangs; timeout 1 -> status 124",
+      "why": "Resolve the name, connect, then speak the protocol. Refused and timed out are different failures, and every network call needs a limit."
+    },
+    {
+      "from": "net",
+      "to": "sh",
+      "channel": "err",
+      "payload": "timeout or error",
+      "title": "Report the real status and clean up",
+      "wire": "exit status 124 (timeout), 143 (SIGTERM), 137 (SIGKILL), 127 (not found)",
+      "why": "Exit statuses say what happened. The script should exit non-zero on failure and release its lock, so the scheduler and the next run both see the truth."
+    },
+    {
+      "from": "sh",
+      "to": "fs",
+      "channel": "ctl",
+      "payload": "df, /proc checks",
+      "title": "Verify disk and resources after the run",
+      "wire": "deleted-but-open file: freed 0 KB until closed, then 10,240 KB\n3,000 empty files cost 3,000 inodes of 655,360",
+      "why": "A cleanup step should check what actually freed (df and df -i), and look at /proc for processes still holding deleted files.",
+      "check": {
+        "type": "choice",
+        "prompt": "df still shows 100% after the script deleted a huge log. What do you check?",
+        "options": [
+          {
+            "text": "Which process still holds the deleted file open (/proc/<pid>/fd)",
+            "correct": true,
+            "why": "Right. Space returns when the last handle closes."
+          },
+          {
+            "text": "Whether du is installed",
+            "why": "du reports directory contents, not blocks held by open deleted files."
+          },
+          {
+            "text": "The umask of the script",
+            "why": "The umask has nothing to do with allocated space."
+          }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    {
+      "term": "umask",
+      "definition": "A mask that removes permission bits from the mode of newly created files and directories."
+    },
+    {
+      "term": "pipefail",
+      "definition": "A bash option that makes a pipeline fail if any command in it fails, instead of reporting only the last status."
+    }
+  ],
+  "closing": [
+    "Most shell incidents are a small set of facts met in other places: expansions split on spaces, pipelines report the last status, signals have different strengths and deleted files can still hold space.",
+    "The habits are cheap: strict mode, quote everything, trap TERM, bound every wait, and read the machine from /proc before changing it."
+  ]
+}
