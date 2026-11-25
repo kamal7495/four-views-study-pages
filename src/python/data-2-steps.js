@@ -662,5 +662,34 @@ doctest: 2 examples run, 0 failed
 
 == assertions and test design ==
 assert statements are removed when Python runs with -O, so use them for internal invariants, not for input validation
-a good unit test is small, deterministic, independent and named for the behaviour it checks; slow or random tests belong in a separate suite`}}
+a good unit test is small, deterministic, independent and named for the behaviour it checks; slow or random tests belong in a separate suite`}},
+
+{title:`Use modern concurrency and matching features: TaskGroup, timeout and match`,
+ what:`Run three tasks in an asyncio.TaskGroup where one fails, time out a slow await with asyncio.timeout, and destructure a dict and a list with match. Predict what happens to the sibling tasks and what exception type comes out.`,
+ files:[{name:`modern.py`,lang:`py`,code:`import asyncio, sys
+async def ok(n, d): await asyncio.sleep(d); return n
+async def bad(): await asyncio.sleep(0.01); raise ValueError("boom")
+async def main():
+    try:
+        async with asyncio.TaskGroup() as tg:
+            tg.create_task(ok(1, 0.2)); tg.create_task(bad()); t3 = tg.create_task(ok(3, 0.2))
+    except* ValueError as eg:
+        print("python", sys.version.split()[0], "| TaskGroup raised an ExceptionGroup with", len(eg.exceptions), "ValueError:", eg.exceptions[0], "| sibling task cancelled:", t3.cancelled())
+asyncio.run(main())
+async def t():
+    try:
+        async with asyncio.timeout(0.05): await asyncio.sleep(1)
+    except TimeoutError: print("asyncio.timeout(0.05) raised TimeoutError")
+asyncio.run(t())
+def f(x):
+    match x:
+        case {"op": "add", "args": [a, b]}: return a + b
+        case [first, *rest]: return (first, len(rest))
+        case _: return None
+print("match on a dict, a list and another value:", f({"op": "add", "args": [2, 3]}), f([9, 8, 7]), f(5))`}],
+ hood:`The TaskGroup raised an ExceptionGroup holding the one ValueError ('boom') and the sibling task was cancelled; except* handles it. asyncio.timeout(0.05) raised TimeoutError on a 1-second sleep. match took {'op': 'add', 'args': [2, 3]} to 5, [9, 8, 7] to (9, 2) and 5 to None. All of it ran on Python 3.12.16.`,
+ run:{cmd:`$ python lab.py modern
+python 3.12.16 | TaskGroup raised an ExceptionGroup with 1 ValueError: boom | sibling task cancelled: True
+asyncio.timeout(0.05) raised TimeoutError
+match on a dict, a list and another value: 5 (9, 2) None`}}
 ];

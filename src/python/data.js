@@ -99,7 +99,7 @@ class Point:
 {id:'concurrency',short:'GIL, concurrency',title:`The GIL, threads, processes and asyncio`,
  body:[
   `CPython runs Python bytecode in one thread at a time (the global interpreter lock), so threads do not speed up CPU-bound pure Python: four CPU jobs took 0.29 s sequentially and 0.29 s in four threads, and 0.13 s in four processes on this 10-core machine (including process start-up). Waiting for I/O releases the lock, so 20 waits of 0.1 s took 2.08 s sequentially and 0.11 s in 20 threads or 0.10 s with asyncio.`,
-  `Choose by the bottleneck: processes (or native extensions that release the GIL, such as NumPy) for CPU work, threads or asyncio for I/O, and a queue between them. Shared mutable state needs a lock; counter["n"] += 1 compiles to 12 bytecode instructions (load, add, store and more), so a thread switch can fall between them. The lab's unlocked run happened to count 800,000 correctly, which proves nothing: races depend on timing, and the fix is a lock, an atomic structure or no shared state.`],
+  `Choose by the bottleneck: processes (or native extensions that release the GIL, such as NumPy) for CPU work, threads or asyncio for I/O, and a queue between them. Shared mutable state needs a lock; counter["n"] += 1 compiles to 12 bytecode instructions (load, add, store and more), so a thread switch can fall between them. The lab's unlocked run happened to count 800,000 correctly, which proves nothing: races depend on timing, and the fix is a lock, an atomic structure or no shared state. Newer Python adds structure and a possible way past the GIL. asyncio.TaskGroup runs tasks together and cancels the siblings when one fails: in the lab, with one failing task the group raised an ExceptionGroup holding the ValueError, the sibling was cancelled and except* caught it, and asyncio.timeout(0.05) raised TimeoutError on a slow await (Python 3.12.16). From the Python 3.14 documentation (not run here, since the lab uses 3.12): a free-threaded build without the GIL is officially supported but the default build still has the GIL, with single-thread overhead of roughly 5 to 10%, and subinterpreters with their own GIL are available through concurrent.interpreters, with limits on sharing objects and extension support. Check which build you are on before assuming threads run in parallel.`],
  analogy:`The GIL is a single key to the one workshop: many workers can wait outside and do paperwork at the same time, but only one can use the machines.`,
  codes:[
   {file:'Instead of: threads for CPU-bound work',lang:'py',code:`with ThreadPoolExecutor(4) as ex: list(ex.map(cpu_heavy, jobs))        # no faster than a loop`},
@@ -144,7 +144,7 @@ timeit.repeat("f()", number=1000, repeat=5)        # take the minimum`}],
 {id:'style',short:'Pythonic habits',title:`Pythonic habits that prevent bugs`,
  body:[
   `Prefer clear built-ins and idioms: enumerate over index loops, zip for parallel sequences, dict.get and setdefault for defaults, comprehensions for simple transforms, with for resources, f-strings for formatting, pathlib for paths, and the standard library (collections, itertools, functools, dataclasses) before a dependency. Avoid mutating arguments unless the function's name says it does (the lab's normalise sorted the caller's list in place, which surprised its caller).`,
-  `Write for the reader: small functions, specific names, early returns, docstrings that state the contract, and type hints on public functions. Use a formatter and a linter (ruff or flake8, black) so style is never a review topic. Python's strength is that the simple version is usually fast enough and obviously correct; reach for cleverness only when a measurement says you must.`],
+  `Write for the reader: small functions, specific names, early returns, docstrings that state the contract, and type hints on public functions. Use a formatter and a linter (ruff or flake8, black) so style is never a review topic. Python's strength is that the simple version is usually fast enough and obviously correct; reach for cleverness only when a measurement says you must. The language keeps moving, so note the release you target. Structural pattern matching (match, case) works on dicts and lists as the lab showed on 3.12. From the Python 3.14 documentation (not run here): annotations are no longer evaluated eagerly (PEP 649 and 749, read them with annotationlib), so forward references need no quotes, and template strings (t'...', PEP 750) give a Template object that lets a library tell literal text from interpolated values, for example to escape HTML or SQL safely.`],
  analogy:`Like a well-organised kitchen: everything has a place, so anyone can cook and nobody grabs the wrong knife.`,
  codes:[
   {file:'Instead of: index loops and in-place surprises',lang:'py',code:`for i in range(len(items)): print(i, items[i])
@@ -817,7 +817,36 @@ doctest: 2 examples run, 0 failed
 
 == assertions and test design ==
 assert statements are removed when Python runs with -O, so use them for internal invariants, not for input validation
-a good unit test is small, deterministic, independent and named for the behaviour it checks; slow or random tests belong in a separate suite`}}
+a good unit test is small, deterministic, independent and named for the behaviour it checks; slow or random tests belong in a separate suite`}},
+
+{title:`Use modern concurrency and matching features: TaskGroup, timeout and match`,
+ what:`Run three tasks in an asyncio.TaskGroup where one fails, time out a slow await with asyncio.timeout, and destructure a dict and a list with match. Predict what happens to the sibling tasks and what exception type comes out.`,
+ files:[{name:`modern.py`,lang:`py`,code:`import asyncio, sys
+async def ok(n, d): await asyncio.sleep(d); return n
+async def bad(): await asyncio.sleep(0.01); raise ValueError("boom")
+async def main():
+    try:
+        async with asyncio.TaskGroup() as tg:
+            tg.create_task(ok(1, 0.2)); tg.create_task(bad()); t3 = tg.create_task(ok(3, 0.2))
+    except* ValueError as eg:
+        print("python", sys.version.split()[0], "| TaskGroup raised an ExceptionGroup with", len(eg.exceptions), "ValueError:", eg.exceptions[0], "| sibling task cancelled:", t3.cancelled())
+asyncio.run(main())
+async def t():
+    try:
+        async with asyncio.timeout(0.05): await asyncio.sleep(1)
+    except TimeoutError: print("asyncio.timeout(0.05) raised TimeoutError")
+asyncio.run(t())
+def f(x):
+    match x:
+        case {"op": "add", "args": [a, b]}: return a + b
+        case [first, *rest]: return (first, len(rest))
+        case _: return None
+print("match on a dict, a list and another value:", f({"op": "add", "args": [2, 3]}), f([9, 8, 7]), f(5))`}],
+ hood:`The TaskGroup raised an ExceptionGroup holding the one ValueError ('boom') and the sibling task was cancelled; except* handles it. asyncio.timeout(0.05) raised TimeoutError on a 1-second sleep. match took {'op': 'add', 'args': [2, 3]} to 5, [9, 8, 7] to (9, 2) and 5 to None. All of it ran on Python 3.12.16.`,
+ run:{cmd:`$ python lab.py modern
+python 3.12.16 | TaskGroup raised an ExceptionGroup with 1 ValueError: boom | sibling task cancelled: True
+asyncio.timeout(0.05) raised TimeoutError
+match on a dict, a list and another value: 5 (9, 2) None`}}
 ];
 /* ---------- QUIZ data ---------- */
 var QUIZ=[

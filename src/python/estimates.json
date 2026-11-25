@@ -38,5 +38,9 @@
  "9": {
   "q": "Predict: of six unittest tests on slugify and average, which fails, and how long does a mocked 5-second dependency take?",
   "a": "test_slug_punctuation fails (punctuation is kept); the mocked call returns in 0.000 s. Doctest ran 2 examples with 0 failures."
+ },
+ "10": {
+  "q": "Predict: when one task in an asyncio.TaskGroup fails, what happens to its siblings and what exception type reaches the caller?",
+  "a": "The siblings are cancelled and an ExceptionGroup reaches the caller (handled with except*)."
  }
 }

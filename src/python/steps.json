@@ -58,5 +58,18 @@
   "cmd": "testing",
   "what": "Run six unittest tests (one of which exposes a real defect), patch a function that would sleep for five seconds, and run doctests from a docstring. Predict which test fails.",
   "hood": "Six tests ran with one failure: test_slug_punctuation, because slugify kept the comma and exclamation mark. All three subTest cases passed. With mock.patch the conversion returned 20.0 in 0.000 s instead of waiting five seconds, and the doctest ran 2 examples with 0 failures."
+ },
+ {
+  "title": "Use modern concurrency and matching features: TaskGroup, timeout and match",
+  "cmd": "modern",
+  "what": "Run three tasks in an asyncio.TaskGroup where one fails, time out a slow await with asyncio.timeout, and destructure a dict and a list with match. Predict what happens to the sibling tasks and what exception type comes out.",
+  "hood": "The TaskGroup raised an ExceptionGroup holding the one ValueError ('boom') and the sibling task was cancelled; except* handles it. asyncio.timeout(0.05) raised TimeoutError on a 1-second sleep. match took {'op': 'add', 'args': [2, 3]} to 5, [9, 8, 7] to (9, 2) and 5 to None. All of it ran on Python 3.12.16.",
+  "files": [
+   {
+    "name": "modern.py",
+    "path": "cmds/modern.py",
+    "lang": "py"
+   }
+  ]
  }
 ]

@@ -218,6 +218,11 @@ doctest: 2 examples run, 0 failed
 assert statements are removed when Python runs with -O, so use them for internal invariants, not for input validation
 a good unit test is small, deterministic, independent and named for the behaviour it checks; slow or random tests belong in a separate suite
 
+## modern
+python 3.12.16 | TaskGroup raised an ExceptionGroup with 1 ValueError: boom | sibling task cancelled: True
+asyncio.timeout(0.05) raised TimeoutError
+match on a dict, a list and another value: 5 (9, 2) None
+
 ## debug
 ## d01  the list that changed under the caller's feet
 normalise(orig) sorted the caller's list in place: orig = [1, 2, 3]

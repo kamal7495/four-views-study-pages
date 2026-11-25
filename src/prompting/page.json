@@ -79,6 +79,11 @@
   ],
   "further": [
     {
+      "label": "Prompt engineering overview",
+      "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview",
+      "note": "Anthropic; links to the best-practices page"
+    },
+    {
       "label": "Prompt engineering interactive tutorial",
       "url": "https://github.com/anthropics/prompt-eng-interactive-tutorial",
       "note": "Anthropic"
