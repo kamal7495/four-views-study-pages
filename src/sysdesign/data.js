@@ -141,6 +141,42 @@ A failure at step 3 runs the compensations of steps 2 and 1, in reverse order.`}
 remote call first, short transaction pool=5 requests=50  ok=50  timed out=0   time=314 ms`}],
  say:`Timeouts everywhere, retries only when idempotent and with jittered backoff, circuit breakers and bulkheads around dependencies, and rate limits at the edge.`},
 
+{id:'security',short:'Auth and security',title:`Authentication, authorization and encryption`,
+ body:[
+  `[[Authentication]] answers who you are; [[authorization]] answers what you may do. Keep them apart: a valid login says nothing about permission. Web apps use a server-side session (an opaque id in a cookie, the state in a shared store) or a signed token such as a JWT that any service can verify without a lookup. The trade-off is revocation: a session can be deleted at once, a token stays valid until it expires, so keep tokens short-lived and pair them with a refresh token. Passwords are stored only as slow, salted hashes (bcrypt or Argon2), never in plain text or with a fast hash.`,
+  `OAuth 2.0 delegates authorization (an app acts on your behalf with a limited scope) and OpenID Connect adds identity on top. Authorize on the server for every request and in every service that owns data, never only in the client or only at the gateway; common models are roles (RBAC) and rules over attributes (ABAC). Encrypt in transit with TLS and at rest with managed keys, keep secrets in a secrets manager and not in code or images, and give each service the least privilege it needs.`],
+ analogy:`A building: the badge reader at the door proves who you are, but each room still checks whether that badge is allowed in.`,
+ codes:[{file:'Where each check belongs',lang:'log',code:`Login              -> verify a salted slow hash, issue a short-lived token (minutes) plus a refresh token
+Every request      -> verify the token signature and expiry, then check permission for THIS resource
+Service to service -> mutual TLS or signed service tokens, not network location
+Secrets            -> secrets manager, rotated; never in the repository or the image
+Revocation         -> short expiry, a denylist for emergencies, delete server-side sessions`}],
+ say:`I separate authentication from authorization, keep tokens short-lived, check permissions on the server for every resource, and encrypt in transit and at rest with secrets in a manager.`},
+
+{id:'delivery',short:'Shipping and observing',title:`CI/CD, deployment strategies and observability`,
+ body:[
+  `A pipeline builds once, tests, and promotes the same artifact through environments. Deployment strategies trade speed for risk: a rolling update replaces instances gradually, blue-green switches traffic between two full environments (instant rollback, double capacity), and a canary sends a small share of traffic to the new version and widens it only while the error rate and latency stay healthy. Feature flags separate deploying code from releasing it. Database changes need the expand and contract pattern (add the new column, write both, migrate, then remove the old one) so old and new code can run together.`,
+  `You cannot fix what you cannot see. Observability has three signals: logs (events, structured with a request id), metrics (numbers over time, such as request rate, errors and duration per service) and traces (one request followed across services). Alert on symptoms users feel, tied to an SLO and its error budget, not on every CPU spike, and make sure each alert says what to do. Propagate one correlation id through every call so a single request can be followed.`],
+ analogy:`Releasing is like opening a new road: first a few cars (canary), watch the traffic cameras (observability), and keep the old road open until you trust the new one.`,
+ codes:[{file:'A canary release, in numbers you decide up front',lang:'log',code:`step 1   1% of traffic   hold 10 min   continue if error rate <= baseline + 0.1% and p99 <= baseline + 20%
+step 2   10% of traffic  hold 30 min   same checks
+step 3   50%, then 100%
+any check fails          -> shift traffic back to the old version (seconds), then investigate`}],
+ say:`I ship small, gradual changes with a fast rollback, separate deploy from release with flags, and watch logs, metrics and traces tied to an SLO.`},
+
+{id:'dataflow',short:'Batch, streams, APIs',title:`Batch and stream processing, and choosing REST, RPC or GraphQL`,
+ body:[
+  `[[Batch processing]] works on a bounded set of data on a schedule: high throughput, simple retries, but results arrive late (a nightly report). [[Stream processing]] handles an unbounded flow of events as they arrive: low latency, but it must deal with windows (count per minute), late and out-of-order events, state, and at-least-once delivery, so handlers need to be idempotent. Many systems combine them: a stream for fresh numbers and a batch job that recomputes the exact figures later.`,
+  `For the API style, REST suits public resource-oriented APIs and caches well; RPC (for example gRPC) suits internal calls that expose actions with a strict schema and low overhead; GraphQL lets the client ask for exactly the fields it needs in one request, which cures over-fetching and many round trips for varied clients, but it makes HTTP caching harder, can trigger N+1 queries behind the resolvers, and needs limits on query depth and cost.`],
+ analogy:`Batch is the monthly statement; a stream is the live balance on your phone. GraphQL is ordering a la carte instead of a set menu.`,
+ codes:[{file:'Choosing between them',lang:'log',code:`Nightly totals, the exact figure matters     -> batch
+Fraud alert within seconds                   -> stream, idempotent handlers, a late-event window
+Fresh dashboard plus exact end-of-day number -> stream now, batch recompute later
+Public API, cacheable resources              -> REST
+Internal service calls, strict schema        -> gRPC
+Many client types needing different fields   -> GraphQL with depth and cost limits`}],
+ say:`I pick batch or streaming from the latency the business needs, make stream handlers idempotent, and choose REST, RPC or GraphQL from the clients and caching needs.`},
+
 {id:'fintech',short:'Money systems',title:`Designing systems that move money`,
  body:[
   `Money systems add rules that most interview designs skip. Store amounts as [[decimal]] (BigDecimal, NUMERIC), never floating point, with an explicit currency and rounding rule. Record movements in a [[double-entry ledger]]: every transfer is a debit and a credit that sum to zero, rows are append-only, and corrections are new entries, never updates.`,
@@ -394,7 +430,16 @@ var QUIZ=[
  exp:`POST is not idempotent. The client sends the same key on every retry and the server stores the first result under it, so a retry returns that result instead of charging twice.`},
 {id:'system-design-q-22',short:`Availability maths`,q:`Two components that must both work are each 99.9% available. What availability does a request that crosses both get?`,
  opts:["99.9%, the same as one component, since the slower one decides", "99.9999%, since two components always make the path more reliable", "About 99.8%, since 0.999 x 0.999 = 0.998", "100%, since independent failures cancel each other out"],ans:2,
- exp:`Availabilities in sequence multiply (0.998001); only redundant copies in parallel improve the figure, and only if their failures are independent.`}
+ exp:`Availabilities in sequence multiply (0.998001); only redundant copies in parallel improve the figure, and only if their failures are independent.`},
+{id:'system-design-q-23',short:`Token revocation`,q:`A signed JWT access token is valid for 24 hours. A user's account is compromised. What is the main problem with that design?`,
+ opts:["It stays valid until it expires, so make it short-lived", "Nothing, since a signed token can always be recalled", "Signatures cannot be verified without calling the issuer", "JWTs cannot carry the user's identity to other services"],ans:1,
+ exp:`A signed token needs no lookup, which is also why it cannot be revoked early: use short expiry plus a refresh token, and a denylist for emergencies.`},
+{id:'system-design-q-24',short:`Canary release`,q:`Why release a new version to 1% of traffic first?`,
+ opts:["It removes the need for monitoring after the release", "It lets the old version be deleted from the servers at once", "A bad release harms few users and can be rolled back fast", "It makes the build pipeline run faster than usual"],ans:3,
+ exp:`A canary limits the blast radius and widens only while error rate and latency stay within the thresholds set in advance.`},
+{id:'system-design-q-25',short:`Stream or batch`,q:`A dashboard must show order counts within seconds, and finance needs the exact end-of-day figure. What fits?`,
+ opts:["Stream for now, batch recompute for the exact figure", "Batch only, run every minute through the whole day", "Stream only, trusting the live counts as the final figure", "GraphQL, since it lets the client ask for exact figures"],ans:0,
+ exp:`Streams give fresh but possibly approximate numbers (late events, retries); a batch job over the complete data gives the exact total.`}
 ];
 
 /* ---------- DEBUG data ---------- */
