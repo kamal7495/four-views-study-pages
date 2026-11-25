@@ -42,15 +42,15 @@ Every page has **Learn** and **Quiz**. The other tabs vary, so check which tabs 
 
 ## 3. A way to work through one subject
 
-A week per subject works well. The library shows a similar plan under "This week's focus", with a few differences in wording.
+A week per subject works well. The library shows a similar plan for the day in its "This week's focus" panel, with a Mark Block 2 done button. Its wording differs a little (for example, on Monday it says to add no new cards until you write your own at the end of the session).
 
 | Day | Do this |
 | :- | :- |
 | Monday | Read Learn. Walk the Lab steps and predict each result. Trace one diagram end to end. |
-| Tuesday | Close the page. In the Lab at Experienced level, write a file from memory, then compare and mark the gaps. On pages without code to rebuild (Software Architecture, Cyber Security, Better English), sketch the design or explain a concept from memory instead. |
+| Tuesday | Close the page. In the Lab at Experienced level, write a file from memory, then compare and mark the gaps. If the Lab has no code to rebuild (Better English, and others where the steps are commands and output), sketch the design or explain a concept from memory instead. |
 | Wednesday | Work Decide if the page has it (otherwise Explore or Flow), then do a mixed review in the library. |
 | Thursday | Work Debug (or Fix it). Explain each root cause before you open the options, then re-read the concepts its explanations point to. |
-| Friday | Closed-book audit in the library for this subject, then explain one design decision out loud and say what would change your mind. The library also links an interview coach; that link goes to a private Claude page, so it only works for the owner. |
+| Friday | A 30-minute transfer audit: a closed-book audit in the library for this subject, then explain one design decision out loud and say what would change your mind. The library also links an interview coach; that link goes to a private Claude page, so it only works for the owner. |
 | Saturday | Optional: review what is due and write a summary from memory. |
 | Sunday | Rest. At most a short review. |
 
