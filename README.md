@@ -1,5 +1,7 @@
 # Study pages
 
+Learner guide: see [HOW-TO-USE.md](HOW-TO-USE.md) for how to work through the pages and the review library.
+
 Self-contained HTML study pages, one subject each, in the "… in Four Views" format
 (Learn, Build or Lab, Quiz, Debug), with extra tabs built from NthView views.
 
