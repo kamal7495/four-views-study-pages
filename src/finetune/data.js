@@ -728,7 +728,10 @@ var QUIZ=[
  exp:`Gates are written in advance so that a failure triggers work, not a change of the bar. The routed adapter kept general loss at the base value but needs more task capacity, which is the next thing to improve.`},
 {id:'finetune-q-20',short:`Adapter and base`,q:`An adapter that scored 81.7% on its own base scored 0.0% on a different base with the same architecture. What does this require?`,
  opts:["Using whichever base is newest, because adapters transfer to any base","Merging every adapter at once, because merged models ignore the base","Quantising the adapter, since 4-bit adapters are portable across all bases of that shape","Pinning the base by hash with the adapter, and retraining when the base changes"],ans:3,
- exp:`An adapter is a delta on specific weights. Record the base hash, data, code and evaluation report in a registry, keep a rollback and plan retraining for each new base.`}
+ exp:`An adapter is a delta on specific weights. Record the base hash, data, code and evaluation report in a registry, keep a rollback and plan retraining for each new base.`},
+{id:'finetune-q-21',short:`LoRA scaling`,q:`With default LoRA settings r = 8 and lora_alpha = 8, what is the scale applied to the adapter output?`,
+ opts:["1, since the scale is lora_alpha divided by r", "8, since the scale equals the rank of the update", "64, since the scale is r multiplied by alpha", "0, because B starts at zero and stays there"],ans:0,
+ exp:`Scale = lora_alpha / r = 1; with use_rslora it becomes lora_alpha / sqrt(r). B starts at zero, so the adapter begins as a no-op but still trains.`}
 ];
 
 /* ---------- DEBUG data ---------- */

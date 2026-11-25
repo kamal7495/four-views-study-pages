@@ -59,7 +59,16 @@ var QUIZ=[
  exp:`In the lab the cost was a list scan; replacing it with a set cut 3.6 ms to 1.1 ms on 20,000 rows and scaled linearly after that.`},
 {id:'python-q-20',short:`Mocks`,q:`Why patch a slow dependency (a 5 s network call) in a unit test?`,
  opts:["Because unit tests are not allowed to use the standard library","Because mocks always make tests more accurate than real calls","To avoid writing assertions about the behaviour of the code","To keep the test fast and deterministic"],ans:3,
- exp:`The patched call returned in 0.000 s. Mocks encode assumptions, so keep some tests against the real dependency.`}
+ exp:`The patched call returned in 0.000 s. Mocks encode assumptions, so keep some tests against the real dependency.`},
+{id:'python-q-21',short:`TaskGroup`,q:`One task in an asyncio.TaskGroup raises ValueError while its siblings are still running. What happens?`,
+ opts:["The siblings keep running and the error is ignored", "They are cancelled and an ExceptionGroup is raised", "Only the failing task stops and the others finish", "The group waits for every task and returns the results"],ans:1,
+ exp:`The lab's group raised an ExceptionGroup holding the ValueError, the sibling task was cancelled, and except* caught it.`},
+{id:'python-q-22',short:`Free-threaded build`,q:`On the standard Python 3.14 build, do four CPU-bound threads run faster than one thread doing all the work?`,
+ opts:["Yes, about 3 times, because Python 3.14 removed the GIL", "Yes, about 2 times, because threads share one core", "No, they are slower by a factor of four from locking", "No: the GIL is on in the standard build"],ans:3,
+ exp:`On 3.14.10 the standard build took 0.20 s with threads against 0.22 s sequentially (1.1x); the free-threaded build took 0.06 s against 0.21 s (3.3x).`},
+{id:'python-q-23',short:`Deferred annotations`,q:`In Python 3.14, what happens when you define def f(x: Missing): ... and Missing does not exist yet?`,
+ opts:["Nothing: annotations are lazy, so the def works", "A NameError is raised as soon as the def runs", "A SyntaxError is raised when the module is compiled", "The annotation is silently replaced by None at definition"],ans:0,
+ exp:`Annotations are deferred: annotationlib returned the string in STRING format and raised NameError only in VALUE format.`}
 ];
 
 /* ---------- DEBUG data ---------- */

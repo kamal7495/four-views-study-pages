@@ -640,7 +640,13 @@ var QUIZ=[
  exp:`var needs an initializer from which the type can be inferred, so a bare declaration, null and a method reference are all rejected. It also works only for local variables, not fields or parameters.`},
 {id:'java-q-20',short:`Records & sealed`,q:`What does [[sealed interface Shape permits Circle, Square]] give you?`,
  opts:["Circle and Square become immutable data classes automatically, with no code","Circle and Square are loaded together by the very same class loader","Shape's methods can no longer be overridden by any of its implementers","Only the named classes can implement Shape, closing the set of cases"],ans:3,
- exp:`A sealed type names its permitted subtypes, each of which must be final, sealed or non-sealed. It closes the hierarchy for the compiler; records are a separate feature that is often combined with it.`}
+ exp:`A sealed type names its permitted subtypes, each of which must be final, sealed or non-sealed. It closes the hierarchy for the compiler; records are a separate feature that is often combined with it.`},
+{id:'java-q-21',short:`Pattern switch in 17`,q:`On JDK 17, you write a switch over Object with case Integer i && i > 40. What happens without --enable-preview?`,
+ opts:["It compiles and runs, as pattern switch is final in 17", "It runs but prints a warning on each execution", "The compile fails: it is a preview in 17", "It compiles but throws an error at run time"],ans:2,
+ exp:`The lab's compile failed with 'patterns in switch statements are a preview feature and are disabled by default'; later releases finalised it and use the when keyword.`},
+{id:'java-q-22',short:`Strong encapsulation`,q:`On JDK 17, code calls setAccessible(true) on the private String.value field. What happens?`,
+ opts:["It works, with a warning printed to the console", "InaccessibleObjectException: strong encapsulation", "It works only if the code runs as a module", "A NullPointerException, since the field is not found"],ans:1,
+ exp:`JEP 403 removed --illegal-access: the lab got InaccessibleObjectException, and libraries need --add-opens or an update.`}
 ];
 
 /* ---------- DEBUG data ---------- */

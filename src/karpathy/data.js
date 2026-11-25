@@ -1202,7 +1202,10 @@ var QUIZ=[
  exp:`With a single token per step the arithmetic intensity (FLOPs per byte read) is low, so speed follows how fast weights and cache stream from memory. Batching requests amortises the weight reads; FlashAttention cuts attention's memory traffic.`},
 {id:'karpathy-q-21',short:`Order-blind attention`,q:`The tokens fed to one self-attention layer with no position information are shuffled. What happens to the outputs?`,
  opts:["They shuffle the same way: no sense of order", "They change completely, since the scores depend on the order", "They become zero, because the causal mask hides every token", "Only the first token's output changes, and the rest stay put"],ans:0,
- exp:`The lab's difference was 1.19e-07 (float error); adding sinusoidal position encodings to the slots gave 0.421 for the same shuffle.`}
+ exp:`The lab's difference was 1.19e-07 (float error); adding sinusoidal position encodings to the slots gave 0.421 for the same shuffle.`},
+{id:'karpathy-q-22',short:`Dropout at test time`,q:`After training with dropout 0.3, how should the model run at evaluation time?`,
+ opts:["With dropout still on, so that results stay random", "With the learning rate doubled to compensate for dropout", "With half of the weights deleted, to match training", "In eval mode, which turns dropout off"],ans:3,
+ exp:`In the lab two forward passes differed in train mode and matched in eval mode; dropout trades a higher training loss for a lower held-out one.`}
 ];
 
 /* ---------- DEBUG data ---------- */

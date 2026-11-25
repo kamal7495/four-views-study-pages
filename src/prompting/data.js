@@ -884,7 +884,10 @@ var QUIZ=[
  exp:`The lab's scripted worst-case model obeyed, and the read-only allowlist (and human approval) blocked the refund. Prompt wording and escaping help but are not guarantees; least privilege is.`},
 {id:'prompting-q-20',short:`Release gate`,q:`Prompt v3 scores 11 of 12, the same as v2, but billing recall fell from 3 of 3 to 2 of 3. What should the gate do?`,
  opts:["Pass it, since accuracy did not fall and the average is the only number that matters","Pass it, because one ticket out of twelve is within the normal run-to-run noise","Delete the golden set, since it caused a failure that nobody can reproduce","Fail it on the per-class regression, and investigate the broken billing ticket"],ans:3,
- exp:`Averages hide trade-offs. v3 fixed one ticket and broke another, so an accuracy-only gate passes it while a per-class check catches it. Add the broken case to the golden set.`}
+ exp:`Averages hide trade-offs. v3 fixed one ticket and broke another, so an accuracy-only gate passes it while a per-class check catches it. Add the broken case to the golden set.`},
+{id:'prompting-q-21',short:`Before prompting`,q:`What should exist before you start prompt engineering a use case?`,
+ opts:["A longer system prompt with every rule you can think of", "A fine-tuned model, so that the prompt can be short", "Success criteria, a way to test them, and a first draft", "A list of the most expensive models to compare first"],ans:2,
+ exp:`Anthropic's overview says to define success criteria and tests first, and notes that some failures are better fixed by changing the model than the prompt.`}
 ];
 
 /* ---------- DEBUG data ---------- */

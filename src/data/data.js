@@ -646,6 +646,9 @@ var QUIZ=[
 {id:'data-q-21',short:`unstack`,q:`s = df.groupby(['region', 'qty'])['amount'].mean() has a two-level index. Which call moves qty into columns?`,
  opts:["s.unstack('qty'), which gives one row per region", "s.reset_index(drop=True), which keeps both levels as they are", "s.stack('qty'), which adds another level to the index", "s.resample('qty'), which groups the values by time period"],ans:0,
  exp:`unstack pivots an index level into columns: the lab's 20-row MultiIndex became a 4 by 5 table.`},
+{id:'data-q-22',short:`resample`,q:`60 daily values starting on a Thursday are resampled to weekly sums (weeks ending Sunday). Why is the first row smaller?`,
+ opts:["Pandas drops the first day of every series by default", "The first period has only 4 days (Thu to Sun)", "The first week is always an average, not a sum", "Weekly sums skip the days that fall on a weekend"],ans:1,
+ exp:`The lab got 9 rows, the first covering 4 days: a partial first period is normal, so check boundaries before comparing weeks.`},
 ];
 
 var CASES=[

@@ -863,7 +863,10 @@ var QUIZ=[
  exp:`The standard deviation of q.k was 2.00 at d = 4 and 31.94 at d = 1,024; the mean largest weight was 0.960 unscaled against 0.246 scaled, and the softmax Jacobian norm fell from 0.326 to 0.053 unscaled.`},
 {id:'mathai-q-21',short:`Active constraint`,q:`Minimise (x - 2)^2 subject to x <= 1. What are the solution and its multiplier?`,
  opts:["x = 1 with multiplier 2.0: the constraint is active", "x = 2 with multiplier 0, since the minimum is allowed", "x = 1 with multiplier 0, since the optimum is on the boundary", "x = 2 with multiplier 2.0, since the constraint is binding"],ans:1,
- exp:`The unconstrained minimum x = 2 violates the constraint, so the optimum sits on x = 1 with a positive multiplier (2.0 in the lab); with x <= 3 it was inactive with multiplier 0.`}
+ exp:`The unconstrained minimum x = 2 violates the constraint, so the optimum sits on x = 1 with a positive multiplier (2.0 in the lab); with x <= 3 it was inactive with multiplier 0.`},
+{id:'mathai-q-22',short:`Ridge as a constraint`,q:`What is the relationship between ridge regression and a norm-constrained least-squares fit?`,
+ opts:["They are unrelated: one penalises, the other filters data", "Each lambda matches some radius, same solution", "Ridge always gives a larger norm than the constrained fit", "The constrained fit needs more data than ridge does"],ans:1,
+ exp:`In the lab, ridge solutions at lambda 1, 20 and 200 matched constrained fits with the same radius to within 1e-15.`}
 ];
 
 /* ---------- DEBUG data ---------- */

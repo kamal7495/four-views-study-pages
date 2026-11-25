@@ -1311,7 +1311,13 @@ var QUIZ=[
  exp:`Plain VACUUM marks space reusable but rarely shrinks the file. VACUUM FULL rewrote it to 104 kB in the lab, but takes an exclusive lock; alternatives rewrite online (for example with extensions).`},
 {id:'sql-q-21',short:`PITR`,q:`A bad DELETE ran at 10:02 and streaming replication copied it to the standby. What restores the rows?`,
  opts:["Logical replication to a second server, run the same way", "VACUUM FULL on the table, which rewrites it from old pages", "Point-in-time recovery: a base backup plus archived WAL to 10:01", "Failing over to the standby, since it is a full copy"],ans:3,
- exp:`Replication copies the mistake. PITR restores a backup and replays archived WAL to a chosen moment: in the lab the restore to a timestamp before the DELETE came back with rows 1, 2 and 3, while logical replication copied the DELETE to the subscriber.`}
+ exp:`Replication copies the mistake. PITR restores a backup and replays archived WAL to a chosen moment: in the lab the restore to a timestamp before the DELETE came back with rows 1, 2 and 3, while logical replication copied the DELETE to the subscriber.`},
+{id:'sql-q-22',short:`Logical replication`,q:`A bad DELETE runs on a logical-replication publisher. What happens on the subscriber?`,
+ opts:["Nothing, because logical replication ignores deletes", "It keeps the rows, since a subscription only adds data", "It replays the DELETE and loses the rows too", "It stops replicating until someone approves the change"],ans:2,
+ exp:`In the lab the subscriber went from 4 rows to 0: replication copies mistakes as faithfully as changes.`},
+{id:'sql-q-23',short:`DDL and replication`,q:`ALTER TABLE ADD COLUMN runs on a logical-replication publisher. What is true on the subscriber?`,
+ opts:["The column appears there automatically", "The schema is not copied: you must alter it yourself", "The subscription is dropped by the server at once", "The new column is added but stays empty for all rows"],ans:1,
+ exp:`Logical replication copies row changes, not DDL: the lab's subscriber kept columns id and v while the publisher had id, v and extra.`}
 ];
 
 /* ---------- DEBUG data ---------- */

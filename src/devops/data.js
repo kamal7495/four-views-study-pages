@@ -707,7 +707,10 @@ RUN ./mvnw -B package`,
  exp:`Postgres needs a few seconds to initialise after its container starts. Add a health check to the database and use [[condition: service_healthy]], and make the app retry its connection anyway.`},
 {id:'devops-q-21',short:`Deployment vs StatefulSet`,q:`Stateless API pods that are interchangeable, versus a database that needs a stable identity and its own volume. Which controllers?`,
  opts:["StatefulSet for the API, so every request lands on the same pod each time","Deployment for the API, StatefulSet for the database (stable name, own volume)","Deployment for both, because a Service already gives every pod a stable identity","StatefulSet for both, since it is the newer controller and replaces Deployments"],ans:1,
- exp:`A Deployment treats pods as interchangeable. A StatefulSet gives each pod a stable name and its own persistent volume, which is what a database needs.`}
+ exp:`A Deployment treats pods as interchangeable. A StatefulSet gives each pod a stable name and its own persistent volume, which is what a database needs.`},
+{id:'devops-q-22',short:`DORA metrics`,q:`Which metric did DORA add to the original four, measuring unplanned deployments triggered by production incidents?`,
+ opts:["Mean time between failures per service", "Lead time for incident tickets to be closed", "Customer-reported defect density per release", "Deployment rework rate"],ans:3,
+ exp:`The DORA site lists five metrics: change lead time, deployment frequency, failed deployment recovery time, change fail rate and deployment rework rate.`}
 ];
 
 /* ---------- DEBUG data ---------- */

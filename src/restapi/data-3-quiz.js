@@ -59,7 +59,13 @@ var QUIZ=[
  exp:`The lab's diff found a removed PATCH operation, Item.qty's maximum lowered from 100 to 10 and a new required field "currency". Additive changes produced no lines.`},
 {id:'restapi-q-20',short:`Long task`,q:`A report takes two minutes to generate. How should the API expose it?`,
  opts:["Keep the connection open for two minutes and return 200 at the end","Split the report across several GET requests, one for each minute","Return 200 immediately with an empty body, then email the user","202 Accepted with a Location to a status resource to poll"],ans:3,
- exp:`Long work becomes a resource: 202 with a status URL and Retry-After, then the result. Keep the same rules: idempotency keys to avoid duplicate reports, clear codes, and optionally a webhook.`}
+ exp:`Long work becomes a resource: 202 with a status URL and Retry-After, then the result. Keep the same rules: idempotency keys to avoid duplicate reports, clear codes, and optionally a webhook.`},
+{id:'restapi-q-21',short:`405 and Allow`,q:`A client sends GET to a path that only accepts POST. What should the response contain?`,
+ opts:["404 Not Found, since the path does not exist for GET", "200 with an empty body, as the request is harmless", "400 Bad Request, with the reason in the body text", "405 Method Not Allowed, with an Allow header"],ans:3,
+ exp:`The lab's FastAPI app returned 405 with Allow: POST, which tells the client what it may use.`},
+{id:'restapi-q-22',short:`Framework codes`,q:`A FastAPI endpoint receives a text/plain body where JSON is expected. Which status did the lab get?`,
+ opts:["422, although the RFC says 415 here", "415, exactly as RFC 9110 defines for it", "400, since the body syntax is not valid JSON", "500, since the framework cannot parse the body"],ans:0,
+ exp:`The text/plain body, the missing field and malformed JSON all gave 422: test what your framework returns and document it.`}
 ];
 
 /* ---------- DEBUG data ---------- */

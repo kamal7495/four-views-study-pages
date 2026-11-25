@@ -3402,7 +3402,16 @@ expect(response.status()).toBe(201);`,
  exp:`[[expect(...).toBeVisible()]] retries until the condition holds or the timeout ends, so it returns as soon as the message appears. A fixed pause is always too long on a fast run and too short on a slow one.`},
 {id:'playwright-q-17',short:`retryStrategy`,q:`With retries: 2 and retryStrategy: 'isolated', when does a failed test's retry run?`,
  opts:["Only on the next CI run, since retries are never in-process", "At the end, after the other tests, one at a time", "Immediately on the next free worker, as the default does", "Never, since isolated switches retries off for the run"],ans:2,
- exp:`In the lab the order was A (failed), B, C, then A retry #1 with 'isolated', against A, A retry #1, B, C with the default 'immediate'.`}
+ exp:`In the lab the order was A (failed), B, C, then A retry #1 with 'isolated', against A, A retry #1, B, C with the default 'immediate'.`},
+{id:'playwright-q-18',short:`locator.within`,q:`page.getByRole('cell').nth(2).within(page.getByRole('row')) on a table. What does it match?`,
+ opts:["Only the third cell of the whole table", "Every cell in the first row of the table", "The third cell inside each row", "The third row of the table, as a whole"],ans:2,
+ exp:`within() resolves nth() separately inside each parent: the lab returned ["A3","B3"] against ["A3"] for the plain locator.`},
+{id:'playwright-q-19',short:`Test locks`,q:`Two tests in different files declare lock: 'user-settings' and run with two workers. How do they run?`,
+ opts:["At the same time, since they are in different files", "One after the other, because they share a lock name", "In the same worker, but in an unpredictable order", "They are skipped, since a lock is only a label"],ans:1,
+ exp:`Tests sharing a lock never run concurrently: two 600 ms tests overlapped without a lock and ran one after the other with it.`},
+{id:'playwright-q-20',short:`ariaSnapshotJSON`,q:`What does locator.ariaSnapshotJSON() return for a list of two checkbox items?`,
+ opts:["A string of YAML, the same as ariaSnapshot()", "A screenshot of the list, encoded as a base64 text", "A single number counting the matching elements", "An array of role/name nodes with children"],ans:3,
+ exp:`The lab got [{"role":"list","children":[{"role":"listitem",...}]}] with checkbox names and checked flags: the same tree as the YAML snapshot, as JSON.`}
 ];
 
 /* ---------- DEBUG data ---------- */

@@ -531,7 +531,13 @@ for (Author a : authors) {
  exp:`You cannot add an annotation to code you do not own, so a [[@Bean]] method in a configuration class constructs it. Your own classes are found by scanning, so [[@Component]] (or [[@Service]]) is the lighter choice.`},
 {id:'spring-q-17',short:`API versioning`,q:`A Spring MVC app versions its API by header and declares versions 1 and 2 only. What does a request with X-API-Version: 9 get?`,
  opts:["The latest version, since unknown versions fall forward", "HTTP 404, since no controller method has that path", "HTTP 500, since the resolver throws an unhandled error", "HTTP 400, because the version is not supported"],ans:3,
- exp:`The lab returned 400 for the unsupported version 9, 'hello v2' for header 2 and the configured default (v1) with no header.`}
+ exp:`The lab returned 400 for the unsupported version 9, 'hello v2' for header 2 and the configured default (v1) with no header.`},
+{id:'spring-q-18',short:`RestTestClient`,q:`What is RestTestClient in Spring Boot 4 used for?`,
+ opts:["Fluent HTTP assertions in tests, on MockMvc or a server", "Calling remote services from production code, with retries", "Generating OpenAPI documents from the controller classes", "Replacing JUnit as the test runner for the web layer"],ans:0,
+ exp:`The lab bound it to a running server and asserted status and body in one fluent chain.`},
+{id:'spring-q-19',short:`Jackson 3`,q:`On the lab's Spring Boot 4.1.2 classpath, which Jackson packages were present?`,
+ opts:["com.fasterxml.jackson only, as in Boot 3", "Both versions, side by side, with Jackson 2 preferred", "tools.jackson (Jackson 3), not the old packages", "Neither, since Boot 4 uses its own JSON parser"],ans:2,
+ exp:`The tools.jackson ObjectMapper was present and com.fasterxml.jackson.databind was absent; Jackson 2 support is only kept in deprecated form.`}
 ];
 
 /* ---------- DEBUG data ---------- */

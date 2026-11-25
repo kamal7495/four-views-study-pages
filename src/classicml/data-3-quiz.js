@@ -62,7 +62,10 @@ var QUIZ=[
  exp:`A good average can hide a weak group. Slices need intervals (this one is small) and an agreed floor for the slices that matter.`},
 {id:'classicml-q-21',short:`SVM and C`,q:`In a linear soft-margin SVM, what does raising C do?`,
  opts:["Switches the boundary to a nonlinear kernel automatically", "Narrows the margin, with fewer points inside it", "Widens the margin, which lowers the risk of overfitting", "Drops every support vector so that the fit is simpler"],ans:2,
- exp:`A larger C penalises margin violations more: the lab's margin width fell from 201.66 to 3.86 to 1.35 for C = 0.01, 1 and 100, and the points on or inside the margin from 200 to 160 to 80.`}
+ exp:`A larger C penalises margin violations more: the lab's margin width fell from 201.66 to 3.86 to 1.35 for C = 0.01, 1 and 100, and the points on or inside the margin from 200 to 160 to 80.`},
+{id:'classicml-q-22',short:`SVM scaling`,q:`One feature of an SVM's input is multiplied by 100. What did the lab show?`,
+ opts:["Nothing changed, since an SVM is scale-invariant", "Accuracy improved, since larger values separate classes", "Accuracy fell (0.842 to 0.733): standardise first", "Training became faster because the margin got wider"],ans:2,
+ exp:`Margin-based models depend on feature scale, so a 100x feature dominated the distance and hurt test accuracy.`}
 ];
 
 /* ---------- DEBUG data ---------- */

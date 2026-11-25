@@ -6346,7 +6346,10 @@ var QUIZ=[
  exp:`A canary limits the blast radius and widens only while error rate and latency stay within the thresholds set in advance.`},
 {id:'system-design-q-25',short:`Stream or batch`,q:`A dashboard must show order counts within seconds, and finance needs the exact end-of-day figure. What fits?`,
  opts:["Stream for now, batch recompute for the exact figure", "Batch only, run every minute through the whole day", "Stream only, trusting the live counts as the final figure", "GraphQL, since it lets the client ask for exact figures"],ans:0,
- exp:`Streams give fresh but possibly approximate numbers (late events, retries); a batch job over the complete data gives the exact total.`}
+ exp:`Streams give fresh but possibly approximate numbers (late events, retries); a batch job over the complete data gives the exact total.`},
+{id:'system-design-q-26',short:`DNS TTL`,q:`You lower a DNS record's TTL from one day to one minute before a planned failover. What do you gain and pay?`,
+ opts:["Faster resolution for everyone, at no cost", "A slower failover, but fewer lookups for resolvers", "Changes spread sooner, with more lookups", "Nothing, since clients ignore the TTL of a record"],ans:2,
+ exp:`Resolvers cache a record for its TTL, so a short TTL speeds up a failover but adds lookups.`}
 ];
 
 /* ---------- DEBUG data ---------- */

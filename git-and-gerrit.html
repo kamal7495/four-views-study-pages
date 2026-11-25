@@ -3355,7 +3355,10 @@ var QUIZ=[
  exp:`Rebasing creates new commits with new hashes, which diverges from copies your teammates already have. Merging adds a commit and leaves the shared history alone.`},
 {id:'git-and-gerrit-q-17',short:`rebase --onto`,q:`client was built on server, which was built on master. Which command replays only client's own commits onto master?`,
  opts:["git rebase --onto master server client", "git rebase master client, with no other arguments given", "git merge --squash server into client, then rebase it", "git cherry-pick master..server, then reset client to it"],ans:0,
- exp:`--onto takes the new base, the old base and the branch: it replays the commits after server up to client onto master. In a local demo the replayed commits got new hashes and server was left alone.`}
+ exp:`--onto takes the new base, the old base and the branch: it replays the commits after server up to client onto master. In a local demo the replayed commits got new hashes and server was left alone.`},
+{id:'git-and-gerrit-q-18',short:`Rebase and duplicates`,q:`You rebase feature onto main after the same change was cherry-picked onto main. What happens to that commit?`,
+ opts:["It is skipped, since its patch is already in main", "It is applied twice, which creates a duplicate commit", "The rebase stops with a conflict that must be fixed", "It is moved to the end of the branch unchanged"],ans:0,
+ exp:`Rebase skips commits whose patch is already upstream: in the lab feature went from 2 commits above main to 1.`}
 ];
 
 /* ---------- DEBUG data ---------- */

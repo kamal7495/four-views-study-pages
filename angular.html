@@ -3467,7 +3467,16 @@ total = computed(() => {
  exp:`Signals suit synchronous state that the template reads. Observables suit streams over time, where operators such as [[debounceTime]] and [[switchMap]] earn their keep.`},
 {id:'angular-q-17',short:`linkedSignal`,q:`favorite = linkedSignal(() => colors()[0]). The user sets favorite to 'blue', then colors is replaced by ['cyan', 'magenta']. What is favorite()?`,
  opts:["'cyan': it resets when the source changes", "'blue', since a user write is permanent once it is made", "undefined, until the user picks a value once again", "An error, since a derived signal cannot be written to"],ans:1,
- exp:`The lab run gave start=red, after set=blue, after the list changed=cyan: a linkedSignal accepts writes but recomputes when its source changes.`}
+ exp:`The lab run gave start=red, after set=blue, after the list changed=cyan: a linkedSignal accepts writes but recomputes when its source changes.`},
+{id:'angular-q-18',short:`httpResource`,q:`An httpResource reads the URL /api/books/\${id()}. The id signal changes while the first request is in flight. What happens?`,
+ opts:["Both requests complete and the results are merged", "The pending request is cancelled, a new one starts", "The second request waits until the first one finishes", "Nothing, since the URL is only read when it is created"],ans:1,
+ exp:`The lab cancelled the request for id 2 when id changed to 3; a failed request left hasValue false and value() throws.`},
+{id:'angular-q-19',short:`Zoneless`,q:`In a zoneless Angular app, what makes an OnPush component re-render?`,
+ opts:["A timer firing anywhere in the browser tab", "Any click on the page, whether or not it is bound", "zone.js patching every asynchronous browser API", "A signal read by its template being updated"],ans:3,
+ exp:`The lab's component re-rendered from 0 to 5 after set(5) with zone.js not loaded; markForCheck, setInput and bound listeners also trigger a check.`},
+{id:'angular-q-20',short:`Signal Forms`,q:`With a form() over a signal model, how do you read whether the whole form is valid?`,
+ opts:["Call the form's root field, f(), and read its valid()", "Subscribe to the statusChanges Observable of the form", "Read the NgForm directive from the template reference", "Compare the model to its initial value for equality"],ans:0,
+ exp:`The lab read f().valid() (false at start, true after fixing the fields) and f.name().errors() for per-field kinds like required and minLength.`}
 ];
 
 /* ---------- DEBUG data ---------- */
