@@ -20,11 +20,22 @@ ARIA_JSON is an array: true | top-level roles: list
   1 flaky
   2 passed
 == --shuffle with --fully-parallel (workers 1, retries 0, order of passing tests)
-B C 
 C B 
 B C 
+C B 
 == default order without --shuffle
 B C 
 == --shard=3/3 when only one test exists
 exit status: 0
 
+== locator.within, locator.visible, WebP screenshots, test.skip(condition, description)
+WITHIN third cell of every row: ["A3","B3"] | plain nth(2) over the page: ["A3"]
+VISIBLE count of buttons: 2 -> visible(): 1 | text: Shown
+WEBP screenshot bytes: png 8213 webp 2000 | webp header: RIFF WEBP
+SKIP condition+description form ran on chromium
+== test.describe.configure lock: two 600 ms tests on two workers, without and with a shared lock
+LOCKTEST one start=39716 end=40317 worker=0
+LOCKTEST two start=39716 end=40317 worker=1
+-- with lock
+LOCKTEST one start=40995 end=41596 worker=0
+LOCKTEST two start=41617 end=42218 worker=0

@@ -14,5 +14,9 @@
  "9": {
   "q": "2,000 rows are updated 20 times each with no cleanup. How many row versions exist, and roughly how large would the table be at about 75 versions a page?",
   "a": "2,000 + 40,000 = 42,000 versions, about 560 pages or 4.4 MB if nothing were reclaimed. The lab ended at 1.9 MB because page pruning and HOT updates reclaimed much of it, which is why bloat shows up when cleanup is blocked."
+ },
+ "10": {
+  "q": "Predict: after a DELETE on a logical-replication publisher, does the subscriber keep its rows, and is an ALTER TABLE replicated? What does point-in-time recovery need?",
+  "a": "The subscriber loses the rows too, and the ALTER TABLE is not replicated. Recovery needs a base backup, archived WAL and a target time before the mistake."
  }
 }

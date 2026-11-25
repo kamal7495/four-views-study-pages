@@ -380,3 +380,16 @@ with a per-table scale factor of 0.02 it fires after about 12,050
 Update on trade  (cost=0.42..11.74 rows=0 width=0) (actual time=6.918..6.918 rows=0 loops=1)
   WAL: records=723 bytes=68712
 
+## replication
+== logical replication: a publication on one server and a subscription on another
+initial copy: subscriber rows after the subscription was created: 3
+insert on the publisher reached the subscriber: True
+a bad DELETE on the publisher also reached the subscriber (rows left there): 0
+DDL is not replicated: publisher columns ['id', 'v', 'extra'] | subscriber columns ['id', 'v']
+
+== point-in-time recovery: a base backup, archived WAL and a recovery target before the mistake
+base backup: a copy of the stopped data directory, 23 entries
+the mistake: DELETE removed all rows; rows now: 0
+archived WAL segments: 2
+recovered to a moment just before the DELETE: rows = [(1, 'first'), (2, 'second'), (3, 'third')] | still in recovery: False
+

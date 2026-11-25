@@ -62,7 +62,7 @@ var QUIZ=[
  exp:`Plain VACUUM marks space reusable but rarely shrinks the file. VACUUM FULL rewrote it to 104 kB in the lab, but takes an exclusive lock; alternatives rewrite online (for example with extensions).`},
 {id:'sql-q-21',short:`PITR`,q:`A bad DELETE ran at 10:02 and streaming replication copied it to the standby. What restores the rows?`,
  opts:["Logical replication to a second server, run the same way", "VACUUM FULL on the table, which rewrites it from old pages", "Point-in-time recovery: a base backup plus archived WAL to 10:01", "Failing over to the standby, since it is a full copy"],ans:3,
- exp:`Replication copies the mistake. PITR restores a backup and replays archived WAL to a chosen moment (from the PostgreSQL documentation; not run in the lab).`}
+ exp:`Replication copies the mistake. PITR restores a backup and replays archived WAL to a chosen moment: in the lab the restore to a timestamp before the DELETE came back with rows 1, 2 and 3, while logical replication copied the DELETE to the subscriber.`}
 ];
 
 /* ---------- DEBUG data ---------- */

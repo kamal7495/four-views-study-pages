@@ -1,0 +1,7 @@
+VERSIONS Spring Boot 4.1.2 | Spring Framework 7.0.10
+VERSIONS Hibernate 7.4.13.Final
+VERSIONS Tomcat 11.0.27.0
+VERSIONS class present: tools.jackson.databind.ObjectMapper
+VERSIONS class absent:  com.fasterxml.jackson.databind.ObjectMapper
+VERSIONS Jakarta Servlet 6.1 | Jakarta Persistence 3.2 | Jakarta Validation null
+VERSIONS java.version 25.0.2

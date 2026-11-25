@@ -1,7 +1,7 @@
 {
   "name": "SQL and PostgreSQL 17",
   "slug": "sql-postgresql-17",
-  "sub": "SQL and relational internals for senior backend engineers, on a real PostgreSQL 17: reading EXPLAIN, index design, planner statistics, MVCC, isolation anomalies, locks, partitioning, VACUUM and WAL. Fifteen concepts, a ten-step lab on a settlement ledger (every number from a real run), a scan-cost explorable, an MVCC trace, a 20-question quiz and ten production failures.",
+  "sub": "SQL and relational internals for senior backend engineers, on a real PostgreSQL 17: reading EXPLAIN, index design, planner statistics, MVCC, isolation anomalies, locks, partitioning, VACUUM and WAL. Fifteen concepts, a eleven-step lab on a settlement ledger (every number from a real run), a scan-cost explorable, an MVCC trace, a 20-question quiz and ten production failures.",
   "palette": {
     "light": [
       "--bg:#F2F4F8; --surface:#FFFFFF; --ink:#141A24; --muted:#556073; --line:#D6DCE6;",
@@ -24,7 +24,7 @@
   "debugKey": "debug",
   "leads": {
     "learn": "Fifteen concepts, from keys and the planner to MVCC, isolation, locks, partitioning and WAL. Each has a plain explanation, an analogy, an Instead-of and Try pair in SQL, and a rule of thumb.",
-    "build": "Build and probe a settlement ledger in ten steps: load 300,000 trades, read plans, design indexes, fix statistics, write ledger SQL, inspect MVCC with pageinspect, reproduce lost update, write skew, deadlock and the DDL lock queue, partition by month, and watch VACUUM. Everything is printed by the scripts in src/labs/sql against a real PostgreSQL 17.12 started locally; the data is synthetic.",
+    "build": "Build and probe a settlement ledger in eleven steps: load 300,000 trades, read plans, design indexes, fix statistics, write ledger SQL, inspect MVCC with pageinspect, reproduce lost update, write skew, deadlock and the DDL lock queue, partition by month, and watch VACUUM. Everything is printed by the scripts in src/labs/sql against a real PostgreSQL 17.12 started locally; the data is synthetic.",
     "quiz": "Twenty questions on indexes, plans, statistics, MVCC, isolation, locks, partitioning and VACUUM. Pick an answer to see why.",
     "debug": "Ten failures, nine reproduced in the lab with their real numbers: a function that hides an index, a NOT IN with a NULL, a lost update, a deadlock, a transaction that blocks VACUUM, a foreign key with no index, a migration that queues the site and deep OFFSET paging. Correct answers in a row are worth more."
   },

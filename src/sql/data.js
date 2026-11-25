@@ -209,7 +209,7 @@ drop table entry_p_2025_01;`}],
 {id:'wal',short:'WAL, durability',title:`WAL, checkpoints, durability and replication`,
  body:[
   `Postgres writes every change to the write-ahead log (WAL) and flushes it before it reports a commit; data pages reach disk later, at checkpoints or when evicted. After a crash it replays the WAL from the last checkpoint. That ordering is why a commit is durable although the table files lag behind, and why the WAL is also the basis for physical (streaming) replication, point-in-time recovery from a base backup plus archived WAL, and logical replication that decodes changes per table.`,
-  `Durability is tunable. [[synchronous_commit = on]] (the default) waits for the local flush; [[off]] returns earlier and can lose the last fraction of a second of commits after a crash, but cannot corrupt the database; with synchronous replication a commit can also wait for a standby. Writes cost WAL: [[EXPLAIN (ANALYZE, WAL)]] in the lab showed 723 records and 68,712 bytes for an update of 100 rows in a table with several indexes. More indexes and more updates mean more WAL, more replication traffic and more disk I/O at checkpoints. Three uses of the same log are worth telling apart (from the PostgreSQL documentation; the lab did not run them): streaming replication ships WAL to a standby that replays it, copying the whole cluster at the same major version; logical replication publishes row changes for chosen tables to a subscriber, which can run another version or hold only some tables; and point-in-time recovery restores a base backup and replays archived WAL up to a chosen time, which is what undoes a bad DELETE that replication would copy straight to the standby.`],
+  `Durability is tunable. [[synchronous_commit = on]] (the default) waits for the local flush; [[off]] returns earlier and can lose the last fraction of a second of commits after a crash, but cannot corrupt the database; with synchronous replication a commit can also wait for a standby. Writes cost WAL: [[EXPLAIN (ANALYZE, WAL)]] in the lab showed 723 records and 68,712 bytes for an update of 100 rows in a table with several indexes. More indexes and more updates mean more WAL, more replication traffic and more disk I/O at checkpoints. Three uses of the same log are worth telling apart. Streaming replication ships WAL to a standby that replays it, copying the whole cluster at the same major version (from the PostgreSQL documentation; the lab build has no pg_basebackup, so it was not run). Logical replication publishes row changes for chosen tables to a subscriber, which can be another server or version: in the lab, a subscription copied the 3 existing rows and later inserts, a DELETE on the publisher emptied the subscriber too, and ALTER TABLE ADD COLUMN was not replicated, so the schemas drifted. And point-in-time recovery restores a base backup and replays archived WAL to a chosen time, which is what undoes a bad DELETE that replication copies straight to the copy: the lab archived 2 WAL segments, ran the DELETE, and a restore to the timestamp recorded just before it came up with rows 1, 2 and 3.`],
  analogy:`A ship's log written before the cargo is moved: if the ship goes down mid-move, the log says exactly what was done and what was not.`,
  codes:[
   {file:'Instead of: turning off durability to fix slow commits',lang:'sql',code:`alter system set fsync = off;      -- a crash can corrupt the whole cluster
@@ -1177,7 +1177,75 @@ with a per-table scale factor of 0.02 it fires after about 12,050
 
 -- a statement's WAL cost: one UPDATE of 100 rows, EXPLAIN (ANALYZE, WAL)
 Update on trade  (cost=0.42..11.74 rows=0 width=0) (actual time=6.918..6.918 rows=0 loops=1)
-  WAL: records=723 bytes=68712`}}
+  WAL: records=723 bytes=68712`}},
+
+{title:`Copy changes to another server, then recover to a moment before a mistake`,
+ what:`Publish a table from one PostgreSQL 17 server to a subscriber on another, insert, delete and alter it on the publisher, then take a base backup, archive WAL, run a bad DELETE and restore a copy to a point just before it. Predict whether the subscriber keeps the rows after a DELETE and whether the table change reaches it.`,
+ files:[{name:`cmds/replication.py`,lang:`py`,code:`import os, shutil, subprocess, time, psycopg
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd(), "..", "..", ".."))
+PG = os.path.join(ROOT, ".tools", "pg17", "bin"); W = os.path.join(ROOT, ".tools", "pg-scratch")
+shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
+def sh(*a, check=True): return subprocess.run(list(a), check=check, capture_output=True, text=True)
+def init(name, port, extra=""):
+    d = os.path.join(W, name); sh(os.path.join(PG, "initdb"), "-D", d, "-U", "postgres", "--auth=trust", "-E", "UTF8", "--locale=C")
+    open(os.path.join(d, "postgresql.conf"), "a").write(f"\\nport={port}\\nlisten_addresses='127.0.0.1'\\nunix_socket_directories='{W}'\\nfsync=off\\n{extra}\\n"); return d
+def start(d): sh(os.path.join(PG, "pg_ctl"), "-D", d, "-l", d + ".log", "-w", "start")
+def stop(d): sh(os.path.join(PG, "pg_ctl"), "-D", d, "-m", "fast", "-w", "stop", check=False)
+def conn(port): return psycopg.connect(f"host=127.0.0.1 port={port} user=postgres dbname=postgres", autocommit=True)
+def q(c, sql): return c.execute(sql).fetchall()
+dirs = []
+try:
+    print("== logical replication: a publication on one server and a subscription on another")
+    P = init("pub", 54321, "wal_level=logical"); S = init("sub", 54322); dirs += [P, S]; start(P); start(S)
+    p, s = conn(54321), conn(54322)
+    for c in (p, s): c.execute("create table t(id int primary key, v text)")
+    p.execute("insert into t values (1,'a'),(2,'b'),(3,'c')"); p.execute("create publication pub for table t")
+    s.execute("create subscription sub connection 'host=127.0.0.1 port=54321 dbname=postgres user=postgres' publication pub")
+    def wait(n, tries=100):
+        for _ in range(tries):
+            if len(q(s, "select * from t")) == n: return True
+            time.sleep(0.1)
+        return False
+    print("initial copy: subscriber rows after the subscription was created:", len(q(s, "select * from t")) if wait(3) else "not synced")
+    p.execute("insert into t values (4,'d')"); print("insert on the publisher reached the subscriber:", wait(4))
+    p.execute("delete from t"); print("a bad DELETE on the publisher also reached the subscriber (rows left there):", len(q(s, "select * from t")) if wait(0) else "still replicating")
+    p.execute("alter table t add column extra int"); print("DDL is not replicated: publisher columns", [r[0] for r in q(p, "select column_name from information_schema.columns where table_name='t' order by ordinal_position")], "| subscriber columns", [r[0] for r in q(s, "select column_name from information_schema.columns where table_name='t' order by ordinal_position")])
+    p.close(); s.close()
+    print("\\n== point-in-time recovery: a base backup, archived WAL and a recovery target before the mistake")
+    arch = os.path.join(W, "archive"); os.makedirs(arch)
+    R = init("main", 54323, f"wal_level=replica\\narchive_mode=on\\narchive_command='cp %p {arch}/%f'"); dirs.append(R); start(R)
+    c = conn(54323); c.execute("create table orders(id int primary key, note text)"); c.execute("checkpoint"); c.close(); stop(R)
+    base = os.path.join(W, "base"); shutil.copytree(R, base); print("base backup: a copy of the stopped data directory,", len(os.listdir(base)), "entries")
+    start(R); c = conn(54323)
+    c.execute("insert into orders values (1,'first'),(2,'second'),(3,'third')"); time.sleep(0.2)
+    target = q(c, "select clock_timestamp()")[0][0]; time.sleep(0.2)
+    c.execute("delete from orders"); print("the mistake: DELETE removed all rows; rows now:", len(q(c, "select * from orders")))
+    c.execute("select pg_switch_wal()"); time.sleep(1.5); c.close(); stop(R)
+    print("archived WAL segments:", len(os.listdir(arch)))
+    rec = os.path.join(W, "restored"); shutil.copytree(base, rec)
+    open(os.path.join(rec, "postgresql.auto.conf"), "a").write(f"\\nport=54324\\nrestore_command='cp {arch}/%f %p'\\nrecovery_target_time='{target.isoformat()}'\\nrecovery_target_action='promote'\\narchive_mode=off\\n"); open(os.path.join(rec, "recovery.signal"), "w").close(); dirs.append(rec)
+    start(rec); c = conn(54324)
+    for _ in range(50):
+        if not q(c, "select pg_is_in_recovery()")[0][0]: break
+        time.sleep(0.2)
+    print("recovered to a moment just before the DELETE: rows =", q(c, "select id, note from orders order by id"), "| still in recovery:", q(c, "select pg_is_in_recovery()")[0][0])
+    c.close()
+finally:
+    for d in dirs: stop(d)
+    shutil.rmtree(W, ignore_errors=True)`}],
+ hood:`The subscriber copied the 3 existing rows when the subscription was created and received the later insert. After DELETE FROM t on the publisher the subscriber had 0 rows, so logical replication copies a mistake as faithfully as a change. ALTER TABLE ADD COLUMN was not replicated (publisher columns id, v, extra; subscriber id, v). For recovery, a base backup was a copy of the stopped data directory, 2 WAL segments were archived, the DELETE emptied the table, and a copy restored to the recorded timestamp before it (with recovery.signal and a restore_command) came up out of recovery holding rows 1, 2 and 3. Streaming replication was not run: this build has no pg_basebackup.`,
+ run:{cmd:`$ python lab.py replication
+== logical replication: a publication on one server and a subscription on another
+initial copy: subscriber rows after the subscription was created: 3
+insert on the publisher reached the subscriber: True
+a bad DELETE on the publisher also reached the subscriber (rows left there): 0
+DDL is not replicated: publisher columns ['id', 'v', 'extra'] | subscriber columns ['id', 'v']
+
+== point-in-time recovery: a base backup, archived WAL and a recovery target before the mistake
+base backup: a copy of the stopped data directory, 23 entries
+the mistake: DELETE removed all rows; rows now: 0
+archived WAL segments: 2
+recovered to a moment just before the DELETE: rows = [(1, 'first'), (2, 'second'), (3, 'third')] | still in recovery: False`}}
 ];
 /* ---------- QUIZ data ---------- */
 var QUIZ=[
@@ -1243,7 +1311,7 @@ var QUIZ=[
  exp:`Plain VACUUM marks space reusable but rarely shrinks the file. VACUUM FULL rewrote it to 104 kB in the lab, but takes an exclusive lock; alternatives rewrite online (for example with extensions).`},
 {id:'sql-q-21',short:`PITR`,q:`A bad DELETE ran at 10:02 and streaming replication copied it to the standby. What restores the rows?`,
  opts:["Logical replication to a second server, run the same way", "VACUUM FULL on the table, which rewrites it from old pages", "Point-in-time recovery: a base backup plus archived WAL to 10:01", "Failing over to the standby, since it is a full copy"],ans:3,
- exp:`Replication copies the mistake. PITR restores a backup and replays archived WAL to a chosen moment (from the PostgreSQL documentation; not run in the lab).`}
+ exp:`Replication copies the mistake. PITR restores a backup and replays archived WAL to a chosen moment: in the lab the restore to a timestamp before the DELETE came back with rows 1, 2 and 3, while logical replication copied the DELETE to the subscriber.`}
 ];
 
 /* ---------- DEBUG data ---------- */

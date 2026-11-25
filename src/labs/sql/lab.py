@@ -4,7 +4,7 @@ import os, sys, time, threading
 import psycopg
 from common import connect, rows, show, explain, timeit, exec_time, wait_quiet, DSN
 
-COMMANDS = ["setup", "scan", "index", "stats", "patterns", "mvcc", "isolation", "locks", "partition", "vacuum", "ops"]
+COMMANDS = ["setup", "scan", "index", "stats", "patterns", "mvcc", "isolation", "locks", "partition", "vacuum", "ops", "replication"]
 cmd = sys.argv[1] if len(sys.argv) > 1 else ""
 if cmd not in COMMANDS:
     print("usage: python lab.py " + "|".join(COMMANDS))
