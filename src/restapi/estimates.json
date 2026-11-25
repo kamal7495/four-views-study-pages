@@ -34,5 +34,9 @@
  "8": {
   "q": "Predict: how many breaking changes does a diff find after a new required field, a lowered maximum and a removed operation, and how many does an additive change produce?",
   "a": "Three, one per change, and none for an additive change. The generated document was OpenAPI 3.1.0 with 7 paths, and a contract test of 4 requests found 0 mismatches."
+ },
+ "9": {
+  "q": "Predict: which status codes does a FastAPI app return for a wrong content type and for malformed JSON, compared with 415 and 400 in the RFC?",
+  "a": "422 for both; the RFC would say 415 and 400. A GET on a POST-only path gives 405 with an Allow header."
  }
 }

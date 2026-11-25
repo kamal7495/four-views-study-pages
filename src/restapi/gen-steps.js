@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const LAB = path.join(__dirname, '..', 'labs', 'restapi');
 const rd = f => fs.readFileSync(path.join(LAB, f), 'utf8').replace(/\s+$/, '');
 const out = {};
-const NAMES = 'verbs|errors|idempotency|paging|caching|versioning|auth|ratelimit|contract|debug';
+const NAMES = 'verbs|errors|idempotency|paging|caching|versioning|auth|ratelimit|contract|statuses|debug';
 rd('out/all.txt').split(new RegExp('^## (' + NAMES + ')\\n', 'm')).slice(1).reduce((k, v, i, a) => { if (i % 2 === 0) out[v] = a[i + 1].replace(/\s+$/, ''); return k; }, 0);
 const cut = (src, a, b) => { const i = src.indexOf(a), j = b ? src.indexOf(b, i + a.length) : src.length; if (i < 0 || j < 0) throw new Error('marker ' + a); return src.slice(i, j).replace(/\s+$/, ''); };
 const esc = s => s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/<\/script/gi, '<\\/script');
@@ -56,7 +56,12 @@ const steps = [
    what: 'Fetch the OpenAPI document that FastAPI generates from the code, list its paths and schemas, make three breaking edits to a copy (a new required field, a lowered maximum, a removed operation) and detect them with a small diff, then run a contract test of real requests. Predict how many breaking changes the diff finds.',
    files: [cmdf('contract')],
    hood: 'The generated document is OpenAPI 3.1.0 with 7 paths and the Item and OrderIn schemas carrying their length and range limits (qty from 1 to 100). The diff reported three breaking changes: a removed PATCH operation, Item.qty\'s maximum lowered from 100 to 10 and a new required field "currency"; comparing the document with itself reported none. The contract test sent 4 requests (200, 404, 422, 204) and found 0 mismatches against the documented behaviour.',
-   run: { cmd: run('contract') } }
+   run: { cmd: run('contract') } },
+ { title: 'Compare the status codes your framework returns with the RFC',
+   what: 'Send a GET to a POST-only path, a text/plain body, valid JSON, a missing field, malformed JSON and a 308 redirect to a small FastAPI app. Predict which codes the RFC defines and which the framework returns.',
+   files: [cmdf('statuses')],
+   hood: 'A GET on a POST-only path gave 405 with Allow: POST, a valid create gave 201 with Location /items/1 and the 308 redirect kept its target in Location. The text/plain body, the missing field and the malformed JSON all gave 422, where RFC 9110 defines 415 for an unsupported media type and 400 for malformed syntax.',
+   run: { cmd: run('statuses') } }
 ];
 let js = '/* ---------- BUILD data ---------- */\nvar STEPS=[\n';
 js += steps.map(s => '{title:`' + esc(s.title) + '`,\n what:`' + esc(s.what) + '`,\n files:[' + s.files.map(x => '{name:`' + esc(x.name) + '`,lang:`' + x.lang + '`,code:`' + esc(x.code) + '`}').join(',\n  ') + '],\n hood:`' + esc(s.hood) + '`,\n run:{cmd:`' + esc(s.run.cmd) + '`}}').join(',\n\n');

@@ -157,6 +157,14 @@ an additive change (a new optional field, a new endpoint) produces no lines: Tru
 == a contract test against the running service ==
 4 requests checked against the documented behaviour, 0 mismatches []
 
+## statuses
+GET on a POST-only path -> 405 | Allow: POST
+POST with a text/plain body -> 422 (RFC 9110 defines 415 for an unsupported media type)
+POST valid JSON -> 201 | Location: /items/1
+POST JSON with a missing field -> 422
+POST malformed JSON -> 422 (RFC 9110 defines 400 for malformed syntax)
+308 redirect -> 308 | Location: /items/1
+
 ## debug
 ## d01  the retry that charged the customer twice
 two timed-out POSTs without an Idempotency-Key created 2 orders

@@ -26,7 +26,7 @@ DELETE /v1/orders/7         -> 204`}],
 {id:'status',short:'Status codes',title:`Status codes: say what happened`,
  body:[
   `Use the status line for the outcome and the body for detail: 200 OK, 201 Created (with Location), 204 No Content, 304 Not Modified, 400 or 422 for a bad request, 401 not authenticated, 403 authenticated but not allowed, 404 not found, 409 conflict, 412 precondition failed, 428 precondition required, 429 too many requests, 5xx for the server's own faults. The lab exercised all of these. A client can then branch on the code without parsing prose, and a gateway can count errors correctly.`,
-  `Pitfalls: returning 200 with an error inside the body hides failures from monitoring and retry logic; using 500 for client mistakes pollutes alerts; treating 404 as "id does not exist" and 403 as "exists but forbidden" can leak which ids exist (the lab returned 404 for other users' orders, which does not confirm that they exist). Decide the rule, document it and test it.`],
+  `Pitfalls: returning 200 with an error inside the body hides failures from monitoring and retry logic; using 500 for client mistakes pollutes alerts; treating 404 as "id does not exist" and 403 as "exists but forbidden" can leak which ids exist (the lab returned 404 for other users' orders, which does not confirm that they exist). Decide the rule, document it and test it. A real framework does not always follow the RFC's codes, so test what your stack returns. In the lab's FastAPI app a GET on a POST-only path gave 405 with Allow: POST, a valid create gave 201 with a Location header and a 308 redirect kept its target in Location, but a request body sent as text/plain and a malformed JSON body both gave 422 where RFC 9110 defines 415 for an unsupported media type and 400 for malformed syntax. Document the codes you actually return, and map them if clients expect the standard ones.`],
  analogy:`Like a delivery slip: delivered, left with a neighbour, refused, address not found. The courier needs a code, not a paragraph.`,
  codes:[
   {file:'Instead of: always 200',lang:'text',code:`HTTP/1.1 200 OK
@@ -679,7 +679,35 @@ BREAKING: OrderIn: new required field 'currency'
 an additive change (a new optional field, a new endpoint) produces no lines: True
 
 == a contract test against the running service ==
-4 requests checked against the documented behaviour, 0 mismatches []`}}
+4 requests checked against the documented behaviour, 0 mismatches []`}},
+
+{title:`Compare the status codes your framework returns with the RFC`,
+ what:`Send a GET to a POST-only path, a text/plain body, valid JSON, a missing field, malformed JSON and a 308 redirect to a small FastAPI app. Predict which codes the RFC defines and which the framework returns.`,
+ files:[{name:`cmds/statuses.py`,lang:`py`,code:`from fastapi import FastAPI, Response
+from fastapi.responses import RedirectResponse
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
+app = FastAPI()
+class Item(BaseModel): name: str
+@app.post("/items", status_code=201)
+def create(i: Item, r: Response): r.headers["Location"] = "/items/1"; return i
+@app.get("/old")
+def old(): return RedirectResponse("/items/1", status_code=308)
+c = TestClient(app)
+r = c.get("/items"); print("GET on a POST-only path ->", r.status_code, "| Allow:", r.headers.get("allow"))
+r = c.post("/items", content="name=x", headers={"content-type": "text/plain"}); print("POST with a text/plain body ->", r.status_code, "(RFC 9110 defines 415 for an unsupported media type)")
+r = c.post("/items", json={"name": "x"}); print("POST valid JSON ->", r.status_code, "| Location:", r.headers.get("location"))
+r = c.post("/items", json={}); print("POST JSON with a missing field ->", r.status_code)
+r = c.post("/items", content="{bad", headers={"content-type": "application/json"}); print("POST malformed JSON ->", r.status_code, "(RFC 9110 defines 400 for malformed syntax)")
+r = c.get("/old", follow_redirects=False); print("308 redirect ->", r.status_code, "| Location:", r.headers.get("location"))`}],
+ hood:`A GET on a POST-only path gave 405 with Allow: POST, a valid create gave 201 with Location /items/1 and the 308 redirect kept its target in Location. The text/plain body, the missing field and the malformed JSON all gave 422, where RFC 9110 defines 415 for an unsupported media type and 400 for malformed syntax.`,
+ run:{cmd:`$ python lab.py statuses
+GET on a POST-only path -> 405 | Allow: POST
+POST with a text/plain body -> 422 (RFC 9110 defines 415 for an unsupported media type)
+POST valid JSON -> 201 | Location: /items/1
+POST JSON with a missing field -> 422
+POST malformed JSON -> 422 (RFC 9110 defines 400 for malformed syntax)
+308 redirect -> 308 | Location: /items/1`}}
 ];
 /* ---------- QUIZ data ---------- */
 var QUIZ=[

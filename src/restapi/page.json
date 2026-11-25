@@ -1,7 +1,7 @@
 {
   "name": "REST API Design",
   "slug": "rest-api-design",
-  "sub": "REST API design for backend engineers, checked against a real FastAPI service: resources and methods, safe and idempotent requests, status codes and one error format, idempotency keys, pagination, ETags and optimistic concurrency, versioning and deprecation, authentication and object-level authorisation, rate limiting and retries, OpenAPI contracts and breaking-change checks, long-running operations and a design checklist. Fourteen concepts, a nine-step lab of real HTTP requests to a local service, a request-lifecycle trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "sub": "REST API design for backend engineers, checked against a real FastAPI service: resources and methods, safe and idempotent requests, status codes and one error format, idempotency keys, pagination, ETags and optimistic concurrency, versioning and deprecation, authentication and object-level authorisation, rate limiting and retries, OpenAPI contracts and breaking-change checks, long-running operations and a design checklist. Fourteen concepts, a ten-step lab of real HTTP requests to a local service, a request-lifecycle trace, a scenario quiz, 20 quiz questions and ten production failures.",
   "palette": {
     "light": [
       "--bg:#F2F5F8; --surface:#FFFFFF; --ink:#101A24; --muted:#546478; --line:#D5DEE8;",
@@ -24,7 +24,7 @@
   "debugKey": "debug",
   "leads": {
     "learn": "Fourteen concepts from resource naming to a release checklist: methods and idempotency, status codes, one error format, idempotency keys, pagination, ETags and If-Match, versioning, authentication and object-level checks, rate limits, OpenAPI contracts and long-running work. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
-    "build": "Call a real API in nine steps and predict each response before you run it: verbs and repeats, status codes and problem+json, an idempotency key under a timeout, offset against cursor paging, ETags and If-Match, a breaking v2, a broken object-level check, a token bucket with retries, and a generated OpenAPI contract with a breaking-change diff. The service is a small FastAPI app (src/labs/restapi/app.py) and every request is a real HTTP call from httpx on this machine; the tokens are a hand-made demonstration, not a security recommendation.",
+    "build": "Call a real API in ten steps and predict each response before you run it: verbs and repeats, status codes and problem+json, an idempotency key under a timeout, offset against cursor paging, ETags and If-Match, a breaking v2, a broken object-level check, a token bucket with retries, and a generated OpenAPI contract with a breaking-change diff. The service is a small FastAPI app (src/labs/restapi/app.py) and every request is a real HTTP call from httpx on this machine; the tokens are a hand-made demonstration, not a security recommendation.",
     "quiz": "Twenty questions on methods, status codes, errors, idempotency, pagination, caching, concurrency, versioning, authorisation, rate limits, contracts and long tasks. Pick an answer to see why.",
     "debug": "Ten failures reproduced against the service: a double charge after a timeout, a skipped row, a lost update, another customer's order, a renamed field, a retry storm, a DELETE retry reported as failure, a stale ETag, a newly required field and a reused idempotency key."
   },
