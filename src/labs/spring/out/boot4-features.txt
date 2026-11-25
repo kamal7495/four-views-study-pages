@@ -1,0 +1,3 @@
+HTTPEXCHANGE interface method hello() returned: hello v1
+RESTTESTCLIENT GET /hello -> 200 'hello v1' asserted with expectStatus().isOk().expectBody(String.class)
+VERSIONING no header -> hello v1 | header 2 -> hello v2 | header 9 (unsupported) -> HTTP 400
