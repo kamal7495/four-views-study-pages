@@ -12,32 +12,45 @@ If you use the Claude-hosted copies, the library links to private artifact pages
 
 ## 2. What is in a page
 
-Every page has the same tabs. Some pages add a few more.
+Every page has **Learn** and **Quiz**. The other tabs vary, so check which tabs your page has. Older pages call the hands-on tab **Build** and newer pages call it **Lab**; they are the same idea.
 
 | Tab | What it is for | How to use it |
 | :- | :- | :- |
-| **Learn** | 10 to 17 concepts, each with a plain explanation, an analogy, an "Instead of / Try" code pair and a one-line rule of thumb. | Read one concept at a time. Say the one-line rule aloud before moving on. The jump chips at the top take you to any concept. |
-| **Lab** (or **Build**) | A sequence of steps run on real code, with the output recorded. Each step asks you to predict the result before you reveal it. | Write your prediction first, then reveal. A wrong prediction is the useful part: find out why. |
-| **Flow** | A step-through trace of one request or process across the parts of the system. Some steps ask a question. | Step slowly and answer each question before the next step. |
-| **Decide** | A scenario quiz: eight decisions in one situation, each with tempting wrong options. | Choose, then read why the traps fail. The explanation cites what the lab measured. |
-| **Explore** | Interactive arithmetic or sizing (System Design, SQL, AWS AI Practitioner, DSA, RAG). | Change the inputs and watch the numbers. |
-| **Quiz** | 16 to 26 multiple-choice questions with an explanation for each. | Answer without looking at the page. The answer position and option length give no hints. |
-| **Debug** | About ten broken setups with the symptom and the code. | Name the root cause before opening the options. |
-| **Further reading** | At the bottom of Learn. Links to the official docs and free books used to check the page. | Read these when you need depth. |
+| **Learn** | 10 to 17 concepts, each with a plain explanation, an analogy and a one-line rule to say aloud. Newer pages also give an "Instead of / Try" code pair for each concept; older pages give one code example. At the bottom is a **Further reading** list of the official docs and free books used to check the page. | Read one concept at a time and say its rule aloud before moving on. The chips at the top jump to any concept. |
+| **Lab** or **Build** | Steps run on real code, with the output recorded. Each step asks you to predict the result before you reveal it. | Write your prediction first, then reveal. A wrong prediction is the useful part: find out why. |
+| **Flow** | A step-through trace of one request or process across the parts of a system. Some steps ask a question. | Step slowly and answer any question before moving on. |
+| **Decide** | A scenario quiz: eight decisions in one situation, each with tempting wrong options. | Choose first, then read why the traps fail. |
+| **Explore** | Interactive arithmetic or sizing. | Change the inputs and watch the numbers. |
+| **Quiz** | 15 to 26 multiple-choice questions, each with an explanation. | Answer without looking back at the page. Options are written so that their length and position do not give the answer away. |
+| **Debug** (or **Fix it**) | 7 to 12 broken setups, each with the symptom and the code. | Name the root cause before you open the options. |
 
-Pages with a Zoom Map, Roadmap or Courier (Software Architecture, Cyber Security, Better English) use those views in place of Lab or Flow.
+**Which tabs each page has**
+
+| Tabs | Pages |
+| :- | :- |
+| Learn, Lab, Flow, Decide, Quiz, Debug | AI Capstone Projects, AI Security and Evaluation, Classical ML, Data Engineering, Docker, FastAPI, Fine-Tuning, LangGraph, Linux and Shell, Maths for AI, MCP, Prompt Engineering, Python Fundamentals, REST API Design |
+| Learn, Lab, Explore, Flow, Quiz, Debug | Data Structures and Algorithms, Java 5 to 17, RAG Systems, SQL and PostgreSQL, System Design, Zero to Hero |
+| Learn, Build, Flow, Quiz, Debug | Angular, DevOps, Git and Gerrit, Playwright, Spring |
+| Learn, Lab, Flow, Quiz, Debug | Cucumber BDD |
+| Learn, Lab, Simulate, Decide, Quiz, Debug | AI Product Lifecycle (**Simulate** is a what-if model you change) |
+| Learn, Lab, Map, Decide, Quiz, Debug | Software Architecture (**Map** is a zoomable map of the architecture) |
+| Learn, Build, Explore, Quiz, Debug | AWS AI Practitioner |
+| Learn, Lab, Flow, Quiz, Game, Roadmap | Cyber Security (**Game** is a small exercise, **Roadmap** a learning path; it has no separate Debug tab) |
+| Learn, Rewrite, Quiz, Fix it, Town | Better English (**Rewrite** and **Fix it** are exercises, **Town** is a practice scenario) |
+
+**Experienced or Learning level.** Each page has a Level switch at the top. *Experienced* (the default) folds the analogies away. In the Lab you predict first, explain in your own words, and can write each file from memory. *Learning* shows everything up front. If a subject is new to you, switch to Learning.
 
 ## 3. A way to work through one subject
 
-A week per subject works well. This matches the plan the library shows under "This week's focus".
+A week per subject works well. The library shows a similar plan under "This week's focus", with a few differences in wording.
 
 | Day | Do this |
 | :- | :- |
 | Monday | Read Learn. Walk the Lab steps and predict each result. Trace one diagram end to end. |
-| Tuesday | Close the page. Rebuild a small piece or sketch a design from memory, then compare and mark the gaps. |
-| Wednesday | Work Decide and Flow, then do a mixed review in the library. |
-| Thursday | Work Debug. Explain each root cause before you open the options. Read the edge cases in Learn again. |
-| Friday | Closed-book audit in the library, then defend one design out loud. |
+| Tuesday | Close the page. In the Lab at Experienced level, write a file from memory, then compare and mark the gaps. On pages without code to rebuild (Software Architecture, Cyber Security, Better English), sketch the design or explain a concept from memory instead. |
+| Wednesday | Work Decide if the page has it (otherwise Explore or Flow), then do a mixed review in the library. |
+| Thursday | Work Debug (or Fix it). Explain each root cause before you open the options, then re-read the concepts its explanations point to. |
+| Friday | Closed-book audit in the library for this subject, then explain one design decision out loud and say what would change your mind. The library also links an interview coach; that link goes to a private Claude page, so it only works for the owner. |
 | Saturday | Optional: review what is due and write a summary from memory. |
 | Sunday | Rest. At most a short review. |
 
@@ -80,7 +93,7 @@ Your progress is stored in your browser. The Claude-hosted library also keeps it
 
 The pages say where each number comes from.
 
-- **Lab numbers** come from runs recorded in `src/labs/<name>/out/`. The version of each tool is shown under the page title ("Lab run on ...").
+- **Lab numbers** come from runs recorded in `src/labs/<name>/out/`. The library lists the tool version behind each subject ("Lab run on ..."), and each page's subtitle and Lab steps name the versions too.
 - **Scripted parts are labelled.** The Prompt Engineering, AI Security and Capstone labs use a scripted model and call no real LLM, so they teach the system around a model, not language quality.
 - **Doc-sourced notes are labelled** ("from the docs; not run in this lab"). Examples: Spring gRPC, Playwright's cookie-matching change, and streaming replication in PostgreSQL.
 - **Timings vary** by machine. Treat them as orders of magnitude.
@@ -91,7 +104,7 @@ The pages say where each number comes from.
 
 Each lab lives in `src/labs/<name>` and has a `run-all.sh`. They need tools that are not committed:
 
-- Python labs use the virtual environments under `src/labs/*/.venv` (create them with `.tools/uv/uv venv` and install the packages the lab README names).
+- Python labs use a virtual environment per lab, or the shared one in `src/labs/api/.venv` or `src/labs/karpathy/.venv` (the lab's `run-all.sh` says which). You create them yourself with `.tools/uv/uv venv` and install the packages the README names; they are not committed.
 - Docker and Linux use the project-local Docker tools in `.tools/docker` and a Colima VM (`. .tools/docker/env.sh`, then `colima start --vm-type vz --cpu 2 --memory 3 --disk 10`; stop it with `colima stop`).
 - Spring needs JDK 21 or later and downloads Maven dependencies on first run.
 - Playwright and Angular need Node from `.tools/node` and a one-time `npm install`; Playwright also needs `npx playwright install chromium`.
@@ -101,3 +114,15 @@ The README lists each lab's command and how long it takes. Re-running a lab chan
 ## 8. Study with a partner
 
 For the Zero to Hero course, you can ask Claude to act as a strict Socratic study partner: it gives hints, not code solutions, asks for your prediction before you run anything, and turns what you learn into review cards. Ask for that explicitly at the start of a session.
+
+## Words used in this guide
+
+- **View / tab:** one way of studying a subject (reading, a lab, a quiz, a debug set).
+- **Lab:** code run for real, with the output recorded on the page.
+- **Recall vs recognition:** recall means producing the answer from memory; recognition means picking it from options. Recall is harder and sticks better.
+- **Spaced repetition:** reviewing a card just before you would forget it, so the gaps between reviews grow.
+- **FSRS-6:** the published scheduling model the library uses to choose the next review date.
+- **Closed-book:** answering without looking at the page or the options.
+- **Root cause:** the underlying reason a symptom appears, not the symptom itself.
+- **Artifact:** a page published on claude.ai. The local HTML files need no account.
+- **Mixed review:** a library session that interleaves cards from different subjects.
