@@ -1,7 +1,7 @@
 {
   "name": "Python Fundamentals",
   "slug": "python-fundamentals",
-  "sub": "Python for engineers who already program, checked by running it: names, objects and mutability, default arguments and closures, iterators and generators, data-structure costs, decorators and caching, exceptions and context managers, dataclasses and type hints, the GIL with threads, processes and asyncio, profiling, testing with unittest and mocks, environments and idioms. Twelve concepts, a eleven-step lab on Python 3.12 with the standard library only (every number from a real run), a trace of one request through the language's machinery, a scenario quiz, 20 quiz questions and ten production failures.",
+  "sub": "Python for engineers who already program, checked by running it: names, objects and mutability, default arguments and closures, iterators and generators, data-structure costs, decorators and caching, exceptions and context managers, dataclasses and type hints, the GIL with threads, processes and asyncio, profiling, testing with unittest and mocks, environments and idioms. Twelve concepts, a twelve-step lab on Python 3.12 with the standard library only (every number from a real run), a trace of one request through the language's machinery, a scenario quiz, 20 quiz questions and ten production failures.",
   "palette": {
     "light": [
       "--bg:#F7F5EC; --surface:#FFFFFF; --ink:#211E10; --muted:#6B6648; --line:#E6E1CC;",
@@ -24,7 +24,7 @@
   "debugKey": "debug",
   "leads": {
     "learn": "Twelve concepts from names and objects to idioms: mutability, defaults and closures, generators, containers and their costs, decorators, exceptions, dataclasses and typing, the GIL, profiling, testing and environments. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.",
-    "build": "Run Python's behaviour in eleven steps and predict each result before you run it: aliasing and copies, mutable defaults and late binding, generator memory, timing of loops and lookups, closures and caches, exceptions and with, dataclasses and slots, threads against processes against asyncio, profiling and testing. The lab (src/labs/python) uses only the standard library on Python 3.12.16; timings and memory vary a little between runs.",
+    "build": "Run Python's behaviour in twelve steps and predict each result before you run it: aliasing and copies, mutable defaults and late binding, generator memory, timing of loops and lookups, closures and caches, exceptions and with, dataclasses and slots, threads against processes against asyncio, profiling and testing. The lab (src/labs/python) uses only the standard library on Python 3.12.16; timings and memory vary a little between runs.",
     "quiz": "Twenty questions on aliasing, identity, defaults, closures, generators, data-structure costs, decorators, exceptions, hashing, type hints, the GIL, races, profiling and mocks. Pick an answer to see why.",
     "debug": "Ten failures reproduced in the lab: a list sorted behind the caller's back, tags shared between requests, a grid whose rows change together, lambdas that all print the last index, a job that runs out of memory, a slowing queue, a scanning lookup, a bare except, threads that do not speed up CPU work and a type hint that is not enforced."
   },

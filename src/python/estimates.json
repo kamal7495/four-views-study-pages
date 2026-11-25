@@ -42,5 +42,9 @@
  "10": {
   "q": "Predict: when one task in an asyncio.TaskGroup fails, what happens to its siblings and what exception type reaches the caller?",
   "a": "The siblings are cancelled and an ExceptionGroup reaches the caller (handled with except*)."
+ },
+ "11": {
+  "q": "Predict: do four CPU-bound threads speed up on Python 3.14's standard build and on its free-threaded build?",
+  "a": "Not on the standard build (about 1.1x); yes on the free-threaded build (about 3.3x on this machine)."
  }
 }

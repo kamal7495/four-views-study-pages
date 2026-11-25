@@ -3,7 +3,7 @@ Every number comes from running the code here; timings and memory vary a little 
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); os.chdir(HERE)
-COMMANDS = ["names", "defaults", "generators", "speed", "closures", "exceptions", "classes", "concurrency", "profiling", "testing", "debug", "modern"]
+COMMANDS = ["names", "defaults", "generators", "speed", "closures", "exceptions", "classes", "concurrency", "profiling", "testing", "debug", "modern", "py314"]
 cmd = sys.argv[1] if len(sys.argv) > 1 else ""
 if __name__ == "__main__" and cmd not in COMMANDS:
     print("usage: python lab.py " + "|".join(COMMANDS)); sys.exit(1)

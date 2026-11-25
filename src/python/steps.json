@@ -71,5 +71,18 @@
     "lang": "py"
    }
   ]
+ },
+ {
+  "title": "Compare Python 3.14's free-threaded build, deferred annotations, t-strings and subinterpreters",
+  "cmd": "py314",
+  "what": "Run the same file on the standard and the free-threaded builds of Python 3.14: four CPU-bound threads, a function annotated with a name that does not exist, a t-string and a subinterpreter. Predict whether threads speed up CPU work on each build.",
+  "hood": "On the standard 3.14.10 build the GIL was enabled and four CPU-bound threads took 0.20 s against 0.22 s sequentially (1.1x). On the free-threaded build (GIL disabled) the same threads took 0.06 s against 0.21 s (3.3x). On both builds an annotation naming a class that does not exist did not raise at definition, annotationlib returned the strings in STRING format and raised NameError in VALUE format, a t-string produced a Template with strings ('Hello ', '!') and the interpolated value kept apart, and a subinterpreter ran code whose variable did not appear in the main interpreter. Timings vary a little between runs.",
+  "files": [
+   {
+    "name": "py314.py",
+    "path": "cmds/py314.py",
+    "lang": "py"
+   }
+  ]
  }
 ]

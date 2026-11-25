@@ -150,7 +150,7 @@ details.codewrap>summary,details.analogy-d>summary{cursor:pointer;font:600 14px 
 <a class="skip" href="#main">Skip to content</a>
 <header class="hero wrap">
   <h1>Python Fundamentals in Six Views</h1>
-  <p class="sub">Python for engineers who already program, checked by running it: names, objects and mutability, default arguments and closures, iterators and generators, data-structure costs, decorators and caching, exceptions and context managers, dataclasses and type hints, the GIL with threads, processes and asyncio, profiling, testing with unittest and mocks, environments and idioms. Twelve concepts, a eleven-step lab on Python 3.12 with the standard library only (every number from a real run), a trace of one request through the language's machinery, a scenario quiz, 20 quiz questions and ten production failures.</p>
+  <p class="sub">Python for engineers who already program, checked by running it: names, objects and mutability, default arguments and closures, iterators and generators, data-structure costs, decorators and caching, exceptions and context managers, dataclasses and type hints, the GIL with threads, processes and asyncio, profiling, testing with unittest and mocks, environments and idioms. Twelve concepts, a twelve-step lab on Python 3.12 with the standard library only (every number from a real run), a trace of one request through the language's machinery, a scenario quiz, 20 quiz questions and ten production failures.</p>
   <div class="level" role="group" aria-label="Level"><span class="lvl-h">Level</span><button class="chip" data-lv="x" aria-pressed="true">Experienced</button><button class="chip" data-lv="l" aria-pressed="false">Learning</button><span class="lvl-h" id="level-hint"></span></div>
 </header>
 <div id="sentinel"></div>
@@ -3652,7 +3652,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
 (function(){
 "use strict";
 var VIEWS=["learn","build","flow","decide","quiz","debug"];
-var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Twelve concepts from names and objects to idioms: mutability, defaults and closures, generators, containers and their costs, decorators, exceptions, dataclasses and typing, the GIL, profiling, testing and environments. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.","build":"Run Python's behaviour in eleven steps and predict each result before you run it: aliasing and copies, mutable defaults and late binding, generator memory, timing of loops and lookups, closures and caches, exceptions and with, dataclasses and slots, threads against processes against asyncio, profiling and testing. The lab (src/labs/python) uses only the standard library on Python 3.12.16; timings and memory vary a little between runs.","quiz":"Twenty questions on aliasing, identity, defaults, closures, generators, data-structure costs, decorators, exceptions, hashing, type hints, the GIL, races, profiling and mocks. Pick an answer to see why.","debug":"Ten failures reproduced in the lab: a list sorted behind the caller's back, tags shared between requests, a grid whose rows change together, lambdas that all print the last index, a job that runs out of memory, a slowing queue, a scanning lookup, a bare except, threads that do not speed up CPU work and a type hint that is not enforced."},"learnButton":"Run the code","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the failures","verdicts":["Ready to write, debug and speed up Python with confidence.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn and the Lab, then retry."],"ranks":["Python engineer","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct.","further":[{"label":"Python documentation","url":"https://docs.python.org/3/","note":"official"}]};
+var CFG={"mark":"code","tags":{"analogy":"Software analogy","say":"Say it in an interview","fin":"What it means for you"},"leads":{"learn":"Twelve concepts from names and objects to idioms: mutability, defaults and closures, generators, containers and their costs, decorators, exceptions, dataclasses and typing, the GIL, profiling, testing and environments. Each has a plain explanation, an analogy, an Instead-of and Try pair and a rule of thumb.","build":"Run Python's behaviour in twelve steps and predict each result before you run it: aliasing and copies, mutable defaults and late binding, generator memory, timing of loops and lookups, closures and caches, exceptions and with, dataclasses and slots, threads against processes against asyncio, profiling and testing. The lab (src/labs/python) uses only the standard library on Python 3.12.16; timings and memory vary a little between runs.","quiz":"Twenty questions on aliasing, identity, defaults, closures, generators, data-structure costs, decorators, exceptions, hashing, type hints, the GIL, races, profiling and mocks. Pick an answer to see why.","debug":"Ten failures reproduced in the lab: a list sorted behind the caller's back, tags shared between requests, a grid whose rows change together, lambdas that all print the last index, a job that runs out of memory, a slowing queue, a scanning lookup, a bare except, threads that do not speed up CPU work and a type hint that is not enforced."},"learnButton":"Run the code","buildHeading":"Lab","hoodTag":"Under the hood","terminalCaption":"Terminal (output from the lab run)","debugHeading":"Debug","debugKey":"debug","debugPrompt":"what is the root cause?","evidenceCaption":"Symptom","quizLink":"Work the failures","verdicts":["Ready to write, debug and speed up Python with confidence.","Solid. Re-read the concepts behind the ones you missed.","Go back through Learn and the Lab, then retry."],"ranks":["Python engineer","Senior engineer","Engineer","Getting there"],"debugWords":{"right":"Fixed","done":"Fixed"},"quizWord":"Correct.","further":[{"label":"Python documentation","url":"https://docs.python.org/3/","note":"official"}]};
 var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function $(s,r){return (r||document).querySelector(s);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -3892,7 +3892,7 @@ class Point:
 {id:'concurrency',short:'GIL, concurrency',title:`The GIL, threads, processes and asyncio`,
  body:[
   `CPython runs Python bytecode in one thread at a time (the global interpreter lock), so threads do not speed up CPU-bound pure Python: four CPU jobs took 0.29 s sequentially and 0.29 s in four threads, and 0.13 s in four processes on this 10-core machine (including process start-up). Waiting for I/O releases the lock, so 20 waits of 0.1 s took 2.08 s sequentially and 0.11 s in 20 threads or 0.10 s with asyncio.`,
-  `Choose by the bottleneck: processes (or native extensions that release the GIL, such as NumPy) for CPU work, threads or asyncio for I/O, and a queue between them. Shared mutable state needs a lock; counter["n"] += 1 compiles to 12 bytecode instructions (load, add, store and more), so a thread switch can fall between them. The lab's unlocked run happened to count 800,000 correctly, which proves nothing: races depend on timing, and the fix is a lock, an atomic structure or no shared state. Newer Python adds structure and a possible way past the GIL. asyncio.TaskGroup runs tasks together and cancels the siblings when one fails: in the lab, with one failing task the group raised an ExceptionGroup holding the ValueError, the sibling was cancelled and except* caught it, and asyncio.timeout(0.05) raised TimeoutError on a slow await (Python 3.12.16). From the Python 3.14 documentation (not run here, since the lab uses 3.12): a free-threaded build without the GIL is officially supported but the default build still has the GIL, with single-thread overhead of roughly 5 to 10%, and subinterpreters with their own GIL are available through concurrent.interpreters, with limits on sharing objects and extension support. Check which build you are on before assuming threads run in parallel.`],
+  `Choose by the bottleneck: processes (or native extensions that release the GIL, such as NumPy) for CPU work, threads or asyncio for I/O, and a queue between them. Shared mutable state needs a lock; counter["n"] += 1 compiles to 12 bytecode instructions (load, add, store and more), so a thread switch can fall between them. The lab's unlocked run happened to count 800,000 correctly, which proves nothing: races depend on timing, and the fix is a lock, an atomic structure or no shared state. Newer Python adds structure and a possible way past the GIL. asyncio.TaskGroup runs tasks together and cancels the siblings when one fails: in the lab, with one failing task the group raised an ExceptionGroup holding the ValueError, the sibling was cancelled and except* caught it, and asyncio.timeout(0.05) raised TimeoutError on a slow await (Python 3.12.16). Python 3.14.10 was run on both of its builds in a separate step. On the standard build the GIL was enabled and four CPU-bound threads took 0.20 s against 0.22 s sequentially (1.1x); on the free-threaded build the GIL was disabled and the same threads took 0.06 s against 0.21 s (3.3x). The free-threaded build is supported but is a separate install, and the Python 3.14 documentation puts its single-thread overhead at roughly 5 to 10% (not measured here). Subinterpreters (concurrent.interpreters) ran code in an isolated state: the variable it set did not appear in the main interpreter; the docs list limits on sharing objects and on extension support. Check which build you are on before assuming threads run in parallel.`],
  analogy:`The GIL is a single key to the one workshop: many workers can wait outside and do paperwork at the same time, but only one can use the machines.`,
  codes:[
   {file:'Instead of: threads for CPU-bound work',lang:'py',code:`with ThreadPoolExecutor(4) as ex: list(ex.map(cpu_heavy, jobs))        # no faster than a loop`},
@@ -3937,7 +3937,7 @@ timeit.repeat("f()", number=1000, repeat=5)        # take the minimum`}],
 {id:'style',short:'Pythonic habits',title:`Pythonic habits that prevent bugs`,
  body:[
   `Prefer clear built-ins and idioms: enumerate over index loops, zip for parallel sequences, dict.get and setdefault for defaults, comprehensions for simple transforms, with for resources, f-strings for formatting, pathlib for paths, and the standard library (collections, itertools, functools, dataclasses) before a dependency. Avoid mutating arguments unless the function's name says it does (the lab's normalise sorted the caller's list in place, which surprised its caller).`,
-  `Write for the reader: small functions, specific names, early returns, docstrings that state the contract, and type hints on public functions. Use a formatter and a linter (ruff or flake8, black) so style is never a review topic. Python's strength is that the simple version is usually fast enough and obviously correct; reach for cleverness only when a measurement says you must. The language keeps moving, so note the release you target. Structural pattern matching (match, case) works on dicts and lists as the lab showed on 3.12. From the Python 3.14 documentation (not run here): annotations are no longer evaluated eagerly (PEP 649 and 749, read them with annotationlib), so forward references need no quotes, and template strings (t'...', PEP 750) give a Template object that lets a library tell literal text from interpolated values, for example to escape HTML or SQL safely.`],
+  `Write for the reader: small functions, specific names, early returns, docstrings that state the contract, and type hints on public functions. Use a formatter and a linter (ruff or flake8, black) so style is never a review topic. Python's strength is that the simple version is usually fast enough and obviously correct; reach for cleverness only when a measurement says you must. The language keeps moving, so note the release you target. Structural pattern matching (match, case) works on dicts and lists as the lab showed on 3.12. On Python 3.14.10 (run in the lab): annotations are no longer evaluated eagerly, so defining a function annotated with a name that does not exist did not raise, annotationlib.get_annotations returned {'x': 'Undefined', 'return': 'Later'} in STRING format and raised NameError in VALUE format, and a template string t'Hello {name}!' produced a Template whose strings ('Hello ', '!') and interpolated values stay separate, which lets a library escape HTML or SQL safely.`],
  analogy:`Like a well-organised kitchen: everything has a place, so anyone can cook and nobody grabs the wrong knife.`,
  codes:[
   {file:'Instead of: index loops and in-place surprises',lang:'py',code:`for i in range(len(items)): print(i, items[i])
@@ -4639,7 +4639,48 @@ print("match on a dict, a list and another value:", f({"op": "add", "args": [2, 
  run:{cmd:`$ python lab.py modern
 python 3.12.16 | TaskGroup raised an ExceptionGroup with 1 ValueError: boom | sibling task cancelled: True
 asyncio.timeout(0.05) raised TimeoutError
-match on a dict, a list and another value: 5 (9, 2) None`}}
+match on a dict, a list and another value: 5 (9, 2) None`}},
+
+{title:`Compare Python 3.14's free-threaded build, deferred annotations, t-strings and subinterpreters`,
+ what:`Run the same file on the standard and the free-threaded builds of Python 3.14: four CPU-bound threads, a function annotated with a name that does not exist, a t-string and a subinterpreter. Predict whether threads speed up CPU work on each build.`,
+ files:[{name:`py314.py`,lang:`py`,code:`import sys, sysconfig, time, threading, annotationlib
+print("python", sys.version.split()[0], "| free-threaded build:", bool(sysconfig.get_config_var("Py_GIL_DISABLED")), "| GIL enabled:", getattr(sys, "_is_gil_enabled", lambda: True)())
+def work(n=2_500_000):
+    s = 0
+    for i in range(n): s += i * i
+    return s
+t = time.perf_counter(); [work() for _ in range(4)]; seq = time.perf_counter() - t
+ths = [threading.Thread(target=work) for _ in range(4)]
+t = time.perf_counter(); [x.start() for x in ths]; [x.join() for x in ths]; par = time.perf_counter() - t
+print(f"4 CPU-bound jobs: sequential {seq:.2f} s | 4 threads {par:.2f} s | speed-up {seq / par:.1f}x")
+def f(x: Undefined) -> Later: pass
+print("deferred annotations: defining f(x: Undefined) did not raise; STRING format:", annotationlib.get_annotations(f, format=annotationlib.Format.STRING))
+try: annotationlib.get_annotations(f, format=annotationlib.Format.VALUE)
+except NameError as e: print("VALUE format raises NameError:", e)
+try:
+    name = "<b>x</b>"; tpl = eval("t'Hello {name}!'")
+    print("t-string type:", type(tpl).__name__, "| strings:", tpl.strings, "| interpolation values:", [i.value for i in tpl.interpolations])
+except SyntaxError as e: print("t-strings not available:", e)
+try:
+    from concurrent import interpreters
+    it = interpreters.create(); it.exec("x = 6 * 7"); it.close(); print("subinterpreter ran code with its own state; main sees x:", "x" in globals())
+except Exception as e: print("interpreters:", type(e).__name__, e)`}],
+ hood:`On the standard 3.14.10 build the GIL was enabled and four CPU-bound threads took 0.20 s against 0.22 s sequentially (1.1x). On the free-threaded build (GIL disabled) the same threads took 0.06 s against 0.21 s (3.3x). On both builds an annotation naming a class that does not exist did not raise at definition, annotationlib returned the strings in STRING format and raised NameError in VALUE format, a t-string produced a Template with strings ('Hello ', '!') and the interpolated value kept apart, and a subinterpreter ran code whose variable did not appear in the main interpreter. Timings vary a little between runs.`,
+ run:{cmd:`$ python lab.py py314
+== standard build (python3.14)
+python 3.14.10 | free-threaded build: False | GIL enabled: True
+4 CPU-bound jobs: sequential 0.22 s | 4 threads 0.20 s | speed-up 1.1x
+deferred annotations: defining f(x: Undefined) did not raise; STRING format: {'x': 'Undefined', 'return': 'Later'}
+VALUE format raises NameError: name 'Undefined' is not defined
+t-string type: Template | strings: ('Hello ', '!') | interpolation values: ['<b>x</b>']
+subinterpreter ran code with its own state; main sees x: False
+== free-threaded build (python3.14t)
+python 3.14.10 | free-threaded build: True | GIL enabled: False
+4 CPU-bound jobs: sequential 0.21 s | 4 threads 0.06 s | speed-up 3.3x
+deferred annotations: defining f(x: Undefined) did not raise; STRING format: {'x': 'Undefined', 'return': 'Later'}
+VALUE format raises NameError: name 'Undefined' is not defined
+t-string type: Template | strings: ('Hello ', '!') | interpolation values: ['<b>x</b>']
+subinterpreter ran code with its own state; main sees x: False`}}
 ];
 /* ---------- QUIZ data ---------- */
 var QUIZ=[
@@ -4790,6 +4831,7 @@ STEPS[7].estimate = {"q":"Predict: four CPU-bound jobs in 4 threads against 4 pr
 STEPS[8].estimate = {"q":"Predict: where does a profile point for a list-based membership scan, and what does switching to a set do for 20,000 rows?","a":"At the scan (the cumulative time in the function using 'not in' on a list); the step dropped from 3.6 ms to 1.1 ms, and 200,000 rows took 12.0 ms."};
 STEPS[9].estimate = {"q":"Predict: of six unittest tests on slugify and average, which fails, and how long does a mocked 5-second dependency take?","a":"test_slug_punctuation fails (punctuation is kept); the mocked call returns in 0.000 s. Doctest ran 2 examples with 0 failures."};
 STEPS[10].estimate = {"q":"Predict: when one task in an asyncio.TaskGroup fails, what happens to its siblings and what exception type reaches the caller?","a":"The siblings are cancelled and an ExceptionGroup reaches the caller (handled with except*)."};
+STEPS[11].estimate = {"q":"Predict: do four CPU-bound threads speed up on Python 3.14's standard build and on its free-threaded build?","a":"Not on the standard build (about 1.1x); yes on the free-threaded build (about 3.3x on this machine)."};
 
 /* ---------- level: scaffolds help novices and hurt experts (expertise reversal) ---------- */
 var LV='x';try{LV=localStorage.getItem('sv-level')==='l'?'l':'x';}catch(e){}

@@ -691,5 +691,46 @@ print("match on a dict, a list and another value:", f({"op": "add", "args": [2, 
  run:{cmd:`$ python lab.py modern
 python 3.12.16 | TaskGroup raised an ExceptionGroup with 1 ValueError: boom | sibling task cancelled: True
 asyncio.timeout(0.05) raised TimeoutError
-match on a dict, a list and another value: 5 (9, 2) None`}}
+match on a dict, a list and another value: 5 (9, 2) None`}},
+
+{title:`Compare Python 3.14's free-threaded build, deferred annotations, t-strings and subinterpreters`,
+ what:`Run the same file on the standard and the free-threaded builds of Python 3.14: four CPU-bound threads, a function annotated with a name that does not exist, a t-string and a subinterpreter. Predict whether threads speed up CPU work on each build.`,
+ files:[{name:`py314.py`,lang:`py`,code:`import sys, sysconfig, time, threading, annotationlib
+print("python", sys.version.split()[0], "| free-threaded build:", bool(sysconfig.get_config_var("Py_GIL_DISABLED")), "| GIL enabled:", getattr(sys, "_is_gil_enabled", lambda: True)())
+def work(n=2_500_000):
+    s = 0
+    for i in range(n): s += i * i
+    return s
+t = time.perf_counter(); [work() for _ in range(4)]; seq = time.perf_counter() - t
+ths = [threading.Thread(target=work) for _ in range(4)]
+t = time.perf_counter(); [x.start() for x in ths]; [x.join() for x in ths]; par = time.perf_counter() - t
+print(f"4 CPU-bound jobs: sequential {seq:.2f} s | 4 threads {par:.2f} s | speed-up {seq / par:.1f}x")
+def f(x: Undefined) -> Later: pass
+print("deferred annotations: defining f(x: Undefined) did not raise; STRING format:", annotationlib.get_annotations(f, format=annotationlib.Format.STRING))
+try: annotationlib.get_annotations(f, format=annotationlib.Format.VALUE)
+except NameError as e: print("VALUE format raises NameError:", e)
+try:
+    name = "<b>x</b>"; tpl = eval("t'Hello {name}!'")
+    print("t-string type:", type(tpl).__name__, "| strings:", tpl.strings, "| interpolation values:", [i.value for i in tpl.interpolations])
+except SyntaxError as e: print("t-strings not available:", e)
+try:
+    from concurrent import interpreters
+    it = interpreters.create(); it.exec("x = 6 * 7"); it.close(); print("subinterpreter ran code with its own state; main sees x:", "x" in globals())
+except Exception as e: print("interpreters:", type(e).__name__, e)`}],
+ hood:`On the standard 3.14.10 build the GIL was enabled and four CPU-bound threads took 0.20 s against 0.22 s sequentially (1.1x). On the free-threaded build (GIL disabled) the same threads took 0.06 s against 0.21 s (3.3x). On both builds an annotation naming a class that does not exist did not raise at definition, annotationlib returned the strings in STRING format and raised NameError in VALUE format, a t-string produced a Template with strings ('Hello ', '!') and the interpolated value kept apart, and a subinterpreter ran code whose variable did not appear in the main interpreter. Timings vary a little between runs.`,
+ run:{cmd:`$ python lab.py py314
+== standard build (python3.14)
+python 3.14.10 | free-threaded build: False | GIL enabled: True
+4 CPU-bound jobs: sequential 0.22 s | 4 threads 0.20 s | speed-up 1.1x
+deferred annotations: defining f(x: Undefined) did not raise; STRING format: {'x': 'Undefined', 'return': 'Later'}
+VALUE format raises NameError: name 'Undefined' is not defined
+t-string type: Template | strings: ('Hello ', '!') | interpolation values: ['<b>x</b>']
+subinterpreter ran code with its own state; main sees x: False
+== free-threaded build (python3.14t)
+python 3.14.10 | free-threaded build: True | GIL enabled: False
+4 CPU-bound jobs: sequential 0.21 s | 4 threads 0.06 s | speed-up 3.3x
+deferred annotations: defining f(x: Undefined) did not raise; STRING format: {'x': 'Undefined', 'return': 'Later'}
+VALUE format raises NameError: name 'Undefined' is not defined
+t-string type: Template | strings: ('Hello ', '!') | interpolation values: ['<b>x</b>']
+subinterpreter ran code with its own state; main sees x: False`}}
 ];

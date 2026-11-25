@@ -223,6 +223,22 @@ python 3.12.16 | TaskGroup raised an ExceptionGroup with 1 ValueError: boom | si
 asyncio.timeout(0.05) raised TimeoutError
 match on a dict, a list and another value: 5 (9, 2) None
 
+## py314
+== standard build (python3.14)
+python 3.14.10 | free-threaded build: False | GIL enabled: True
+4 CPU-bound jobs: sequential 0.22 s | 4 threads 0.20 s | speed-up 1.1x
+deferred annotations: defining f(x: Undefined) did not raise; STRING format: {'x': 'Undefined', 'return': 'Later'}
+VALUE format raises NameError: name 'Undefined' is not defined
+t-string type: Template | strings: ('Hello ', '!') | interpolation values: ['<b>x</b>']
+subinterpreter ran code with its own state; main sees x: False
+== free-threaded build (python3.14t)
+python 3.14.10 | free-threaded build: True | GIL enabled: False
+4 CPU-bound jobs: sequential 0.21 s | 4 threads 0.06 s | speed-up 3.3x
+deferred annotations: defining f(x: Undefined) did not raise; STRING format: {'x': 'Undefined', 'return': 'Later'}
+VALUE format raises NameError: name 'Undefined' is not defined
+t-string type: Template | strings: ('Hello ', '!') | interpolation values: ['<b>x</b>']
+subinterpreter ran code with its own state; main sees x: False
+
 ## debug
 ## d01  the list that changed under the caller's feet
 normalise(orig) sorted the caller's list in place: orig = [1, 2, 3]
