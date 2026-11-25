@@ -153,7 +153,7 @@ export const authGuard: CanActivateFn = () =>
 {id:'forms',short:'Forms',title:`Forms`,
  body:[
   `Angular has two form styles. Template-driven forms keep the logic in the template with [[ngModel]]. Reactive forms define the model in code with [[FormGroup]] and [[FormControl]], which makes validation and testing easier. Reactive is the usual choice for anything non-trivial.`,
-  `Signal Forms are a newer option in @angular/forms/signals (Angular 21 and later): a form() built on signals, a FormField directive that binds fields to inputs, and a single validation schema with validators such as required and email. The guide does not say whether the API is stable, so check its status before relying on it (not run in this lab).`],
+  `Signal Forms are a newer option in @angular/forms/signals (Angular 21 and later; the installed 22.2.5 marks the API @publicApi 22.0, with no experimental or developer-preview tag): a form() built on signals, a FormField directive that binds fields to inputs, and a single validation schema with validators such as required, minLength and email. In the lab, a form over {name: '', email: 'not-an-email'} started invalid with errors required and email, name 'Al' gave minLength, and after fixing both the form was valid and the model signal held {"name":"Alice","email":"alice@example.com"}, so the model stays the single source of truth.`],
  analogy:`A reactive form is a state object with validators attached, and the template only renders and reports events.`,
  codes:[
   {file:'add-book.component.ts',code:`export class AddBookComponent {
@@ -547,7 +547,10 @@ total = computed(() => {
  exp:`Tracking by position means one insertion shifts every index. Angular then re-renders rows, and component state such as focus or typed input can end up attached to the wrong item. Track by a stable id instead.`},
 {id:'angular-q-16',short:`Signal vs Observable`,q:`Component state read in the template and changed by clicks, versus a stream of search-box keystrokes needing debounce. Which tools fit?`,
  opts:["An Observable for both, because signals cannot be read in templates","A signal for both, since signals include debounce operators","An Observable for the click state, a signal for the keystrokes","A signal for the click state, an Observable for the keystrokes"],ans:3,
- exp:`Signals suit synchronous state that the template reads. Observables suit streams over time, where operators such as [[debounceTime]] and [[switchMap]] earn their keep.`}
+ exp:`Signals suit synchronous state that the template reads. Observables suit streams over time, where operators such as [[debounceTime]] and [[switchMap]] earn their keep.`},
+{id:'angular-q-17',short:`linkedSignal`,q:`favorite = linkedSignal(() => colors()[0]). The user sets favorite to 'blue', then colors is replaced by ['cyan', 'magenta']. What is favorite()?`,
+ opts:["'cyan': it resets when the source changes", "'blue', since a user write is permanent once it is made", "undefined, until the user picks a value once again", "An error, since a derived signal cannot be written to"],ans:1,
+ exp:`The lab run gave start=red, after set=blue, after the list changed=cyan: a linkedSignal accepts writes but recomputes when its source changes.`}
 ];
 
 /* ---------- DEBUG data ---------- */

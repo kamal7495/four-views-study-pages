@@ -60,6 +60,9 @@ var QUIZ=[
 {id:'data-q-20',short:`Chained assignment`,q:`In pandas 3, what does df[df['a'] > 0]['b'] = 1 do?`,
  opts:["It sets b to 1 in the matching rows of the original frame","It raises a KeyError because b is not a valid row selector","Nothing: it updates a temporary copy, so use .loc","It creates a new column named b that is filled with ones"],ans:2,
  exp:`With copy-on-write the lab's chained assignment left b as [0, 0, 0] while .loc gave [1, 0, 1].`},
+{id:'data-q-21',short:`unstack`,q:`s = df.groupby(['region', 'qty'])['amount'].mean() has a two-level index. Which call moves qty into columns?`,
+ opts:["s.unstack('qty'), which gives one row per region", "s.reset_index(drop=True), which keeps both levels as they are", "s.stack('qty'), which adds another level to the index", "s.resample('qty'), which groups the values by time period"],ans:0,
+ exp:`unstack pivots an index level into columns: the lab's 20-row MultiIndex became a 4 by 5 table.`},
 ];
 
 var CASES=[

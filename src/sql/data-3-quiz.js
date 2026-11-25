@@ -59,7 +59,10 @@ var QUIZ=[
  exp:`SQLSTATE 0A000: the constraint lacks a partition key column. A primary key such as [[(id, posted_at)]] works. There is no global unique index across partitions.`},
 {id:'sql-q-20',short:`Reclaim space`,q:`After many updates a table file is 2,360 kB and a plain VACUUM runs. What happens to the file size?`,
  opts:["It shrinks to the live data, so the operating system gets the space","It grows slightly, since vacuum writes a copy of the table beside it","It is truncated to zero and then rebuilt from the write-ahead log files","It stays about the same: only VACUUM FULL shrinks the file"],ans:3,
- exp:`Plain VACUUM marks space reusable but rarely shrinks the file. VACUUM FULL rewrote it to 104 kB in the lab, but takes an exclusive lock; alternatives rewrite online (for example with extensions).`}
+ exp:`Plain VACUUM marks space reusable but rarely shrinks the file. VACUUM FULL rewrote it to 104 kB in the lab, but takes an exclusive lock; alternatives rewrite online (for example with extensions).`},
+{id:'sql-q-21',short:`PITR`,q:`A bad DELETE ran at 10:02 and streaming replication copied it to the standby. What restores the rows?`,
+ opts:["Logical replication to a second server, run the same way", "VACUUM FULL on the table, which rewrites it from old pages", "Point-in-time recovery: a base backup plus archived WAL to 10:01", "Failing over to the standby, since it is a full copy"],ans:3,
+ exp:`Replication copies the mistake. PITR restores a backup and replays archived WAL to a chosen moment (from the PostgreSQL documentation; not run in the lab).`}
 ];
 
 /* ---------- DEBUG data ---------- */

@@ -59,7 +59,10 @@ var QUIZ=[
  exp:`The chance of at least one false positive grows with the number of tests; Bonferroni (alpha / 20 = 0.0025) restores about 5% overall. Declare the tests in advance.`},
 {id:'mathai-q-20',short:`Attention scale`,q:`Why does attention divide the query-key scores by the square root of d?`,
  opts:["To make the output shorter, which also saves a great deal of memory on long inputs of text","Because the keys are normalised, and the division restores their length","To make the scores positive, so that the softmax can be applied","Score spread grows with the square root of d, and an unscaled softmax saturates"],ans:3,
- exp:`The standard deviation of q.k was 2.00 at d = 4 and 31.94 at d = 1,024; the mean largest weight was 0.960 unscaled against 0.246 scaled, and the softmax Jacobian norm fell from 0.326 to 0.053 unscaled.`}
+ exp:`The standard deviation of q.k was 2.00 at d = 4 and 31.94 at d = 1,024; the mean largest weight was 0.960 unscaled against 0.246 scaled, and the softmax Jacobian norm fell from 0.326 to 0.053 unscaled.`},
+{id:'mathai-q-21',short:`Active constraint`,q:`Minimise (x - 2)^2 subject to x <= 1. What are the solution and its multiplier?`,
+ opts:["x = 1 with multiplier 2.0: the constraint is active", "x = 2 with multiplier 0, since the minimum is allowed", "x = 1 with multiplier 0, since the optimum is on the boundary", "x = 2 with multiplier 2.0, since the constraint is binding"],ans:1,
+ exp:`The unconstrained minimum x = 2 violates the constraint, so the optimum sits on x = 1 with a positive multiplier (2.0 in the lab); with x <= 3 it was inactive with multiplier 0.`}
 ];
 
 /* ---------- DEBUG data ---------- */

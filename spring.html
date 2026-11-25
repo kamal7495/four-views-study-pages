@@ -3445,7 +3445,10 @@ for (Author a : authors) {
  exp:`[[@DataJpaTest]] loads only the JPA parts (entities, repositories and a DataSource) and rolls each test back at the end. [[@SpringBootTest]] would start the whole application context, which is slower.`},
 {id:'spring-q-16',short:`Bean vs Component`,q:`Which fits: a bean for a library class you cannot edit, versus one for your own service class?`,
  opts:["[[@Component]] on both, because scanning finds every class on the classpath","[[@Bean]] on both, because annotations on your own classes are optional","A [[@Bean]] method for the library class, [[@Component]] on your own class","[[@Autowired]] on the library class, [[@Service]] on your own class"],ans:2,
- exp:`You cannot add an annotation to code you do not own, so a [[@Bean]] method in a configuration class constructs it. Your own classes are found by scanning, so [[@Component]] (or [[@Service]]) is the lighter choice.`}
+ exp:`You cannot add an annotation to code you do not own, so a [[@Bean]] method in a configuration class constructs it. Your own classes are found by scanning, so [[@Component]] (or [[@Service]]) is the lighter choice.`},
+{id:'spring-q-17',short:`API versioning`,q:`A Spring MVC app versions its API by header and declares versions 1 and 2 only. What does a request with X-API-Version: 9 get?`,
+ opts:["The latest version, since unknown versions fall forward", "HTTP 404, since no controller method has that path", "HTTP 500, since the resolver throws an unhandled error", "HTTP 400, because the version is not supported"],ans:3,
+ exp:`The lab returned 400 for the unsupported version 9, 'hello v2' for header 2 and the configured default (v1) with no header.`}
 ];
 
 /* ---------- DEBUG data ---------- */

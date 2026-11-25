@@ -4689,7 +4689,10 @@ var QUIZ=[
  exp:`The lab's 20 requests were split 11 and 9 across two addresses. Note that nginx resolves the name at start-up, so replicas added later need a reload.`},
 {id:'docker-q-20',short:`Secrets`,q:`A Dockerfile contains ENV API_TOKEN=abc123. Who can read the token?`,
  opts:["Only the container, since environment variables are private to it","Nobody, because Docker encrypts all values stored in ENV lines","Only the person who built the image, on the machine that built it","Anyone who can pull the image"],ans:3,
- exp:`The lab read API_TOKEN from both. Pass secrets at run time (secret mounts, orchestrator secrets) and rotate any token that was ever baked in.`}
+ exp:`The lab read API_TOKEN from both. Pass secrets at run time (secret mounts, orchestrator secrets) and rotate any token that was ever baked in.`},
+{id:'docker-q-21',short:`Startup order`,q:`A client container must not start until the database accepts connections. Which Compose setting does that?`,
+ opts:["restart: always on the client, so that it retries forever", "ports published on the database, so that the client can reach it", "depends_on with condition: service_healthy plus a healthcheck", "depends_on in its plain list form, naming the database"],ans:3,
+ exp:`The plain list only waits for the container to start: the lab's client got Connection refused. service_healthy waited about 6.6 s and the first request succeeded.`}
 ];
 
 /* ---------- DEBUG data ---------- */

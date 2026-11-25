@@ -4763,7 +4763,10 @@ var QUIZ=[
  exp:`Selecting the maximum of noisy scores inflates it. Tune on validation, report the test score once, and expect the honest figure to be lower than the best one you saw.`},
 {id:'classicml-q-20',short:`Weak slice`,q:`Overall AUC is 0.776, but for incomes under 28k it is 0.603 (123 rows, 22 defaults). What do you do?`,
  opts:["Report 0.776, since it is the figure for the whole population","Drop the slice from the test set, so that the result looks consistent","Increase the model's size until the slice score matches the overall figure for all the applicants","Report the slice with its interval, investigate, and decide on a floor or its own model"],ans:3,
- exp:`A good average can hide a weak group. Slices need intervals (this one is small) and an agreed floor for the slices that matter.`}
+ exp:`A good average can hide a weak group. Slices need intervals (this one is small) and an agreed floor for the slices that matter.`},
+{id:'classicml-q-21',short:`SVM and C`,q:`In a linear soft-margin SVM, what does raising C do?`,
+ opts:["Switches the boundary to a nonlinear kernel automatically", "Narrows the margin, with fewer points inside it", "Widens the margin, which lowers the risk of overfitting", "Drops every support vector so that the fit is simpler"],ans:2,
+ exp:`A larger C penalises margin violations more: the lab's margin width fell from 201.66 to 3.86 to 1.35 for C = 0.01, 1 and 100, and the points on or inside the margin from 200 to 160 to 80.`}
 ];
 
 /* ---------- DEBUG data ---------- */

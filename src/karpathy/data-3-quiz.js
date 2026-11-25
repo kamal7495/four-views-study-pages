@@ -59,7 +59,10 @@ var QUIZ=[
  exp:`Keys and values of earlier tokens do not change, so they are stored. The cache is 2 x layers x kv-dimension x tokens x bytes (131,072 bytes for the lab's model at 64 tokens in fp32; about 1.07 GB for an 8B-class model at 8,192 tokens in bf16).`},
 {id:'karpathy-q-20',short:`Decode bound`,q:`Why is generating one token at a time usually limited by memory bandwidth, not by FLOPs?`,
  opts:["Mixed precision disables the tensor cores while tokens are generated","The GPU can only run one multiply at a time during autoregressive decoding","The softmax over the vocabulary needs more FLOPs than the whole network","Each token needs all weights and the KV cache read for little arithmetic"],ans:3,
- exp:`With a single token per step the arithmetic intensity (FLOPs per byte read) is low, so speed follows how fast weights and cache stream from memory. Batching requests amortises the weight reads; FlashAttention cuts attention's memory traffic.`}
+ exp:`With a single token per step the arithmetic intensity (FLOPs per byte read) is low, so speed follows how fast weights and cache stream from memory. Batching requests amortises the weight reads; FlashAttention cuts attention's memory traffic.`},
+{id:'karpathy-q-21',short:`Order-blind attention`,q:`The tokens fed to one self-attention layer with no position information are shuffled. What happens to the outputs?`,
+ opts:["They shuffle the same way: no sense of order", "They change completely, since the scores depend on the order", "They become zero, because the causal mask hides every token", "Only the first token's output changes, and the rest stay put"],ans:0,
+ exp:`The lab's difference was 1.19e-07 (float error); adding sinusoidal position encodings to the slots gave 0.421 for the same shuffle.`}
 ];
 
 /* ---------- DEBUG data ---------- */

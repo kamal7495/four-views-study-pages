@@ -391,7 +391,10 @@ var QUIZ=[
  exp:`A cache improves the common path; the tail is made of misses and other slow paths. Track and improve tail latency separately, for example by pre-warming hot keys.`},
 {id:'system-design-q-21',short:`Retry vs idempotency key`,q:`A payment POST times out. Contrast simply retrying with retrying using an idempotency key.`,
  opts:["A plain retry can duplicate it; with the key the server returns the first result","A plain retry is always safe, because POST requests are idempotent by definition","The key makes the timeout impossible, since the gateway then waits for the server","Both behave the same, because the database rejects duplicate rows by itself"],ans:0,
- exp:`POST is not idempotent. The client sends the same key on every retry and the server stores the first result under it, so a retry returns that result instead of charging twice.`}
+ exp:`POST is not idempotent. The client sends the same key on every retry and the server stores the first result under it, so a retry returns that result instead of charging twice.`},
+{id:'system-design-q-22',short:`Availability maths`,q:`Two components that must both work are each 99.9% available. What availability does a request that crosses both get?`,
+ opts:["99.9%, the same as one component, since the slower one decides", "99.9999%, since two components always make the path more reliable", "About 99.8%, since 0.999 x 0.999 = 0.998", "100%, since independent failures cancel each other out"],ans:2,
+ exp:`Availabilities in sequence multiply (0.998001); only redundant copies in parallel improve the figure, and only if their failures are independent.`}
 ];
 
 /* ---------- DEBUG data ---------- */
