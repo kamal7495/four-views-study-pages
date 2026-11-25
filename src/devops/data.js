@@ -9,12 +9,12 @@ var CONCEPTS=[
   `[[Lead time for changes]]: the time from a commit to that commit running in production.`,
   `[[Change failure rate]]: the share of releases that cause a failure needing a fix or rollback.`,
   `[[Time to restore service]]: how long it takes to recover from a production failure. Recent DORA reports call it failed deployment recovery time.`],
- after:[`High performers do well on all four at once. Speed and stability are not a trade-off when changes are small and automated.`],
+ after:[`High performers do well on all of them at once. Speed and stability are not a trade-off when changes are small and automated. The DORA site now lists a fifth metric, deployment rework rate (the share of deployments that are unplanned and triggered by a production incident), grouping change lead time, deployment frequency and failed deployment recovery time as throughput and change fail rate and rework rate as instability, and it advises measuring per application or service (from dora.dev; not run in the lab).`],
  analogy:`DevOps applies the fast feedback of a unit-test cycle to the whole path from commit to production. The shorter the loop, the cheaper each mistake.`,
  codes:[{file:'The delivery loop',lang:'log',code:`commit -> build -> test -> package -> deploy to staging -> checks -> deploy to production -> monitor
    ^                                                                                           |
    +------------------------------ feedback: alerts, metrics, users ---------------------------+`}],
- say:`DevOps is shared ownership of delivery and operations. I measure it with the four DORA metrics: deployment frequency, lead time, change failure rate and time to restore.`},
+ say:`DevOps is shared ownership of delivery and operations. I measure it with the DORA metrics: deployment frequency, lead time, change failure rate, recovery time and the newer rework rate.`},
 
 {id:'ci',short:'CI',title:`Continuous integration`,
  body:[

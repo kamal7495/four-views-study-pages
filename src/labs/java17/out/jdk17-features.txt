@@ -1,0 +1,4 @@
+java.version=17.0.21.1
+RandomGenerator (JEP 356) algorithm: L64X128MixRandom, nextInt(100) with seedless generator is random; interface also implemented by java.util.Random: true
+JEP 403 strong encapsulation: InaccessibleObjectException when making String.value accessible
+big 42
