@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 2,
+  "title": "Spring and Spring Boot: How the Magic Works",
+  "description": "What the Spring container does with your classes (beans, dependency injection, proxies) and what Spring Boot adds on top (starters, auto-configuration, properties, Actuator), told through one online bakery's order service.",
+  "audience": "Java developers new to Spring, or using Spring Boot without knowing what it does underneath.",
+  "level": "beginner",
+  "domain": "software",
+  "tags": [
+    "spring",
+    "spring-boot",
+    "java",
+    "dependency-injection",
+    "transactions",
+    "rest-api"
+  ],
+  "objectives": [
+    "Explain how the ApplicationContext, beans, dependency injection and proxies fit together, and what Spring Boot adds",
+    "Trace an HTTP request through a Spring Boot app from embedded Tomcat to the database and back",
+    "Decide how to inject dependencies, define beans, configure environments and place transactions in a Spring Boot service",
+    "Diagnose why a proxy-based feature such as @Transactional silently does nothing"
+  ],
+  "prerequisites": [
+    "Comfortable reading Java: classes, interfaces, annotations, exceptions",
+    "Basic idea of HTTP and SQL"
+  ],
+  "glossary": [
+    {
+      "term": "Bean",
+      "definition": "An object created and managed by the Spring container, rather than one you create with new.",
+      "chapter": "01-how-spring-fits-together"
+    },
+    {
+      "term": "ApplicationContext",
+      "definition": "The Spring IoC container: it registers bean definitions, creates beans, injects dependencies and manages their lifecycle.",
+      "chapter": "01-how-spring-fits-together"
+    },
+    {
+      "term": "Inversion of Control",
+      "definition": "The principle that the framework, not your code, creates objects and connects them.",
+      "chapter": "01-how-spring-fits-together"
+    },
+    {
+      "term": "Dependency injection",
+      "definition": "The container passes a bean the collaborators it declares, preferably through its constructor.",
+      "chapter": "01-how-spring-fits-together"
+    },
+    {
+      "term": "AOP proxy",
+      "definition": "A generated wrapper Spring injects in place of your bean to add behaviour such as transactions around each call.",
+      "chapter": "01-how-spring-fits-together"
+    },
+    {
+      "term": "Auto-configuration",
+      "definition": "Spring Boot's conditional configuration classes that register beans based on the classpath, properties and the beans you already defined.",
+      "chapter": "01-how-spring-fits-together"
+    },
+    {
+      "term": "Starter",
+      "definition": "A dependency such as spring-boot-starter-web (renamed spring-boot-starter-webmvc in Boot 4) that brings a coherent, version-aligned set of libraries.",
+      "chapter": "01-how-spring-fits-together"
+    },
+    {
+      "term": "DispatcherServlet",
+      "definition": "Spring MVC's front controller: it routes every HTTP request to the matching controller method.",
+      "chapter": "02-a-requests-journey"
+    },
+    {
+      "term": "Profile",
+      "definition": "A named set of configuration and beans, such as dev or prod, activated with spring.profiles.active.",
+      "chapter": "03-your-first-week-at-crumb"
+    },
+    {
+      "term": "Self-invocation",
+      "definition": "A bean calling its own method through this, which bypasses the proxy and any annotation it enforces.",
+      "chapter": "04-the-ghost-orders"
+    },
+    {
+      "term": "Actuator",
+      "definition": "Spring Boot's production endpoints for health, metrics and configuration of a running app.",
+      "chapter": "03-your-first-week-at-crumb"
+    }
+  ],
+  "references": [
+    {
+      "title": "Spring Framework reference: The IoC container",
+      "url": "https://docs.spring.io/spring-framework/reference/core/beans.html",
+      "note": "Beans, scopes, lifecycle, dependency injection"
+    },
+    {
+      "title": "Spring Framework reference: Transaction management",
+      "url": "https://docs.spring.io/spring-framework/reference/data-access/transaction.html",
+      "note": "Declarative transactions, proxies, rollback rules"
+    },
+    {
+      "title": "Spring Boot reference documentation",
+      "url": "https://docs.spring.io/spring-boot/reference/",
+      "note": "Auto-configuration, externalised configuration, Actuator"
+    },
+    {
+      "title": "Spring Initializr",
+      "url": "https://start.spring.io/",
+      "note": "Generate a starter project to try the ideas yourself"
+    }
+  ],
+  "created": "2026-11-06",
+  "updated": "2026-11-10",
+  "chapters": [
+    {
+      "file": "00-highlights",
+      "title": "Highlights",
+      "view": "nthview-highlights",
+      "summary": "The whole lesson in nine cards: the container, a request's journey, real decisions, a bug hunt and an island quest.",
+      "role": "preview",
+      "minutes": 5
+    },
+    {
+      "file": "01-how-spring-fits-together",
+      "title": "How Spring Fits Together",
+      "view": "nthview-concept-map",
+      "summary": "The container, beans, dependency injection, proxies and Spring Boot's auto-configuration on one map you rebuild from memory.",
+      "role": "structure",
+      "minutes": 15,
+      "objectives": [
+        0
+      ],
+      "terms": [
+        "Bean",
+        "ApplicationContext",
+        "Inversion of Control",
+        "Dependency injection",
+        "AOP proxy",
+        "Auto-configuration",
+        "Starter"
+      ]
+    },
+    {
+      "file": "02-a-requests-journey",
+      "title": "A Request's Journey",
+      "view": "nthview-sequence",
+      "summary": "One POST /orders from the browser through Tomcat, the DispatcherServlet, your controller and a transactional service proxy to Postgres and back.",
+      "role": "demonstrate",
+      "minutes": 12,
+      "objectives": [
+        1
+      ],
+      "terms": [
+        "DispatcherServlet"
+      ]
+    },
+    {
+      "file": "03-your-first-week-at-crumb",
+      "title": "Your First Week at Crumb & Co",
+      "view": "nthview-scenario-quiz",
+      "summary": "Eleven decisions on a real-looking service: injection, @Bean, profiles and secrets, transaction boundaries, singleton state, overriding Boot, Actuator.",
+      "role": "apply",
+      "minutes": 15,
+      "objectives": [
+        2
+      ],
+      "terms": [
+        "Profile",
+        "Actuator"
+      ]
+    },
+    {
+      "file": "04-the-ghost-orders",
+      "title": "The Case of the Ghost Orders",
+      "view": "nthview-detective",
+      "summary": "Customers were told their order failed, yet it was saved. Rule out four tempting theories and find the proxy that was never called.",
+      "role": "confront",
+      "minutes": 15,
+      "objectives": [
+        3
+      ],
+      "terms": [
+        "Self-invocation"
+      ]
+    },
+    {
+      "file": "05-spring-archipelago",
+      "title": "Spring Archipelago",
+      "view": "nthview-island-quest",
+      "summary": "Ten islands, one per big idea, with hands-on tasks, then a final exam over everything.",
+      "role": "consolidate",
+      "minutes": 20,
+      "objectives": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "file": "06-inside-a-boot-app",
+      "title": "Inside a Spring Boot App",
+      "view": "nthview-zoom-map",
+      "summary": "A zoomable map of a whole Boot app, from the big idea through five pillars and the startup and request paths down to the order service's files. Keep it open as a reference.",
+      "role": "structure",
+      "minutes": 15,
+      "objectives": [
+        0,
+        1
+      ]
+    }
+  ]
+}

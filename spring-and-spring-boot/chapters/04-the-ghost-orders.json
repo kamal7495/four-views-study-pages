@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "title": "The Case of the Ghost Orders",
+  "subtitle": "Customers were told their order failed. The kitchen baked it anyway.",
+  "caseNumber": "CR-1188",
+  "theme": "neon",
+  "briefing": {
+    "heading": "Case briefing",
+    "paragraphs": [
+      "Last Saturday, **37 Crumb & Co customers** saw \"Sorry, that item is out of stock\" at checkout. On Sunday morning the kitchen screen still listed every one of those orders as PLACED, and the bakers baked them. Some customers turned up, some did not, and nobody had paid.",
+      "The checkout code looks right. placeOrder is annotated @Transactional; it saves the order and then reserves stock, and reserving stock throws OutOfStockException when the shelf is empty. A failed reservation should roll the order back.",
+      "The team has five theories and a lot of opinions. Dana, the owner, wants to know which one is true before Saturday comes round again."
+    ],
+    "question": "Why were orders that failed at checkout still saved?",
+    "stakes": "Gather evidence, link it to the theories on the board, and rule out every explanation the facts contradict."
+  },
+  "detective": {
+    "title": "You are the developer Dana has asked to get to the bottom of it",
+    "description": "You can read the code, the database log and the order ledger, run tests, and talk to everyone. You already know what @Transactional is supposed to do; the question is why it did not."
+  },
+  "cast": [
+    { "id": "dana", "name": "Dana Okafor", "role": "Owner of Crumb & Co", "kind": "witness", "bio": "Started the bakery twelve years ago; started the website eighteen months ago.", "portrait": { "skin": "deep", "hair": "curly", "hairColor": "black", "outfit": "apron", "accessory": "earrings", "expression": "worried" } },
+    { "id": "lena", "name": "Lena Varga", "role": "Spring consultant, on a video call", "kind": "expert", "bio": "Has debugged more Spring transaction problems than anyone wants to.", "portrait": { "skin": "fair", "hair": "bob", "hairColor": "auburn", "outfit": "shirt", "accessory": "glasses", "expression": "smile" } },
+    { "id": "jun", "name": "Jun Park", "role": "Junior developer", "kind": "suspect", "bio": "Read the Spring transaction docs last month and remembers the rules.", "portrait": { "skin": "tan", "hair": "short", "hairColor": "black", "outfit": "hoodie", "expression": "neutral" } },
+    { "id": "tomas", "name": "Tomás Reyes", "role": "Database administrator", "kind": "suspect", "bio": "Trusts Postgres more than application code, usually with good reason.", "portrait": { "skin": "olive", "hair": "buzz", "hairColor": "grey", "outfit": "cardigan", "facialHair": "beard", "expression": "stern" } },
+    { "id": "mira", "name": "Mira Haddad", "role": "Operations", "kind": "suspect", "bio": "Watches the dashboards every Saturday rush.", "portrait": { "skin": "brown", "hair": "ponytail", "hairColor": "brown", "outfit": "uniform", "accessory": "headset", "expression": "neutral" } },
+    { "id": "priya", "name": "Priya Nair", "role": "QA engineer", "kind": "suspect", "bio": "Has seen a wrong import break things before.", "portrait": { "skin": "brown", "hair": "long", "hairColor": "black", "outfit": "shirt", "expression": "neutral" } }
+  ],
+  "hypotheses": [
+    { "id": "h-self-call", "title": "The call never went through the proxy", "statement": "checkout() calls this.placeOrder(). A call through this skips Spring's proxy, so no transaction was ever opened and each save committed on its own.", "correct": true, "holder": "lena", "why": "@Transactional is enforced by a proxy around the bean. The controller calls checkout(), which is not transactional, and checkout() calls placeOrder() on this, the raw object. No proxy, no transaction: the repository's save ran in its own short transaction and committed before the exception was thrown." },
+    { "id": "h-checked", "title": "A checked exception was thrown", "statement": "OutOfStockException must be a checked exception. Spring only rolls back on runtime exceptions, so it committed.", "popular": true, "holder": "jun", "tempting": "It is a real Spring rule and one of the most famous transaction surprises.", "why": "The rule is real, but OutOfStockException extends RuntimeException. And the rule only applies when a transaction exists; here none was opened." },
+    { "id": "h-db", "title": "Postgres lost the rollback", "statement": "The connection pool or Postgres auto-committed when it should have rolled back. The database is the problem.", "holder": "tomas", "tempting": "Connections do auto-commit by default, and pools have had bugs.", "why": "The database did exactly what it was told: the log shows a complete BEGIN, INSERT, COMMIT around the save and no ROLLBACK ever requested. Called through the proxy in a test, the same database rolls back perfectly." },
+    { "id": "h-race", "title": "A race in the Saturday rush", "statement": "Two requests for the last loaf collided. One reserved the stock while the other saved its order.", "popular": true, "holder": "mira", "tempting": "It happened during the busiest hours, and races are a classic cause of rush-hour bugs.", "why": "Ghost orders also appeared at 06:41, when the app received one request that minute, and a single-threaded test reproduces it. Load made it more visible, not possible." },
+    { "id": "h-import", "title": "The wrong @Transactional", "statement": "Someone imported a different @Transactional annotation that Spring ignores.", "holder": "priya", "tempting": "Two annotations with the same name exist, and IDE auto-import picks one for you.", "why": "The import is org.springframework.transaction.annotation.Transactional. Spring also honours jakarta.transaction.Transactional, so even the other one would have worked through a proxy." }
+  ],
+  "clues": [
+    { "id": "c-ghost-orders", "title": "Failed, yet PLACED", "kind": "testimony", "text": "Dana: \"Every customer who saw 'out of stock' still had an order in the kitchen screen, status PLACED.\"", "proves": "The order row was committed even though checkout ended with an exception.", "why": "If placeOrder had run in a transaction, the exception would have undone the insert. Whatever happened, the insert was committed independently of the failure.", "supports": ["h-self-call", "h-checked", "h-db"] },
+    { "id": "c-new-server", "title": "New, faster server", "kind": "testimony", "text": "Dana: \"We moved to a bigger server the same week. Maybe that broke something?\"", "proves": "Nothing about transactions: the same jar and the same code ran on the new machine.", "why": "Hardware changes timing, not the semantics of a transaction. It is a coincidence in the calendar.", "redHerring": true },
+    { "id": "c-self-call", "title": "this.placeOrder()", "kind": "document", "text": "checkout(), which has no @Transactional, calls this.placeOrder(cart) inside the same OrderService class.", "proves": "The transactional method is reached by a call from inside the bean, not from another bean.", "why": "Other beans hold the proxy; this is the raw object. A self-call skips the proxy and every annotation it enforces.", "supports": ["h-self-call"] },
+    { "id": "c-import", "title": "Spring's annotation", "kind": "document", "text": "import org.springframework.transaction.annotation.Transactional;", "proves": "The annotation on placeOrder is Spring's own @Transactional.", "why": "Spring's transaction proxy reads this annotation (and the jakarta one). The annotation is the right one; whether it is ever read is the real question.", "rulesOut": [ { "hypothesis": "h-import", "because": "The import is Spring's own @Transactional, which the transaction proxy definitely honours." } ] },
+    { "id": "c-runtime", "title": "extends RuntimeException", "kind": "document", "text": "public class OutOfStockException extends RuntimeException { ... }", "proves": "The exception thrown at checkout is unchecked.", "why": "Spring rolls back on unchecked exceptions by default. If a transaction had been active, this exception would have rolled it back.", "rulesOut": [ { "hypothesis": "h-checked", "because": "OutOfStockException is a RuntimeException, which triggers rollback by default. The checked-exception rule does not apply." } ] },
+    { "id": "c-quiet-minute", "title": "One request at 06:41", "kind": "record", "text": "Ghost order #1188 was placed at 06:41, in a minute when the service received exactly one request.", "proves": "Ghost orders happen with no concurrent traffic at all.", "why": "A race needs two requests at once. With one request there is nothing to collide with, so the cause must be in the single request's own path.", "rulesOut": [ { "hypothesis": "h-race", "because": "There was only one request that minute, so there was nothing to race with." } ] },
+    { "id": "c-own-commit", "title": "save() committed alone", "kind": "record", "text": "The database log for #1188 shows BEGIN, INSERT, COMMIT around the save, then the exception, and no ROLLBACK requested at any point.", "proves": "The insert ran in its own short transaction, opened and committed by the repository call itself.", "why": "Spring Data repository methods are transactional on their own. Without an outer transaction from placeOrder, each save commits immediately, and there is nothing left to roll back when the exception comes.", "rulesOut": [ { "hypothesis": "h-db", "because": "Postgres committed only because it was asked to, and no rollback was ever requested. The database behaved correctly." } ], "supports": ["h-self-call"] },
+    { "id": "c-no-interceptor", "title": "No TransactionInterceptor", "kind": "document", "text": "In the failing checkout's stack trace, OrderService.checkout calls OrderService.placeOrder directly; there is no proxy or TransactionInterceptor frame in between.", "proves": "The call to placeOrder never passed through Spring's transaction proxy.", "why": "When a call goes through the proxy, the stack shows the CGLIB proxy class and TransactionInterceptor.invoke. Their absence is the fingerprint of a self-call.", "supports": ["h-self-call"] },
+    { "id": "c-lab-direct", "title": "Rollback works from outside", "kind": "test", "text": "Calling placeOrder() from the controller (through the injected bean) with OutOfStockException: the order is rolled back.", "proves": "Transactions, the database and the exception type all behave correctly when the call goes through the proxy.", "why": "Change only how the method is reached and the bug disappears. That isolates the cause to the call path.", "rulesOut": [ { "hypothesis": "h-db", "because": "The same database and pool roll back correctly when the call goes through the proxy." }, { "hypothesis": "h-race", "because": "The test is a single request on one thread, and the outcome depends only on how placeOrder is called." } ], "supports": ["h-self-call"] },
+    { "id": "c-lab-self", "title": "Self-call saves the order", "kind": "test", "text": "Calling checkout(), which calls this.placeOrder(), with OutOfStockException: the order is saved. Reproduced on the first try.", "proves": "The self-call path reproduces the bug on a single thread with a runtime exception.", "why": "A reproducible failure that depends only on the call path points straight at the proxy.", "supports": ["h-self-call"] },
+    { "id": "c-proxy-explained", "title": "The proxy does the work", "kind": "testimony", "text": "Lena: \"The annotation is just a label. The proxy that other beans hold reads it. Call the method from inside the class and you've walked round the proxy.\"", "proves": "@Transactional only takes effect on calls that enter the bean through its proxy.", "why": "This is the mechanism behind the whole case: Spring's declarative transactions are runtime proxies, not compiled-in code.", "supports": ["h-self-call"] },
+    { "id": "c-checked-rule", "title": "No transaction, no rule", "kind": "testimony", "text": "Lena: \"The checked-exception rule decides commit or rollback for a transaction that exists. If none was opened, there is nothing to decide.\"", "proves": "The exception's type cannot matter when the proxy was never involved.", "why": "Rollback rules are applied by the TransactionInterceptor. Without it in the call path, no rule of any kind is applied.", "rulesOut": [ { "hypothesis": "h-checked", "because": "Rollback rules are only applied inside a proxy-managed transaction, and here none was opened." } ] }
+  ],
+  "locations": [
+    {
+      "id": "loc-dana", "name": "Dana's office", "type": "interview", "summary": "The owner tells you what customers and the kitchen saw.", "person": "dana",
+      "opening": "Thank you for coming in. I've had a dozen angry emails and a kitchen full of bread nobody paid for. Ask me anything.",
+      "questions": [
+        { "id": "q-what", "ask": "What exactly did customers and the kitchen see?", "answer": "Customers got the 'out of stock' message. Then on Sunday the kitchen screen showed all of their orders as PLACED, same as normal orders. Thirty-seven of them.", "clue": "c-ghost-orders" },
+        { "id": "q-changes", "ask": "Did anything change recently?", "answer": "We moved the site to a bigger, faster server that same week. Could that be it?", "clue": "c-new-server" },
+        { "id": "q-photos", "ask": "Anything else new on the website?", "answer": "We added new menu photos on Friday. They look lovely.", "redHerring": true, "note": "Images are served as static files; they never touch the order code or the database transaction." }
+      ]
+    },
+    {
+      "id": "loc-code", "name": "OrderService.java", "type": "document", "summary": "The checkout code, line by line.", "intro": "An excerpt of the service and the exception it throws. Highlight the lines that matter.",
+      "docType": "report", "docTitle": "OrderService.java (excerpt)",
+      "meta": [ { "label": "Package", "value": "com.crumb.orders" }, { "label": "Last change", "value": "3 weeks ago: 'extract placeOrder'" } ],
+      "prompt": "Highlight the lines that tell you how placeOrder is called and what it throws.",
+      "lines": [
+        { "text": "import org.springframework.transaction.annotation.Transactional;", "clue": "c-import", "note": "Spring's own annotation, the one the transaction proxy reads." },
+        { "text": "@Service public class OrderService {", "note": "A singleton bean; other beans receive its proxy." },
+        { "text": "  public CheckoutResult checkout(Cart cart) {   // no @Transactional", "note": "The controller calls this method. It has no transaction of its own." },
+        { "text": "    Order order = this.placeOrder(cart);", "clue": "c-self-call", "note": "A call on this: the raw object, not the proxy." },
+        { "text": "    emailService.sendConfirmation(order);", "note": "Never reached on failure; not the problem." },
+        { "text": "  @Transactional public Order placeOrder(Cart cart) {", "note": "The annotation is present and public. The question is whether anything reads it on this call." },
+        { "text": "    orderRepository.save(order);", "note": "A Spring Data call, transactional on its own." },
+        { "text": "    inventory.reserve(order);   // throws OutOfStockException", "note": "Thrown after the save." },
+        { "text": "public class OutOfStockException extends RuntimeException { }", "clue": "c-runtime", "note": "Unchecked, so it would trigger rollback by default." }
+      ]
+    },
+    {
+      "id": "loc-ledger", "name": "The order ledger", "type": "ledger", "summary": "What customers saw against what the database holds.", "intro": "Mira exported Saturday's orders alongside the traffic dashboard.",
+      "prompt": "Find the rows that break the rule, and look at the traffic when they happened.",
+      "rule": "If a customer was told checkout failed, the order must not exist in the orders table.",
+      "columns": ["Order", "Time", "Customer saw", "Orders table", "Requests that minute"],
+      "rows": [
+        ["#1186", "06:39", "Confirmed", "PLACED", "1"],
+        ["#1188", "06:41", "Failed: out of stock", "PLACED", "1"],
+        ["#1203", "08:12", "Confirmed", "PLACED", "41"],
+        ["#1207", "08:13", "Failed: out of stock", "PLACED", "44"],
+        ["#1210", "08:14", "Failed: card declined", "not present", "44"]
+      ],
+      "mismatches": [
+        { "row": 1, "cell": 4, "note": "A ghost order at 06:41, in a minute with a single request. Nothing else was running to collide with it.", "clue": "c-quiet-minute" },
+        { "row": 3, "note": "Another ghost, this time in the rush. On its own it would look like a race; #1188 says otherwise." }
+      ],
+      "okNote": "This row follows the rule."
+    },
+    {
+      "id": "loc-dblog", "name": "Postgres log for #1188", "type": "timeline", "summary": "Rebuild what the database saw for one ghost order.", "host": "tomas", "intro": "Tomás pulled the statement log for order #1188. The lines got shuffled in the copy-paste.",
+      "prompt": "Put the database events for order #1188 in order.",
+      "events": [
+        { "id": "ev-post", "time": "06:41:02.101", "text": "POST /checkout arrives for order #1188" },
+        { "id": "ev-begin", "time": "06:41:02.118", "text": "BEGIN, opened by SimpleJpaRepository.save" },
+        { "id": "ev-insert", "time": "06:41:02.121", "text": "INSERT INTO orders (#1188)" },
+        { "id": "ev-commit", "time": "06:41:02.123", "text": "COMMIT as save() returns" },
+        { "id": "ev-throw", "time": "06:41:02.140", "text": "inventory.reserve throws OutOfStockException" },
+        { "id": "ev-500", "time": "06:41:02.152", "text": "HTTP 500 sent; no ROLLBACK anywhere in the log" }
+      ],
+      "clue": "c-own-commit",
+      "solvedNote": "The transaction started and ended inside save(). By the time the exception arrived, the order was already committed, and nobody ever asked Postgres to roll back."
+    },
+    {
+      "id": "loc-traces", "name": "Two stack traces", "type": "compare", "summary": "The failing checkout next to a test that rolls back.", "intro": "Priya captured the call stack at the moment placeOrder starts, once from checkout and once from a test calling the bean directly.",
+      "prompt": "Compare the calls into placeOrder. What sits between the caller and your method?",
+      "rowLabels": ["Call 1", "Call 2", "Call 3", "Call 4"],
+      "left": { "label": "Failing checkout", "caption": "Controller → checkout() → placeOrder()", "rows": ["OrderController.checkout", "OrderService.checkout", "OrderService.placeOrder", "SimpleJpaRepository.save"] },
+      "right": { "label": "Test via the bean", "caption": "Controller → injected bean → placeOrder()", "rows": ["OrderController.place", "OrderService$$SpringCGLIB$$0.placeOrder", "TransactionInterceptor.invoke", "OrderService.placeOrder"] },
+      "spots": [
+        { "row": 1, "note": "On the right, the controller's call lands on the CGLIB proxy class. On the left, checkout runs on your class directly.", "clue": "c-no-interceptor" },
+        { "row": 2, "note": "TransactionInterceptor is the part that opens and rolls back transactions. It is missing from the failing path." }
+      ],
+      "sameNote": "These match."
+    },
+    {
+      "id": "loc-lab", "name": "Test bench", "type": "lab", "summary": "Reproduce the bug: change how placeOrder is called and what it throws.", "host": "priya", "intro": "An integration test against a real Postgres in a container. Each run places one order and reports whether it survived.",
+      "prompt": "Choose how placeOrder is reached and which exception is thrown, then run the test.",
+      "visual": "gauge",
+      "meterLabel": "Ghost order left behind",
+      "controls": [
+        { "id": "entry", "label": "How placeOrder is reached", "options": ["via checkout() self-call", "placeOrder() from outside"] },
+        { "id": "exc", "label": "Exception thrown", "options": ["OutOfStockException", "a checked IOException"] }
+      ],
+      "outcomes": [
+        { "when": { "entry": 0, "exc": 0 }, "level": 95, "reading": "Order saved", "text": "Reproduced: a runtime exception, a single thread, and the order still commits. The self-call path never opened a transaction.", "clue": "c-lab-self" },
+        { "when": { "entry": 1, "exc": 0 }, "level": 5, "reading": "Rolled back", "text": "Through the injected bean, the proxy opens a transaction and the runtime exception rolls it back. The database and pool are fine.", "clue": "c-lab-direct" },
+        { "when": { "entry": 1, "exc": 1 }, "level": 95, "reading": "Order saved", "text": "Through the proxy, a checked exception commits: that is the default rollback rule. It is real, but it is not what happened on Saturday." },
+        { "level": 95, "reading": "Order saved", "text": "Self-call again: no transaction, so the exception type makes no difference at all." }
+      ]
+    },
+    {
+      "id": "loc-lena", "name": "Video call with Lena", "type": "interview", "summary": "The consultant explains how Spring transactions really work.", "person": "lena",
+      "opening": "Hi! Transactions that silently don't happen? My favourite. Tell me what you've found.",
+      "questions": [
+        { "id": "q-how", "ask": "What does @Transactional actually do?", "answer": "On its own, nothing. At startup Spring wraps the bean in a proxy, and the proxy reads the annotation on each call: begin, call your method, commit or roll back. Every other bean is injected with the proxy. Call the method from inside the class and you've walked round the proxy.", "clue": "c-proxy-explained" },
+        { "id": "q-checked", "ask": "Couldn't it just be the checked-exception rule?", "requires": ["c-runtime"], "answer": "That rule is real, and yours is a RuntimeException anyway. But think about it: the rule decides commit or rollback for a transaction that exists. If none was opened, there is nothing to decide.", "clue": "c-checked-rule" },
+        { "id": "q-selfcall", "ask": "checkout() calls this.placeOrder(). Does that matter?", "requires": ["c-self-call"], "answer": "That's your culprit, I'd bet my coffee on it. Move placeOrder into its own bean, or make checkout the transactional method. Then check a stack trace for TransactionInterceptor to be sure." }
+      ]
+    }
+  ],
+  "board": { "heading": "The case board", "intro": "Pin each clue and link it to the theories it supports or contradicts. A contradicting link rules a theory out." },
+  "accusation": { "prompt": "Name the explanation", "intro": "Which theory explains every ghost order, at 06:41 and in the rush?" },
+  "epilogue": {
+    "heading": "Epilogue",
+    "concept": "Proxy-based transactions",
+    "paragraphs": [
+      "Spring's @Transactional is not compiled into your class. At startup Spring wraps the bean in a **proxy**, and other beans are injected with that proxy. On each call the proxy reads the annotation, opens a transaction, calls your method and commits on a normal return or rolls back on a runtime exception.",
+      "A call through **this** goes to your object directly and walks round the proxy, so no transaction is opened. Spring Data's own save then commits by itself, and a later exception has nothing to undo. The fix: make the outer method, the one other beans call, @Transactional, or move the inner method into its own bean."
+    ],
+    "takeaways": [
+      "@Transactional only applies to calls that come into the bean through its proxy.",
+      "Self-invocation (this.method()) silently skips transactions, @Async, @Cacheable and security annotations.",
+      "Put the transaction on the method other beans call, usually the service's public entry point.",
+      "Check a stack trace for TransactionInterceptor when in doubt.",
+      "Rollback rules (runtime vs checked) only matter once a transaction exists."
+    ]
+  }
+}

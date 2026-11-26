@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Spring and Spring Boot: How the Magic Works — NthView lesson</title>
+  <meta name="description" content="What the Spring container does with your classes (beans, dependency injection, proxies) and what Spring Boot adds on top (starters, auto-configuration, properties, Actuator), told through one online bakery's order service.">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;700&display=swap">
+  <style>
+    :root{--bg1:#f7f3ec;--bg2:#ece6f6;--ink:#111318;--muted:#5b5a66;--line:rgba(20,20,40,.12);--surface:rgba(255,255,255,.84);--surface-2:rgba(255,255,255,.96);--accent:#6d4aff;--accent-2:#ff6a8a;--accent-3:#19b3b0;--grad:linear-gradient(135deg,#6d4aff,#c8326a);--on-accent:#fff;color-scheme:light dark}
+    @media (prefers-color-scheme:dark){:root{--bg1:#0d0f1a;--bg2:#1a1530;--ink:#fafbff;--muted:#b3b6cc;--line:rgba(255,255,255,.14);--surface:rgba(22,24,44,.7);--surface-2:rgba(28,30,54,.92);--accent:#9d8bff;--accent-2:#ff8fa8;--accent-3:#4fd6d2;--grad:linear-gradient(135deg,#a594ff,#ff9ab0);--on-accent:#140f2a}}
+    *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;min-height:100vh;background:var(--bg1) linear-gradient(160deg,var(--bg1),var(--bg2)) fixed;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-wrap:break-word}
+    :focus-visible{outline:3px solid var(--accent);outline-offset:2px}a{color:var(--accent)}
+    main{max-width:56rem;margin:0 auto;padding:clamp(1rem,4vw,2.5rem) 1rem 4rem}
+    .back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{text-decoration:underline}
+    .hero{display:grid;grid-template-columns:1.4fr 1fr;gap:1.6rem;align-items:start;margin:1.2rem 0 2rem}@media (max-width:760px){.hero{grid-template-columns:1fr}}
+    .eyebrow{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--accent);margin:0 0 .5rem}
+    h1{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:clamp(2.2rem,6vw,3.6rem);line-height:1;letter-spacing:-.03em;margin:0 0 .8rem;background:linear-gradient(120deg,var(--ink) 55%,var(--accent) 85%,var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .lede{font-size:1.1rem;color:var(--muted);margin:0 0 .8rem}.aud{font-size:.95rem;color:var(--muted);margin:0 0 .9rem}.aud b{color:var(--ink)}
+    .tags{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}.tag{font-size:.8rem;font-weight:700;text-decoration:none;color:var(--accent);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:.25rem .7rem}.tag:hover{border-color:var(--accent)}
+    .dates{font-size:.82rem;color:var(--muted);margin:0}
+    .cta{display:flex;gap:.7rem;flex-wrap:wrap;margin:1.2rem 0 0}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;padding:.6rem 1.25rem;border-radius:999px;font-weight:700;text-decoration:none;border:1.5px solid var(--accent);color:var(--accent);background:var(--surface)}.btn.primary{background:var(--grad);color:var(--on-accent);border-color:transparent;box-shadow:0 18px 40px -20px rgba(0,0,0,.5)}.btn:hover{transform:translateY(-1px)}
+    .panel{background:var(--surface);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:1.3rem;padding:1.1rem 1.3rem;box-shadow:0 24px 60px -32px rgba(0,0,0,.45)}
+    .panel h2{font-family:Fraunces,Georgia,serif;font-size:1.15rem;margin:0 0 .6rem;letter-spacing:-.01em}.panel ul{margin:0;padding-left:1.1rem;display:grid;gap:.35rem}.panel li{font-size:.95rem}.panel+.panel{margin-top:1rem}
+    .side{display:grid;gap:1rem}
+    h2.sec{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:1.6rem;letter-spacing:-.02em;margin:2.2rem 0 .9rem}
+    ol{list-style:none;padding:0;margin:0;display:grid;gap:.8rem}
+    .ch a{display:flex;gap:1rem;align-items:center;text-decoration:none;color:inherit;background:var(--surface);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:1.2rem;padding:1rem 1.2rem;box-shadow:0 24px 60px -32px rgba(0,0,0,.45);transition:transform .2s,box-shadow .2s}
+    .ch a:hover{transform:translateY(-3px);box-shadow:0 34px 70px -30px rgba(0,0,0,.55)}
+    .ch[data-view=nthview-highlights] a{border-color:var(--accent);background:linear-gradient(135deg,var(--surface),var(--surface-2))}
+    .num{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:2rem;line-height:1;background:linear-gradient(135deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent;flex:none;width:3rem}
+    .body{flex:1;min-width:0}.view{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:.2rem}.body b{display:block;font-family:Fraunces,Georgia,serif;font-size:1.25rem;line-height:1.2}.body p{margin:.3rem 0 0;color:var(--muted);font-size:.95rem}
+    .go{font-size:1.8rem;color:var(--muted)}
+    dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16rem,100%),1fr));gap:.7rem}.term{background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:.8rem 1rem}dt{font-weight:700;display:flex;justify-content:space-between;gap:.5rem;align-items:baseline}dd{margin:.25rem 0 0;color:var(--muted);font-size:.92rem}.where{font-size:.72rem;font-weight:700;color:var(--accent);text-decoration:none;white-space:nowrap}.where:hover{text-decoration:underline}
+    .refs{margin:0;padding-left:1.1rem;display:grid;gap:.4rem}.refs a{color:var(--accent)}.note{color:var(--muted);font-size:.9rem}
+    .foot{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:2.2rem;align-items:center}
+    @media (pointer:coarse){.tag{display:inline-flex;align-items:center;min-height:2.25rem;padding:.3rem .8rem}.where{padding:.3rem 0}}
+    @media (max-width:560px){.hero{gap:1.2rem;margin:.8rem 0 1.6rem}.lede{font-size:1.05rem}.cta .btn,.foot .btn{flex:1 1 auto}.panel{padding:1rem 1.1rem}.ch a{gap:.75rem;padding:.9rem 1rem;align-items:flex-start}.num{font-size:1.45rem;width:2.1rem;padding-top:.15rem}.body b{font-size:1.15rem}.go{display:none}h2.sec{font-size:1.4rem;margin-top:1.8rem}}
+    @media (prefers-reduced-motion:reduce){.ch a,.btn{transition:none}.ch a:hover,.btn:hover{transform:none}}
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="https://patrickp1702.github.io/NthView/">‹ All views and lessons</a>
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Lesson · Software · Beginner · about 97 min · 7 chapters</p>
+        <h1>Spring and Spring Boot: How the Magic Works</h1>
+        <p class="lede">What the Spring container does with your classes (beans, dependency injection, proxies) and what Spring Boot adds on top (starters, auto-configuration, properties, Actuator), told through one online bakery's order service.</p>
+        <p class="aud"><b>For:</b> Java developers new to Spring, or using Spring Boot without knowing what it does underneath.</p>
+        <div class="tags" aria-label="Tags"><a class="tag" href="../../index.html#lessons?tag=spring">#spring</a><a class="tag" href="../../index.html#lessons?tag=spring-boot">#spring-boot</a><a class="tag" href="../../index.html#lessons?tag=java">#java</a><a class="tag" href="../../index.html#lessons?tag=dependency-injection">#dependency-injection</a><a class="tag" href="../../index.html#lessons?tag=transactions">#transactions</a><a class="tag" href="../../index.html#lessons?tag=rest-api">#rest-api</a></div>
+        <p class="dates">Created 6 Nov 2026 · Updated 10 Nov 2026</p>
+        <div class="cta"><a class="btn primary" href="chapters/00-highlights.html">Start with the highlights ›</a><a class="btn" href="chapters/01-how-spring-fits-together.html">Skip to chapter 2</a></div>
+      </div>
+      <div class="side">
+        <section class="panel" aria-labelledby="obj"><h2 id="obj">You will be able to</h2><ul><li>Explain how the ApplicationContext, beans, dependency injection and proxies fit together, and what Spring Boot adds</li><li>Trace an HTTP request through a Spring Boot app from embedded Tomcat to the database and back</li><li>Decide how to inject dependencies, define beans, configure environments and place transactions in a Spring Boot service</li><li>Diagnose why a proxy-based feature such as @Transactional silently does nothing</li></ul></section>
+        <section class="panel" aria-labelledby="pre"><h2 id="pre">Before you start</h2><ul><li>Comfortable reading Java: classes, interfaces, annotations, exceptions</li><li>Basic idea of HTTP and SQL</li></ul></section>
+      </div>
+    </div>
+    <h2 class="sec" id="chapters">Chapters</h2>
+    <ol aria-labelledby="chapters">
+      <li class="ch" data-view="nthview-highlights"><a href="chapters/00-highlights.html"><span class="num">01</span><span class="body"><span class="view">Highlights · Preview · 5 min</span><b>Highlights</b><p>The whole lesson in nine cards: the container, a request's journey, real decisions, a bug hunt and an island quest.</p></span><span class="go" aria-hidden="true">›</span></a></li>
+      <li class="ch" data-view="nthview-concept-map"><a href="chapters/01-how-spring-fits-together.html"><span class="num">02</span><span class="body"><span class="view">Concept Map · Structure · 15 min</span><b>How Spring Fits Together</b><p>The container, beans, dependency injection, proxies and Spring Boot's auto-configuration on one map you rebuild from memory.</p></span><span class="go" aria-hidden="true">›</span></a></li>
+      <li class="ch" data-view="nthview-sequence"><a href="chapters/02-a-requests-journey.html"><span class="num">03</span><span class="body"><span class="view">Sequence · Demonstrate · 12 min</span><b>A Request's Journey</b><p>One POST /orders from the browser through Tomcat, the DispatcherServlet, your controller and a transactional service proxy to Postgres and back.</p></span><span class="go" aria-hidden="true">›</span></a></li>
+      <li class="ch" data-view="nthview-scenario-quiz"><a href="chapters/03-your-first-week-at-crumb.html"><span class="num">04</span><span class="body"><span class="view">Scenario Quiz · Apply · 15 min</span><b>Your First Week at Crumb &amp; Co</b><p>Eleven decisions on a real-looking service: injection, @Bean, profiles and secrets, transaction boundaries, singleton state, overriding Boot, Actuator.</p></span><span class="go" aria-hidden="true">›</span></a></li>
+      <li class="ch" data-view="nthview-detective"><a href="chapters/04-the-ghost-orders.html"><span class="num">05</span><span class="body"><span class="view">Detective · Confront · 15 min</span><b>The Case of the Ghost Orders</b><p>Customers were told their order failed, yet it was saved. Rule out four tempting theories and find the proxy that was never called.</p></span><span class="go" aria-hidden="true">›</span></a></li>
+      <li class="ch" data-view="nthview-island-quest"><a href="chapters/05-spring-archipelago.html"><span class="num">06</span><span class="body"><span class="view">Island Quest · Consolidate · 20 min</span><b>Spring Archipelago</b><p>Ten islands, one per big idea, with hands-on tasks, then a final exam over everything.</p></span><span class="go" aria-hidden="true">›</span></a></li>
+      <li class="ch" data-view="nthview-zoom-map"><a href="chapters/06-inside-a-boot-app.html"><span class="num">07</span><span class="body"><span class="view">Zoom Map · Structure · 15 min</span><b>Inside a Spring Boot App</b><p>A zoomable map of a whole Boot app, from the big idea through five pillars and the startup and request paths down to the order service's files. Keep it open as a reference.</p></span><span class="go" aria-hidden="true">›</span></a></li>
+    </ol>
+    <h2 class="sec" id="glossary">Glossary</h2>
+    <dl aria-labelledby="glossary"><div class="term"><dt>Actuator <a class="where" href="chapters/03-your-first-week-at-crumb.html">ch. 4</a></dt><dd>Spring Boot's production endpoints for health, metrics and configuration of a running app.</dd></div><div class="term"><dt>AOP proxy <a class="where" href="chapters/01-how-spring-fits-together.html">ch. 2</a></dt><dd>A generated wrapper Spring injects in place of your bean to add behaviour such as transactions around each call.</dd></div><div class="term"><dt>ApplicationContext <a class="where" href="chapters/01-how-spring-fits-together.html">ch. 2</a></dt><dd>The Spring IoC container: it registers bean definitions, creates beans, injects dependencies and manages their lifecycle.</dd></div><div class="term"><dt>Auto-configuration <a class="where" href="chapters/01-how-spring-fits-together.html">ch. 2</a></dt><dd>Spring Boot's conditional configuration classes that register beans based on the classpath, properties and the beans you already defined.</dd></div><div class="term"><dt>Bean <a class="where" href="chapters/01-how-spring-fits-together.html">ch. 2</a></dt><dd>An object created and managed by the Spring container, rather than one you create with new.</dd></div><div class="term"><dt>Dependency injection <a class="where" href="chapters/01-how-spring-fits-together.html">ch. 2</a></dt><dd>The container passes a bean the collaborators it declares, preferably through its constructor.</dd></div><div class="term"><dt>DispatcherServlet <a class="where" href="chapters/02-a-requests-journey.html">ch. 3</a></dt><dd>Spring MVC's front controller: it routes every HTTP request to the matching controller method.</dd></div><div class="term"><dt>Inversion of Control <a class="where" href="chapters/01-how-spring-fits-together.html">ch. 2</a></dt><dd>The principle that the framework, not your code, creates objects and connects them.</dd></div><div class="term"><dt>Profile <a class="where" href="chapters/03-your-first-week-at-crumb.html">ch. 4</a></dt><dd>A named set of configuration and beans, such as dev or prod, activated with spring.profiles.active.</dd></div><div class="term"><dt>Self-invocation <a class="where" href="chapters/04-the-ghost-orders.html">ch. 5</a></dt><dd>A bean calling its own method through this, which bypasses the proxy and any annotation it enforces.</dd></div><div class="term"><dt>Starter <a class="where" href="chapters/01-how-spring-fits-together.html">ch. 2</a></dt><dd>A dependency such as spring-boot-starter-web (renamed spring-boot-starter-webmvc in Boot 4) that brings a coherent, version-aligned set of libraries.</dd></div></dl>
+    <h2 class="sec" id="refs">Further reading</h2>
+    <ul class="refs" aria-labelledby="refs"><li><a href="https://docs.spring.io/spring-framework/reference/core/beans.html" rel="noopener" target="_blank">Spring Framework reference: The IoC container</a> <span class="note">Beans, scopes, lifecycle, dependency injection</span></li><li><a href="https://docs.spring.io/spring-framework/reference/data-access/transaction.html" rel="noopener" target="_blank">Spring Framework reference: Transaction management</a> <span class="note">Declarative transactions, proxies, rollback rules</span></li><li><a href="https://docs.spring.io/spring-boot/reference/" rel="noopener" target="_blank">Spring Boot reference documentation</a> <span class="note">Auto-configuration, externalised configuration, Actuator</span></li><li><a href="https://start.spring.io/" rel="noopener" target="_blank">Spring Initializr</a> <span class="note">Generate a starter project to try the ideas yourself</span></li></ul>
+    <div class="foot"><a class="btn primary" href="chapters/00-highlights.html">Start ›</a></div>
+  </main>
+</body>
+</html>

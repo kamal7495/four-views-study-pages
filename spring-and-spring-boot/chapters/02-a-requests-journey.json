@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "title": "A Request's Journey Through Spring Boot",
+  "subtitle": "One `POST /orders` to the Crumb & Co bakery API, from the browser to Postgres and back, one hop at a time. Open step 7 to see what really happens when a controller calls a `@Transactional` service.",
+  "theme": "slate",
+  "compareLabel": "Show how plain Java EE / Servlets did it",
+  "zones": [
+    { "id": "outside", "name": "Customer's device", "description": "Untrusted: anything that arrives from here must be parsed and validated." },
+    { "id": "jvm", "name": "Your Spring Boot JVM", "description": "One java -jar process: embedded Tomcat, Spring MVC and your beans." },
+    { "id": "data", "name": "Database server", "description": "Postgres, reached over JDBC through a connection pool." }
+  ],
+  "participants": [
+    { "id": "browser", "name": "Checkout page", "role": "the customer's browser", "kind": "browser", "zone": "outside", "holds": ["cart: 2 sourdough loaves"] },
+    { "id": "tomcat", "name": "Embedded Tomcat", "role": "owns the socket and threads", "kind": "server", "zone": "jvm", "holds": ["worker thread pool"] },
+    { "id": "dispatcher", "name": "DispatcherServlet", "role": "Spring MVC front controller", "kind": "service", "zone": "jvm" },
+    { "id": "controller", "name": "OrderController", "role": "@RestController bean", "kind": "app", "zone": "jvm" },
+    {
+      "id": "order-service",
+      "name": "OrderService bean",
+      "role": "what the controller was injected with",
+      "kind": "group",
+      "zone": "jvm",
+      "members": [
+        { "id": "tx-proxy", "name": "OrderService proxy", "role": "CGLIB proxy, reads @Transactional", "kind": "service" },
+        { "id": "order-impl", "name": "OrderService (yours)", "role": "your class, the target", "kind": "app" },
+        { "id": "repo", "name": "OrderRepository", "role": "Spring Data JPA proxy", "kind": "service" }
+      ]
+    },
+    { "id": "db", "name": "Postgres", "role": "orders table", "kind": "database", "zone": "data", "holds": ["orders table"] }
+  ],
+  "channels": [
+    { "id": "http", "name": "HTTP over the network", "color": "blue", "description": "Bytes on a TCP connection; visible to anything on the path unless TLS is used." },
+    { "id": "call", "name": "In-process Java method call", "color": "violet", "description": "A plain method call on one thread inside the JVM; no network involved." },
+    { "id": "jdbc", "name": "JDBC / SQL", "color": "amber", "description": "SQL statements over a pooled database connection." }
+  ],
+  "steps": [
+    {
+      "from": "browser", "to": "tomcat", "channel": "http", "kind": "sync",
+      "payload": "POST /orders",
+      "title": "The browser sends the order",
+      "wire": "POST /orders HTTP/1.1\nHost: api.crumb.example\nContent-Type: application/json\n\n{ \"items\": [ { \"sku\": \"SOURDOUGH\", \"qty\": 2 } ],\n  \"pickup\": \"2026-11-07T09:00\" }",
+      "why": "Everything starts as bytes on a socket. Nothing Spring-specific has happened yet: the request is plain ((HTTP)) with a JSON body.",
+      "holds": { "tomcat": { "add": ["raw HTTP request"] } },
+      "check": { "type": "who", "answer": "browser", "why": "The client starts every HTTP exchange; the server only ever answers." }
+    },
+    {
+      "from": "tomcat", "to": "dispatcher", "channel": "call", "kind": "sync",
+      "payload": "service(req, res)",
+      "title": "Tomcat hands the request to Spring MVC",
+      "wire": "worker thread http-nio-8080-exec-3 picks up the connection\nparses HTTP → HttpServletRequest\nmaps URL \"/\" → DispatcherServlet (registered by Boot)\n→ dispatcherServlet.service(request, response)",
+      "why": "Tomcat parses HTTP and calls the one servlet Spring Boot registered at the root path. From here until the response is written, this single worker thread carries the whole request through your code.",
+      "compare": { "label": "In a classic WAR", "text": "You built a WAR, deployed it into a separately installed Tomcat and declared servlets in web.xml. Spring Boot starts Tomcat inside your own process and registers the DispatcherServlet for you." },
+      "detail": [
+        { "label": "Who set this up", "text": "`ServletWebServerFactoryAutoConfiguration` and `DispatcherServletAutoConfiguration`, both switched on by `spring-boot-starter-web`." },
+        { "label": "Worth knowing", "text": "Default thread pool is 200 threads (`server.tomcat.threads.max`). A slow database call blocks one of them for its whole duration." }
+      ],
+      "holds": { "tomcat": { "add": ["worker thread busy"] } }
+    },
+    {
+      "from": "dispatcher", "to": "dispatcher", "channel": "call", "kind": "self",
+      "payload": "find handler",
+      "title": "Which method handles POST /orders?",
+      "wire": "RequestMappingHandlerMapping\n  POST /orders  → OrderController#place(NewOrder)\n  GET  /orders/{id} → OrderController#get(Long)\n→ chosen: OrderController#place",
+      "why": "At startup Spring scanned every `@RestController` and indexed their `@PostMapping`/`@GetMapping` methods. Now the ((HandlerMapping)) just looks the URL and verb up. No match gives a 404; a matching URL with the wrong verb gives a 405.",
+      "holds": { "dispatcher": { "add": ["handler: OrderController#place"] } },
+      "check": {
+        "type": "choice",
+        "prompt": "How does the DispatcherServlet know that `OrderController#place` handles this request?",
+        "options": [
+          { "text": "It built an index of `@PostMapping`/`@GetMapping` methods when the context started", "correct": true, "why": "Right. Handler methods are discovered once at startup and looked up per request, which is why a mapping typo shows up as a 404 rather than an error at runtime." },
+          { "text": "It reflects over every bean on each request", "why": "That would be far too slow. The mapping registry is built once when the ApplicationContext starts." },
+          { "text": "Routes are listed in `application.yml`", "why": "Spring MVC routes come from annotations on controller methods, not from properties." }
+        ]
+      }
+    },
+    {
+      "from": "dispatcher", "to": "dispatcher", "channel": "call", "kind": "self",
+      "payload": "JSON → NewOrder",
+      "title": "The JSON body becomes a Java object",
+      "wire": "@RequestBody @Valid NewOrder req\nMappingJackson2HttpMessageConverter.read(...)\n  → NewOrder(items=[Item(SOURDOUGH, 2)], pickup=2026-11-07T09:00)\nBean Validation: @NotEmpty items ✓  @Future pickup ✓",
+      "why": "An ((HttpMessageConverter)) backed by Jackson turns the body into your record or class, then `@Valid` runs Bean Validation. Your controller never touches raw JSON.",
+      "holds": { "dispatcher": { "add": ["NewOrder object"] } }
+    },
+    {
+      "from": "dispatcher", "to": "browser", "channel": "http", "kind": "return",
+      "payload": "400 Bad Request",
+      "title": "…or the body is rejected before your code runs",
+      "wire": "HTTP/1.1 400 Bad Request\nContent-Type: application/problem+json\n\n{ \"title\": \"Bad Request\", \"status\": 400,\n  \"detail\": \"pickup: must be a future date\" }",
+      "why": "If JSON parsing or validation fails, Spring answers 400 itself (a `MethodArgumentNotValidException`) and your controller method is never called. Errors can be shaped centrally with `@RestControllerAdvice`.",
+      "note": { "severity": "info", "text": "Validation at the edge means services can trust their inputs; it does not replace business-rule checks inside the service." }
+    },
+    {
+      "from": "dispatcher", "to": "controller", "channel": "call", "kind": "sync",
+      "payload": "place(newOrder)",
+      "title": "Your controller method is called",
+      "wire": "@PostMapping(\"/orders\")\n@ResponseStatus(HttpStatus.CREATED)\nOrderDto place(@RequestBody @Valid NewOrder req) {\n    return orderService.placeOrder(req);\n}",
+      "why": "The controller stays thin: HTTP in, one service call, data out. `orderService` was given to it by ((constructor injection)) when the context started, and what it was given matters a lot, as the next step shows.",
+      "holds": { "controller": { "add": ["NewOrder object"] } },
+      "check": { "type": "who", "answer": "dispatcher", "why": "Your controller is never called by Tomcat directly; the DispatcherServlet invokes it after routing and argument conversion." }
+    },
+    {
+      "from": "controller", "to": "order-service", "channel": "call", "kind": "sync",
+      "payload": "placeOrder(req)",
+      "title": "The controller calls the service (through a proxy)",
+      "wire": "orderService.placeOrder(req)\n// orderService.getClass() → OrderService$$SpringCGLIB$$0\n// a proxy, not your OrderService",
+      "why": "The bean injected into the controller is a ((proxy)) because `OrderService.placeOrder` is `@Transactional`. Open the inner sequence to see the proxy open a transaction, call your real method, and commit or roll back.",
+      "note": { "severity": "warning", "text": "Only calls that come **through** this proxy get a transaction. A call from inside OrderService to its own method via `this` does not." },
+      "compare": { "label": "Without Spring", "text": "You would open a connection, call `setAutoCommit(false)`, wrap the logic in try/catch and commit or roll back by hand in every service method." },
+      "holds": { "controller": { "add": ["OrderDto #1042"] } },
+      "check": {
+        "type": "choice",
+        "prompt": "The controller's field is declared as `OrderService`. What object is actually in it?",
+        "options": [
+          { "text": "A Spring-generated proxy that wraps your OrderService", "correct": true, "why": "Because a method is `@Transactional`, Spring replaced the bean with a proxy during post-processing. Every bean that injects OrderService gets the proxy." },
+          { "text": "Your OrderService instance, unchanged", "why": "That is true only for beans without proxy-based annotations. Here the auto-proxy creator wrapped it." },
+          { "text": "A new OrderService created for this request", "why": "Services are singletons by default: one shared instance (or proxy) for every request." }
+        ]
+      },
+      "inner": {
+        "subtitle": "Inside the OrderService bean: the proxy, your class and the repository.",
+        "steps": [
+          {
+            "from": "controller", "to": "tx-proxy", "channel": "call", "kind": "sync",
+            "payload": "placeOrder(req)",
+            "title": "The call lands on the proxy",
+            "wire": "OrderService$$SpringCGLIB$$0.placeOrder(req)\n→ TransactionInterceptor.invoke(...)\n   reads @Transactional (propagation REQUIRED)",
+            "why": "The proxy intercepts the call and looks up the transaction attributes for this method. No transaction is active on this thread yet, so REQUIRED means: start one."
+          },
+          {
+            "from": "tx-proxy", "to": "db", "channel": "jdbc", "kind": "sync",
+            "payload": "BEGIN",
+            "title": "The proxy begins a transaction",
+            "wire": "JpaTransactionManager.getTransaction()\n  HikariPool → borrow connection #7\n  connection.setAutoCommit(false)\n  bind EntityManager + connection to this thread",
+            "why": "A connection is borrowed from the Hikari pool and bound to the current thread, so every repository call in this method uses the same connection and the same ((persistence context)).",
+            "holds": { "tx-proxy": { "add": ["open transaction", "DB connection #7"] } },
+            "check": {
+              "type": "choice",
+              "prompt": "How do the repository calls later in this method find the transaction?",
+              "options": [
+                { "text": "The transaction and connection are bound to the current thread", "correct": true, "why": "Spring stores them in thread-bound state (TransactionSynchronizationManager). That is also why work started on another thread, such as an `@Async` method, does not join this transaction." },
+                { "text": "The proxy passes the connection as a hidden method argument", "why": "Method signatures are untouched. The link is the thread, not a parameter." },
+                { "text": "Each repository call opens its own transaction", "why": "That would happen without `@Transactional`: each save would commit on its own." }
+              ]
+            }
+          },
+          {
+            "from": "tx-proxy", "to": "order-impl", "channel": "call", "kind": "sync",
+            "payload": "placeOrder(req)",
+            "title": "Now your real method runs",
+            "wire": "Order order = Order.from(req, clock.now());\norder.reserveStock(inventory);   // business rules\nreturn OrderDto.of(orderRepository.save(order));",
+            "why": "Your class has no transaction code at all. It just applies business rules; the proxy around it supplies the transaction."
+          },
+          {
+            "from": "order-impl", "to": "repo", "channel": "call", "kind": "sync",
+            "payload": "save(order)",
+            "title": "Your code calls the repository",
+            "wire": "interface OrderRepository extends JpaRepository<Order, Long> {}\n\norderRepository.save(order)  → SimpleJpaRepository.save → em.persist(order)",
+            "why": "You only declared an interface. Spring Data generated the implementation at startup; `save` hands the entity to JPA, which joins the transaction already bound to this thread."
+          },
+          {
+            "from": "repo", "to": "db", "channel": "jdbc", "kind": "sync",
+            "payload": "INSERT orders",
+            "title": "Hibernate writes the row",
+            "wire": "insert into orders (status, pickup_at, created_at)\nvalues ('PLACED', '2026-11-07 09:00', now())\nreturning id",
+            "why": "With an identity id the insert usually runs straight away to get the key; other changes are typically held in the persistence context and flushed just before commit. Either way it is inside the open transaction, so nobody else sees the row yet.",
+            "holds": { "db": { "add": ["uncommitted row #1042"] } }
+          },
+          {
+            "from": "db", "to": "repo", "channel": "jdbc", "kind": "return",
+            "payload": "id = 1042",
+            "title": "The database returns the new id",
+            "wire": "← id = 1042",
+            "why": "JPA copies the generated id into the entity, so your code sees `order.getId() == 1042`."
+          },
+          {
+            "from": "order-impl", "to": "tx-proxy", "channel": "call", "kind": "return",
+            "payload": "OrderDto #1042",
+            "title": "Your method returns normally",
+            "wire": "← OrderDto(id=1042, status=PLACED)",
+            "why": "Control goes back to the proxy. What it does next depends on how your method ended: normally, or with an exception."
+          },
+          {
+            "from": "tx-proxy", "to": "db", "channel": "jdbc", "kind": "sync",
+            "payload": "COMMIT",
+            "title": "Normal return: commit",
+            "wire": "flush pending changes\nconnection.commit()\nunbind from thread; return connection #7 to the pool",
+            "why": "A normal return commits. The row becomes visible to everyone and the connection goes back to the pool.",
+            "holds": { "tx-proxy": { "remove": ["open transaction", "DB connection #7"] }, "db": { "remove": ["uncommitted row #1042"], "add": ["order #1042 committed"] } }
+          },
+          {
+            "from": "tx-proxy", "to": "db", "channel": "jdbc", "kind": "sync",
+            "payload": "ROLLBACK",
+            "title": "RuntimeException: roll back",
+            "wire": "OutOfStockException extends RuntimeException\n→ connection.rollback()\n→ exception rethrown to the controller",
+            "why": "An unchecked exception rolls everything back, including the insert. A **checked** exception would commit unless you declare `rollbackFor`, a classic surprise.",
+            "note": { "severity": "danger", "text": "Catching the exception inside `placeOrder` and returning normally makes the proxy commit. Swallowed exceptions mean half-done work gets saved." },
+            "holds": { "tx-proxy": { "remove": ["open transaction", "DB connection #7"] }, "db": { "remove": ["uncommitted row #1042"] } }
+          },
+          {
+            "from": "tx-proxy", "to": "controller", "channel": "call", "kind": "return",
+            "payload": "OrderDto #1042",
+            "title": "The proxy returns the result",
+            "wire": "← OrderDto(id=1042, status=PLACED)",
+            "why": "The controller gets the value as if it had called your class directly. It never knew a transaction happened."
+          }
+        ],
+        "fragments": [
+          { "kind": "alt", "start": 7, "end": 8, "branches": [ { "condition": "method returned normally", "start": 7, "end": 7 }, { "condition": "RuntimeException thrown", "start": 8, "end": 8 } ] }
+        ]
+      }
+    },
+    {
+      "from": "controller", "to": "dispatcher", "channel": "call", "kind": "return",
+      "payload": "OrderDto",
+      "title": "The controller returns a plain object",
+      "wire": "← OrderDto(id=1042, status=PLACED, pickup=2026-11-07T09:00)",
+      "why": "Controllers return data, not HTTP. `@ResponseStatus(CREATED)` tells Spring which status to use.",
+      "holds": { "dispatcher": { "add": ["OrderDto #1042"] } }
+    },
+    {
+      "from": "dispatcher", "to": "tomcat", "channel": "call", "kind": "return",
+      "payload": "201 + JSON",
+      "title": "Jackson writes the response",
+      "wire": "MappingJackson2HttpMessageConverter.write(dto, application/json)\nstatus 201, body {\"id\":1042,\"status\":\"PLACED\",...}",
+      "why": "The same ((HttpMessageConverter)) machinery that read the request now serialises the result, choosing JSON from the `Accept` header.",
+      "holds": { "tomcat": { "remove": ["worker thread busy"] } }
+    },
+    {
+      "from": "tomcat", "to": "browser", "channel": "http", "kind": "return",
+      "payload": "201 Created",
+      "title": "The customer sees the confirmation",
+      "wire": "HTTP/1.1 201 Created\nContent-Type: application/json\n\n{ \"id\": 1042, \"status\": \"PLACED\",\n  \"pickup\": \"2026-11-07T09:00\" }",
+      "why": "Tomcat flushes the bytes and the worker thread returns to the pool, ready for the next request.",
+      "holds": { "tomcat": { "remove": ["raw HTTP request"] }, "browser": { "add": ["order #1042 confirmation"] } }
+    }
+  ],
+  "fragments": [
+    { "kind": "alt", "start": 3, "end": 4, "branches": [ { "condition": "body is valid", "start": 3, "end": 3 }, { "condition": "JSON or validation error", "start": 4, "end": 4 } ] }
+  ],
+  "glossary": [
+    { "term": "HTTP", "definition": "The request/response protocol browsers and APIs use; Spring MVC sits on top of it." },
+    { "term": "HandlerMapping", "definition": "The Spring MVC component that maps a URL and HTTP method to a controller method, built once at startup." },
+    { "term": "HttpMessageConverter", "definition": "Converts request bodies into Java objects and return values into response bodies; Jackson handles JSON." },
+    { "term": "constructor injection", "definition": "The container passes a bean its dependencies as constructor arguments when it creates it." },
+    { "term": "proxy", "definition": "A generated wrapper Spring injects in place of your bean to add behaviour such as transactions around each call." },
+    { "term": "persistence context", "definition": "JPA's per-transaction cache of loaded entities; changes to them are written to the database at flush or commit." }
+  ],
+  "closing": [
+    "One request, one thread: Tomcat parses, the **DispatcherServlet** routes and converts, your controller delegates, and a **proxy** wraps your service in a transaction that commits on a normal return and rolls back on a runtime exception.",
+    "None of that plumbing is in your classes. It comes from beans that Spring Boot's auto-configuration registered because `spring-boot-starter-web` and `spring-boot-starter-data-jpa` were on the classpath."
+  ]
+}

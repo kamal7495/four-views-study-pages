@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "title": "Spring and Spring Boot",
+  "subtitle": "Nine cards on what Spring really does with your classes, before the full lesson.",
+  "kicker": "Lesson preview · 6 chapters · about 95 min",
+  "theme": "forest",
+  "tags": ["spring", "spring-boot", "java", "dependency-injection", "transactions", "rest-api"],
+  "cards": [
+    {
+      "id": "cover",
+      "kind": "cover",
+      "headline": "You don't call Spring. Spring calls you.",
+      "body": "Spring is a container that builds your objects, wires them together and wraps them in extra behaviour. Spring Boot configures that container for you. Know both and the magic stops being magic.",
+      "accent": "lime"
+    },
+    {
+      "id": "map",
+      "kind": "list",
+      "kicker": "Chapter 1 · How Spring fits together",
+      "headline": "Three ideas carry everything",
+      "points": [
+        "The container owns your objects (beans)",
+        "Proxies add transactions, caching, security",
+        "Boot's conditional auto-configuration sets it all up"
+      ],
+      "href": "01-how-spring-fits-together.html",
+      "accent": "teal"
+    },
+    {
+      "id": "journey",
+      "kind": "topic",
+      "kicker": "Chapter 2 · A request's journey",
+      "headline": "One POST, eleven hops, one hidden proxy",
+      "body": "Follow an order from the browser through Tomcat, the DispatcherServlet and your controller into a transactional service, and watch the proxy commit or roll back.",
+      "tags": ["spring-mvc", "transactions"],
+      "href": "02-a-requests-journey.html",
+      "accent": "blue"
+    },
+    {
+      "id": "week",
+      "kind": "topic",
+      "kicker": "Chapter 3 · First week at Crumb & Co",
+      "headline": "Eleven decisions a Spring developer makes",
+      "body": "Injection style, @Bean versus scanning, profiles and secrets, where @Transactional goes, singleton state, and how to override Boot without fighting it.",
+      "href": "03-your-first-week-at-crumb.html",
+      "accent": "violet"
+    },
+    {
+      "id": "ghosts",
+      "kind": "topic",
+      "kicker": "Chapter 4 · The case of the ghost orders",
+      "headline": "Failed orders that were saved anyway",
+      "body": "Five theories, one truth. Crack the case on an evidence board and learn the Spring bug that bites almost everyone once.",
+      "href": "04-the-ghost-orders.html",
+      "accent": "coral"
+    },
+    {
+      "id": "number",
+      "kind": "number",
+      "kicker": "Chapter 4 · The case of the ghost orders",
+      "headline": "Annotations that a self-call silently skips",
+      "number": { "value": "4+", "label": "@Transactional, @Async, @Cacheable, @PreAuthorize: skipped by this.method()" },
+      "href": "04-the-ghost-orders.html",
+      "accent": "amber"
+    },
+    {
+      "id": "archipelago",
+      "kind": "quote",
+      "kicker": "Chapter 5 · Spring Archipelago",
+      "headline": "Ten islands and a final exam",
+      "quote": { "text": "Auto-configuration fills the gaps. Your own beans always win.", "by": "the lesson, chapter 5" },
+      "href": "05-spring-archipelago.html",
+      "accent": "rose"
+    },
+    {
+      "id": "recap",
+      "kind": "recap",
+      "headline": "What this lesson covers",
+      "body": "Tap any line to jump back to its card.",
+      "accent": "slate"
+    },
+    {
+      "id": "start",
+      "kind": "cta",
+      "headline": "Start with the map",
+      "body": "Chapter 1 lays out the container, proxies and Spring Boot on one map you will rebuild from memory.",
+      "href": "01-how-spring-fits-together.html",
+      "cta": "Open chapter 1",
+      "accent": "lime"
+    }
+  ]
+}

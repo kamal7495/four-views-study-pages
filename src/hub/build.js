@@ -2,7 +2,7 @@
 // Reads the data section of each page (CONCEPTS, STEPS, QUIZ, CASES) and the Spring lesson's lesson.json.
 var fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 var ROOT = path.resolve(__dirname, '..', '..');
-var LESSON = path.resolve(ROOT, '..', 'spring-and-spring-boot');
+var LESSON = path.resolve(ROOT, 'spring-and-spring-boot');
 
 var PAGES = [
   { dir: 'spring', group: 'Java and Spring', verified: 'Lab run on Spring Boot 4.1' },
@@ -77,8 +77,8 @@ var ids = {}; cards.forEach(function (c) { if (ids[c.id]) throw new Error('dupli
 var lesson = null;
 try {
   var L = JSON.parse(fs.readFileSync(path.join(LESSON, 'lesson.json'), 'utf8'));
-  lesson = { title: L.title, description: L.description, href: '../spring-and-spring-boot/index.html',
-    chapters: L.chapters.map(function (c) { return { title: c.title, view: c.view.replace('nthview-', ''), minutes: c.minutes, href: '../spring-and-spring-boot/chapters/' + c.file + '.html' }; }) };
+  lesson = { title: L.title, description: L.description, href: 'spring-and-spring-boot/index.html',
+    chapters: L.chapters.map(function (c) { return { title: c.title, view: c.view.replace('nthview-', ''), minutes: c.minutes, href: 'spring-and-spring-boot/chapters/' + c.file + '.html' }; }) };
 } catch (e) { console.warn('Spring lesson not found; its card is left out'); }
 
 subjects.forEach(function (s) { delete s.cfg; });

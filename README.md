@@ -39,7 +39,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `sql-postgresql-17.html` | Explore (Explorable), Flow (Sequence) | `src/sql/`, lab in `src/labs/sql/` (real PostgreSQL 17.12, synthetic ledger) |
 | `java-5-to-17.html` | Explore (Explorable), Flow (Sequence) | `src/java17/`, lab in `src/labs/java17/` (run on JDK 17, Temurin 17.0.21, in `.tools/jdk17`) |
 
-The NthView Spring lesson lives separately in `../spring-and-spring-boot/` (a folder beside this one, not in this repo). The library links to it there, so those links work only when the folder sits next to this one, as in the zip copy; a plain `git clone` does not include it.
+The NthView Spring lesson is in `spring-and-spring-boot/` in this repo, and the library links to it there. Its chapters are rebuilt with the vendored NthView copy (see `spring-and-spring-boot/REBUILD.md`); the lesson's own earlier git history is not carried over.
 
 **Start at `index.html`** (Study Views Library): the library of every page and the Spring lesson, plus a daily
 spaced-repetition review of all quiz and debug questions (5 boxes: 1, 3, 7, 14 and 30 days;

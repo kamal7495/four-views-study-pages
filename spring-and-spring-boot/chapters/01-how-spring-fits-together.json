@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "title": "How Spring Fits Together",
+  "subtitle": "The container, the beans it builds, the proxies it wraps them in, and what Spring Boot adds on top.",
+  "theme": "blueprint",
+  "intro": [
+    "Spring is not a library you call. It is a **container** that builds your objects, wires them together and wraps them in extra behaviour, so your classes can stay plain Java.",
+    "Spring Boot is Spring with opinions: it looks at what is on your classpath and configures the container for you, then runs it inside an embedded web server.",
+    "Take the tour, then watch the map fall apart and rebuild it from memory."
+  ],
+  "root": "context",
+  "clusters": [
+    { "id": "core", "name": "The container", "color": "teal", "description": "The ApplicationContext and the objects (beans) it creates, scopes and manages from birth to shutdown." },
+    { "id": "wiring", "name": "Wiring", "color": "violet", "description": "How the container learns about your classes and hands each one the collaborators it needs." },
+    { "id": "aop", "name": "Proxies", "color": "red", "description": "The wrappers Spring puts around beans to add transactions, security and caching without touching your code." },
+    { "id": "boot", "name": "Spring Boot", "color": "gold", "description": "Starters, auto-configuration, properties and profiles: the conventions that configure the container for you." },
+    { "id": "layers", "name": "A web app", "color": "blue", "description": "The layers of a typical Spring Boot REST service, from the server socket down to the database." }
+  ],
+  "nodes": [
+    { "id": "context", "label": "ApplicationContext", "cluster": "core", "definition": "The Spring IoC container: it reads bean definitions, creates the beans, injects their dependencies and manages their lifecycle.", "note": "When people say 'Spring' they usually mean this object. In a Spring Boot app, SpringApplication.run(...) builds one, fills it with beans and starts it. Everything else on this map either feeds the context, lives in it, or is produced by it.", "example": "ConfigurableApplicationContext ctx = SpringApplication.run(OrderDeskApplication.class, args);" },
+    { "id": "bean", "label": "Bean", "cluster": "core", "definition": "Any object that the Spring container creates and manages, as opposed to one you create with new.", "note": "A bean is still an ordinary Java object. What makes it a bean is that Spring owns its creation, so Spring can inject its dependencies, call its lifecycle callbacks and wrap it in a proxy.", "example": "An OrderService instance that Spring creates once and hands to every controller that needs it." },
+    { "id": "bean-definition", "label": "Bean definition", "cluster": "core", "definition": "The recipe for a bean: its class, scope, dependencies and init/destroy methods, registered before any bean is created.", "note": "Spring works in two phases: first it collects every bean definition (from scanning and @Bean methods), then it instantiates the beans. That is why auto-configuration can check 'is there already a bean of this type?' before adding its own." },
+    { "id": "scope", "label": "Bean scope", "cluster": "core", "definition": "How many instances of a bean exist and for how long. The default, singleton, means one shared instance per container.", "note": "Other scopes are prototype (a new instance every time it is requested), and in web apps request and session. Because singletons are shared across threads, they should not hold per-request mutable state.", "example": "@Scope(\"prototype\") on a builder class that must not be shared." },
+    { "id": "lifecycle", "label": "Bean lifecycle", "cluster": "core", "definition": "The fixed sequence a bean goes through: instantiate, inject dependencies, run post-processors and init callbacks, serve, then destroy on shutdown.", "note": "BeanPostProcessors run after initialisation and may return a different object than the one they were given. That is exactly where Spring swaps your bean for a proxy.", "example": "A @PostConstruct method that warms a cache once all dependencies are injected." },
+    { "id": "ioc", "label": "Inversion of Control", "cluster": "wiring", "definition": "The principle that a framework, not your code, controls when objects are created and how they are connected.", "note": "Without IoC, OrderController would call new OrderService(new OrderRepository(dataSource)). With IoC, it just declares that it needs an OrderService and the container supplies one. The 'inversion' is that control of construction moves from your class to the container." },
+    { "id": "di", "label": "Dependency injection", "cluster": "wiring", "definition": "The way Spring implements IoC: a bean declares its dependencies and the container passes them in, through the constructor, a setter or a field.", "note": "DI makes classes easy to test (pass a fake in the constructor) and easy to reconfigure (swap the implementation without touching the caller)." },
+    { "id": "ctor-injection", "label": "Constructor injection", "cluster": "wiring", "definition": "Receiving dependencies as constructor parameters. The recommended style: fields can be final and the object is never half-built.", "note": "If a class has a single constructor, Spring uses it automatically; @Autowired is not needed. Field injection (@Autowired on a field) works but hides dependencies and makes plain unit tests awkward.", "example": "public OrderService(OrderRepository repo, PaymentClient payments) { ... }" },
+    { "id": "component-scan", "label": "Component scanning", "cluster": "wiring", "definition": "Spring searches your packages for classes annotated with @Component or its stereotypes (@Service, @Repository, @Controller) and registers each as a bean.", "note": "@SpringBootApplication turns scanning on for the package of the main class and everything below it. A class in a sibling package is silently not found, a classic 'No qualifying bean' cause." },
+    { "id": "config-class", "label": "@Configuration + @Bean", "cluster": "wiring", "definition": "A class whose @Bean methods return objects for Spring to manage; used for third-party classes you cannot annotate.", "note": "Each @Bean method is a factory. In a @Configuration class Spring intercepts calls between @Bean methods so that a singleton is still created only once.", "example": "@Bean RestClient paymentsClient(RestClient.Builder b) { return b.baseUrl(\"https://pay.example.com\").build(); }" },
+    { "id": "qualifier", "label": "@Qualifier / @Primary", "cluster": "wiring", "definition": "Tie-breakers used when more than one bean matches a dependency's type.", "note": "With two PaymentClient beans, injection fails with NoUniqueBeanDefinitionException until one is marked @Primary or the injection point names the one it wants with @Qualifier." },
+    { "id": "proxy", "label": "AOP proxy", "cluster": "aop", "definition": "A generated wrapper object that Spring injects in place of your bean; it runs extra logic before and after calling the real method.", "note": "Spring uses JDK dynamic proxies for interfaces and CGLIB subclasses for classes. The proxy only sees calls that come in from outside the bean, which is why calls from one method to another in the same class skip it." },
+    { "id": "transactional", "label": "@Transactional", "cluster": "aop", "definition": "Declares that a method runs in a database transaction: begin before, commit after, roll back on a runtime exception.", "note": "By default only unchecked exceptions (RuntimeException and Error) trigger a rollback; checked exceptions commit unless you add rollbackFor. It works only on calls that go through the proxy." },
+    { "id": "self-invocation", "label": "Self-invocation", "cluster": "aop", "definition": "One method of a bean calling another method of the same bean via this, which bypasses the proxy and its annotations.", "note": "placeOrder() calling this.chargeCard() inside the same class will not start the transaction declared on chargeCard(). Fix it by moving the method to another bean or putting the annotation on the outer method." },
+    { "id": "spring-boot", "label": "Spring Boot", "cluster": "boot", "definition": "An opinionated layer on Spring that builds the ApplicationContext for you, configures it from the classpath and runs it as a self-contained app.", "note": "Boot does not replace Spring; every Boot app is a Spring app. Boot removes the setup: no XML, no separate server, sensible defaults you override with properties or your own beans." },
+    { "id": "auto-config", "label": "Auto-configuration", "cluster": "boot", "definition": "Configuration classes shipped by Spring Boot that register beans for you when the right libraries and properties are present.", "note": "Listed in META-INF/spring/...AutoConfiguration.imports inside the Boot jars. DataSourceAutoConfiguration, for example, builds a connection pool when it finds a JDBC driver and spring.datasource.url." },
+    { "id": "conditional", "label": "@Conditional rules", "cluster": "boot", "definition": "Annotations such as @ConditionalOnClass, @ConditionalOnProperty and @ConditionalOnMissingBean that decide whether an auto-configuration applies.", "note": "@ConditionalOnMissingBean is how Boot 'backs off': if you define your own bean of that type, Boot's default is skipped. Run with --debug to print the conditions report showing what matched and why." },
+    { "id": "starter", "label": "Starter dependency", "cluster": "boot", "definition": "A curated dependency such as spring-boot-starter-web (spring-boot-starter-webmvc in Boot 4) that pulls in a coherent set of libraries at compatible versions.", "note": "A starter contains almost no code. Its job is to put the right jars on the classpath; auto-configuration then notices them.", "example": "spring-boot-starter-web brings Spring MVC, Jackson and embedded Tomcat." },
+    { "id": "embedded-server", "label": "Embedded Tomcat", "cluster": "boot", "definition": "A web server started inside your application process, so the app runs with java -jar instead of being deployed into a server.", "note": "Tomcat is the default with starter-web; Jetty or Undertow can be swapped in. server.port changes its port." },
+    { "id": "properties", "label": "application.yml", "cluster": "boot", "definition": "External configuration (application.properties or .yml, environment variables, command-line args) that Spring binds into beans and auto-configuration.", "note": "Later sources override earlier ones: an environment variable SPRING_DATASOURCE_URL beats the value in the file. @ConfigurationProperties binds a whole group of keys into a typed object." },
+    { "id": "profile", "label": "Profile", "cluster": "boot", "definition": "A named set of configuration and beans, such as dev or prod, switched on with spring.profiles.active.", "note": "application-prod.yml is loaded on top of application.yml when the prod profile is active; @Profile(\"dev\") limits a bean to that profile." },
+    { "id": "actuator", "label": "Actuator", "cluster": "boot", "definition": "Production endpoints that report on a running app: health, metrics, configuration, beans and the auto-configuration conditions.", "note": "Added with spring-boot-starter-actuator. Only health is exposed over HTTP by default; expose more with management.endpoints.web.exposure.include and protect them." },
+    { "id": "dispatcher", "label": "DispatcherServlet", "cluster": "layers", "definition": "Spring MVC's front controller: every HTTP request enters through it and it routes the request to the right handler method.", "note": "It asks HandlerMappings which method matches the URL and verb, uses argument resolvers and message converters (Jackson) to build parameters, and converts the return value back to JSON." },
+    { "id": "controller", "label": "@RestController", "cluster": "layers", "definition": "A bean whose methods handle HTTP requests and return data that is written straight to the response body, usually as JSON.", "note": "Keep controllers thin: translate HTTP into a method call on a service and the result back into HTTP. Business rules belong in services.", "example": "@PostMapping(\"/orders\") OrderDto place(@RequestBody NewOrder req) { return service.place(req); }" },
+    { "id": "service", "label": "@Service", "cluster": "layers", "definition": "A bean that holds business logic and is usually the transaction boundary.", "note": "@Service is a @Component with a more descriptive name. Putting @Transactional here means one business operation is one transaction, however many repositories it touches." },
+    { "id": "repository", "label": "Spring Data repository", "cluster": "layers", "definition": "An interface extending JpaRepository whose implementation Spring Data generates at startup, including queries derived from method names.", "note": "You write interface OrderRepository extends JpaRepository<Order, Long> and a method like findByStatus(Status s); Spring Data generates the SQL and the implementing proxy." }
+  ],
+  "edges": [
+    { "id": "e-context-ioc", "from": "context", "to": "ioc", "relation": "implements", "explanation": "The ApplicationContext is the concrete container that takes over object construction. IoC is the principle; the context is the machine that applies it." },
+    { "id": "e-ioc-di", "from": "ioc", "to": "di", "relation": "is achieved by", "explanation": "Inverting control only helps if objects can receive what they need from outside. Dependency injection is the mechanism: the container passes collaborators in instead of the class creating them." },
+    { "id": "e-context-bean", "from": "context", "to": "bean", "relation": "creates and manages", "explanation": "The context instantiates every bean, keeps singletons in a registry, injects their dependencies and destroys them on shutdown. If you create an object with new, Spring knows nothing about it." },
+    { "id": "e-def-bean", "from": "bean-definition", "to": "bean", "relation": "is the recipe for", "explanation": "Spring first gathers all bean definitions, then creates beans from them. Because definitions exist before beans, Spring can reason about the whole graph, detect conflicts and let auto-configuration back off." },
+    { "id": "e-scan-def", "from": "component-scan", "to": "bean-definition", "relation": "registers", "explanation": "Each annotated class that scanning finds becomes a bean definition. Classes outside the scanned packages produce no definition, so no bean." },
+    { "id": "e-config-def", "from": "config-class", "to": "bean-definition", "relation": "registers", "explanation": "Each @Bean method is turned into a bean definition whose factory is that method. This is how you make beans from classes you cannot annotate, such as a client from a library." },
+    { "id": "e-scope-bean", "from": "scope", "to": "bean", "relation": "controls instances of", "explanation": "Scope decides whether one instance is shared (singleton), a new one is made per request for it (prototype) or one exists per HTTP request or session." },
+    { "id": "e-life-bean", "from": "lifecycle", "to": "bean", "relation": "describes the life of", "explanation": "Every bean goes through instantiate, inject, post-process, init, use and destroy. Knowing the order explains why a dependency is not available inside a constructor-called method but is inside @PostConstruct." },
+    { "id": "e-ctor-di", "from": "ctor-injection", "to": "di", "relation": "is a kind of", "explanation": "Constructor injection is one of three DI styles (constructor, setter, field) and the one Spring's team recommends: required dependencies are explicit and fields can be final." },
+    { "id": "e-di-bean", "from": "di", "to": "bean", "relation": "hands collaborators to", "explanation": "When the container creates a bean, it resolves each declared dependency to another bean by type and passes it in. Injection only happens for beans, never for objects created with new." },
+    { "id": "e-qual-di", "from": "qualifier", "to": "di", "relation": "disambiguates", "explanation": "Injection is by type. When two beans share a type, the container cannot choose and fails at startup; @Primary or @Qualifier tells it which one to inject." },
+    { "id": "e-life-proxy", "from": "lifecycle", "to": "proxy", "relation": "wraps beans in", "explanation": "During post-processing, Spring's auto-proxy creator checks each bean for annotations like @Transactional or @Cacheable and, if found, replaces the bean with a proxy. Other beans receive the proxy, not the raw object." },
+    { "id": "e-trans-proxy", "from": "transactional", "to": "proxy", "relation": "is enforced by", "explanation": "The annotation itself does nothing. The proxy reads it and opens, commits or rolls back the transaction around the real method call. No proxy in the call path, no transaction." },
+    { "id": "e-self-proxy", "from": "self-invocation", "to": "proxy", "relation": "bypasses", "explanation": "A call through this goes straight to the real object, not through the wrapper that other beans hold. Any annotation that relies on the proxy, such as @Transactional, @Async or @Cacheable, is skipped." },
+    { "id": "e-boot-context", "from": "spring-boot", "to": "context", "relation": "builds and starts", "explanation": "SpringApplication.run picks the right ApplicationContext type, loads properties, registers your beans and the auto-configurations, refreshes the context and starts the web server." },
+    { "id": "e-boot-auto", "from": "spring-boot", "to": "auto-config", "relation": "enables", "explanation": "@SpringBootApplication includes @EnableAutoConfiguration, which imports Boot's long list of auto-configuration classes for evaluation." },
+    { "id": "e-auto-cond", "from": "auto-config", "to": "conditional", "relation": "is guarded by", "explanation": "Each auto-configuration is wrapped in conditions. It applies only if, for example, a class is on the classpath, a property is set, or no bean of that type exists yet. That is why Boot configures what you use and nothing else." },
+    { "id": "e-auto-config", "from": "auto-config", "to": "config-class", "relation": "is a kind of", "explanation": "Auto-configurations are ordinary @Configuration classes with @Bean methods; they are just discovered from Boot's jars instead of your packages, and processed after your own configuration." },
+    { "id": "e-starter-auto", "from": "starter", "to": "auto-config", "relation": "triggers", "explanation": "A starter puts libraries on the classpath. Auto-configuration conditions such as @ConditionalOnClass(DispatcherServlet.class) then match, so adding one dependency switches on a whole feature." },
+    { "id": "e-cond-def", "from": "conditional", "to": "bean-definition", "relation": "looks for existing", "explanation": "@ConditionalOnMissingBean checks the registered bean definitions. If you declared your own ObjectMapper or DataSource, Boot's default is skipped: your configuration always wins." },
+    { "id": "e-starter-server", "from": "starter", "to": "embedded-server", "relation": "brings in", "explanation": "spring-boot-starter-web depends on spring-boot-starter-tomcat, so the server arrives as just another jar." },
+    { "id": "e-auto-server", "from": "auto-config", "to": "embedded-server", "relation": "configures", "explanation": "ServletWebServerFactoryAutoConfiguration finds Tomcat on the classpath, builds a server factory and applies server.* properties such as the port." },
+    { "id": "e-props-auto", "from": "properties", "to": "auto-config", "relation": "tunes", "explanation": "Most auto-configurations read properties: spring.datasource.url, server.port, spring.jpa.open-in-view. Changing behaviour is usually a property, not code." },
+    { "id": "e-profile-props", "from": "profile", "to": "properties", "relation": "switches between", "explanation": "An active profile loads its own application-<profile>.yml on top of the defaults, so the same jar runs against H2 in dev and Postgres in prod." },
+    { "id": "e-actuator-context", "from": "actuator", "to": "context", "relation": "reports on", "explanation": "Actuator's endpoints read the live context: /actuator/health asks health indicators, /actuator/beans lists beans and /actuator/conditions shows which auto-configurations matched." },
+    { "id": "e-actuator-starter", "from": "actuator", "to": "starter", "relation": "is added as a", "explanation": "You switch Actuator on by adding spring-boot-starter-actuator; its auto-configuration then registers the endpoints." },
+    { "id": "e-server-dispatcher", "from": "embedded-server", "to": "dispatcher", "relation": "hands requests to", "explanation": "Tomcat accepts the connection, parses HTTP and passes the request to the DispatcherServlet, which Boot registered at the root path." },
+    { "id": "e-dispatcher-controller", "from": "dispatcher", "to": "controller", "relation": "routes to", "explanation": "The DispatcherServlet matches the URL and HTTP method against @GetMapping/@PostMapping methods, converts the JSON body into a Java object and calls the handler." },
+    { "id": "e-controller-service", "from": "controller", "to": "service", "relation": "delegates to", "explanation": "The controller receives the service by constructor injection and calls it. Because it was injected, what it holds is the service's proxy, so @Transactional on the service applies." },
+    { "id": "e-service-repo", "from": "service", "to": "repository", "relation": "calls", "explanation": "The service loads and saves entities through repositories. Inside one transactional service method, several repository calls share one transaction and one persistence context." },
+    { "id": "e-repo-proxy", "from": "repository", "to": "proxy", "relation": "is backed by a", "explanation": "You never write the implementation of a Spring Data repository. At startup Spring Data creates a proxy that implements your interface and turns each method into a query." },
+    { "id": "e-trans-service", "from": "transactional", "to": "service", "relation": "usually marks", "explanation": "The service layer is the natural transaction boundary: one business operation, one unit of work, committed or rolled back together." },
+    { "id": "e-scan-service", "from": "component-scan", "to": "service", "relation": "discovers", "explanation": "@Service, @RestController and @Repository are all @Component stereotypes, so scanning registers them without any configuration code." }
+  ],
+  "tour": [
+    { "title": "The container at the centre", "text": "Everything starts with the **ApplicationContext**. It applies Inversion of Control: instead of your classes calling new, the context creates and manages every bean.", "focus": ["context", "ioc", "bean", "e-context-ioc", "e-context-bean"] },
+    { "title": "Where beans come from", "text": "Before any bean exists, Spring collects **bean definitions**: from component scanning and from @Bean methods. Scope and lifecycle decide how many instances live and what happens to them.", "focus": ["bean-definition", "component-scan", "config-class", "scope", "lifecycle", "bean", "e-scan-def", "e-config-def", "e-def-bean", "e-scope-bean", "e-life-bean"] },
+    { "title": "Wiring it together", "text": "**Dependency injection** is how IoC is done: a bean declares what it needs, usually in its constructor, and the container hands it in. When two beans fit, @Primary or @Qualifier breaks the tie.", "focus": ["ioc", "di", "ctor-injection", "qualifier", "bean", "e-ioc-di", "e-ctor-di", "e-qual-di", "e-di-bean"] },
+    { "title": "The invisible wrapper", "text": "During the lifecycle, Spring may swap your bean for an **AOP proxy**. The proxy is what makes @Transactional work, and a call through this skips it.", "focus": ["lifecycle", "proxy", "transactional", "self-invocation", "e-life-proxy", "e-trans-proxy", "e-self-proxy"] },
+    { "title": "What Spring Boot adds", "text": "**Spring Boot** builds the context for you. Starters put libraries on the classpath, auto-configuration notices them and adds beans, guarded by conditions that step aside for your own beans. Properties and profiles tune it all.", "focus": ["spring-boot", "context", "auto-config", "conditional", "starter", "properties", "profile", "bean-definition", "e-boot-context", "e-boot-auto", "e-auto-cond", "e-starter-auto", "e-cond-def", "e-props-auto", "e-profile-props", "e-auto-config"] },
+    { "title": "A running web service", "text": "Put together, a request arrives at **embedded Tomcat**, goes through the DispatcherServlet to a controller, then a transactional service and a Spring Data repository. Actuator watches the whole thing.", "focus": ["embedded-server", "dispatcher", "controller", "service", "repository", "actuator", "e-server-dispatcher", "e-dispatcher-controller", "e-controller-service", "e-service-repo", "e-repo-proxy", "e-actuator-context", "e-starter-server", "e-auto-server"] }
+  ],
+  "rebuild": {
+    "intro": "The map has come apart. Put it back piece by piece; every slip comes with an explanation.",
+    "tasks": [
+      {
+        "id": "place-pieces",
+        "type": "place",
+        "nodes": ["component-scan", "ctor-injection", "transactional", "starter", "actuator", "scope"],
+        "prompt": "Sort these six concepts into the region where they belong.",
+        "hint": "Ask what each one does: find classes, wire them, wrap them, configure the app, or describe the beans themselves.",
+        "why": "Clusters are roles: the container owns beans and their scope; wiring finds and connects beans; proxies add behaviour; Spring Boot configures the container. Actuator and starters are Boot features even though Actuator reports on the container."
+      },
+      {
+        "id": "order-request",
+        "type": "order",
+        "nodes": ["embedded-server", "dispatcher", "controller", "service", "repository"],
+        "prompt": "Put the path of an HTTP request in order, from the network to the database.",
+        "hint": "The server owns the socket; Spring MVC's front controller comes next; business logic sits just above data access.",
+        "why": "Tomcat accepts the connection, the DispatcherServlet routes it, the controller translates HTTP into a call, the service applies business rules in a transaction, and the repository talks to the database."
+      },
+      {
+        "id": "relation-self",
+        "type": "relation",
+        "edge": "e-self-proxy",
+        "prompt": "What does a call through this do to the proxy?",
+        "hint": "The proxy wraps the bean from the outside. Where does a call from inside the same object go?",
+        "why": "Calls from other beans go through the proxy; a call through this goes straight to the target object. That is why @Transactional on a method called from the same class silently does nothing.",
+        "options": [
+          { "label": "bypasses", "correct": true },
+          { "label": "is enforced by", "why": "That is how @Transactional relates to the proxy. A self-call never reaches the proxy at all." },
+          { "label": "creates", "why": "Proxies are created by the container during post-processing, not by method calls." },
+          { "label": "restarts", "why": "Nothing is restarted. The call simply goes around the wrapper." }
+        ]
+      },
+      {
+        "id": "connect-auto-cond",
+        "type": "connect",
+        "edge": "e-auto-cond",
+        "prompt": "Draw the link that explains why Spring Boot only configures what you actually use.",
+        "hint": "Start at Auto-configuration. What decides whether it applies?",
+        "why": "Every auto-configuration is guarded by conditions: a class on the classpath, a property, the absence of your own bean. Without them Boot would configure everything, including things you never added."
+      },
+      {
+        "id": "label-ioc",
+        "type": "label",
+        "node": "ioc",
+        "prompt": "Name the principle: the framework, not your code, decides when objects are created and connected.",
+        "hint": "Control over construction moves from your class to the container. It has a name built from that idea.",
+        "why": "Inversion of Control is the principle; dependency injection is how Spring implements it; the ApplicationContext is the container that does the work.",
+        "options": [
+          { "label": "Inversion of Control", "correct": true },
+          { "label": "Service locator", "why": "A service locator is the opposite style: your code asks a registry for its dependencies. Spring can do that, but the principle here is that the container pushes them in." },
+          { "label": "Aspect weaving", "why": "Weaving is how AOP adds behaviour around methods. It does not decide who constructs objects." },
+          { "label": "Factory pattern", "why": "Factories create objects, but your code still calls them. IoC removes those calls from your code entirely." }
+        ]
+      },
+      {
+        "id": "spot-trans",
+        "type": "spot",
+        "edge": "e-trans-proxy",
+        "wrongRelation": "is compiled into",
+        "candidates": ["e-trans-proxy", "e-repo-proxy", "e-life-proxy", "e-self-proxy"],
+        "prompt": "One of the highlighted links around the proxy is false. Which one?",
+        "hint": "Does Spring change your bytecode at compile time, or wrap your bean at runtime?",
+        "why": "Spring's @Transactional is enforced at runtime by a proxy, not compiled into your class. That is the whole reason self-invocation and private methods escape it (unless you opt into AspectJ weaving)."
+      },
+      {
+        "id": "relation-starter",
+        "type": "relation",
+        "edge": "e-starter-auto",
+        "prompt": "How does adding a starter dependency relate to auto-configuration?",
+        "hint": "A starter is mostly a list of jars. What notices those jars?",
+        "why": "A starter contains almost no code. It puts libraries on the classpath, and @ConditionalOnClass checks in the auto-configurations then match, switching the feature on.",
+        "options": [
+          { "label": "triggers", "correct": true },
+          { "label": "replaces", "why": "Starters and auto-configuration work together; a starter brings jars, auto-configuration builds beans from them." },
+          { "label": "is generated by", "why": "Starters are hand-curated dependency lists published by the Spring team, not generated." },
+          { "label": "disables", "why": "Adding a starter switches features on. Disabling is done with exclude or properties." }
+        ]
+      },
+      {
+        "id": "connect-backoff",
+        "type": "connect",
+        "edge": "e-cond-def",
+        "prompt": "Draw the link that explains how Spring Boot steps aside when you define your own bean.",
+        "hint": "Start at @Conditional rules. What do they inspect before an auto-configured bean is added?",
+        "why": "@ConditionalOnMissingBean looks at the bean definitions already registered. Your own configuration is processed first, so your bean is found and Boot's default is skipped."
+      }
+    ]
+  },
+  "reflection": {
+    "prompt": "Which three links matter most for understanding Spring?",
+    "keyEdges": [
+      { "edge": "e-context-bean", "why": "Everything in Spring depends on the container owning your objects. Only beans get injection, proxies and lifecycle callbacks; an object you create with new gets none of it." },
+      { "edge": "e-trans-proxy", "why": "Most 'Spring magic' (transactions, security, caching, async) is a proxy around your bean. Knowing that explains both how it works and when it silently does not." },
+      { "edge": "e-auto-cond", "why": "Spring Boot's convenience is conditional configuration. Once you know conditions decide everything, you can read the conditions report and override any default." }
+    ],
+    "candidates": ["e-context-bean", "e-trans-proxy", "e-auto-cond", "e-ioc-di", "e-scan-def", "e-starter-auto", "e-self-proxy", "e-dispatcher-controller", "e-props-auto", "e-boot-context"],
+    "closing": "Container, proxy, condition: hold on to those three and most Spring behaviour, including its surprises, becomes predictable."
+  },
+  "glossary": [
+    { "term": "Bean", "meaning": "An object created and managed by the Spring container." },
+    { "term": "IoC", "meaning": "Inversion of Control: the framework, not your code, creates and connects objects." },
+    { "term": "DI", "meaning": "Dependency injection: the container passes a bean the collaborators it declares." },
+    { "term": "Proxy", "meaning": "A generated wrapper that Spring injects instead of your bean to add behaviour like transactions." },
+    { "term": "Auto-configuration", "meaning": "Boot's conditional @Configuration classes that set up beans based on the classpath and properties." },
+    { "term": "Starter", "meaning": "A dependency that brings a coherent set of libraries, such as spring-boot-starter-web." },
+    { "term": "Profile", "meaning": "A named set of configuration, such as dev or prod, activated with spring.profiles.active." }
+  ],
+  "summary": {
+    "heading": "Spring, rebuilt",
+    "paragraphs": [
+      "Spring is a container. It gathers bean definitions from scanning and @Bean methods, creates the beans, injects their dependencies and, during the lifecycle, may wrap them in proxies that add transactions, security or caching. Your classes stay plain Java; the container does the plumbing.",
+      "Spring Boot configures that container for you. Starters bring libraries, auto-configuration notices them and adds beans, and conditions make sure your own beans and properties always win. The result runs as a single jar with its own embedded server."
+    ]
+  }
+}

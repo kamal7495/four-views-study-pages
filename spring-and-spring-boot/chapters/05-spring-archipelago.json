@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "title": "Spring Archipelago",
+  "subtitle": "Ten islands, one per big Spring idea, then a final exam.",
+  "theme": "lagoon",
+  "companion": { "name": "Bean" },
+  "coins": 12,
+  "intro": {
+    "paragraphs": [
+      "Bean is a small, friendly Spring bean who has never seen the container that made it. Walk Bean across the archipelago, one island per idea, from the container to proxies to Spring Boot's auto-configuration.",
+      "Each island has a short lesson and a hands-on task. Finish them all and the central island opens for the final exam."
+    ],
+    "steps": [
+      "Walk to an island and read its lesson.",
+      "Do the task: sort, match, predict, fill gaps or judge a statement.",
+      "Wrong guesses cost a coin; every causeway holds three more.",
+      "Finish every island to unlock the final exam."
+    ],
+    "note": "Examples use Spring Boot 3 and Spring Framework 6; the ideas apply to other versions too. In Boot 4, spring-boot-starter-web is renamed spring-boot-starter-webmvc."
+  },
+  "islands": [
+    {
+      "id": "container-cove",
+      "name": "Container Cove",
+      "theme": "workshop",
+      "lead": "Every bean lives the same life. Spring first collects bean definitions, then creates each bean, injects its dependencies, post-processes it (this is where proxies appear), lets it serve calls, and finally destroys it on shutdown.",
+      "body": ["Knowing the order explains a lot: a dependency is available in @PostConstruct but not in a field initialiser, and the object other beans receive may be a proxy made after your constructor ran."],
+      "activity": {
+        "type": "order",
+        "title": "The life of a bean",
+        "prompt": "Put a singleton bean's life in order, from start-up to shutdown.",
+        "items": [
+          { "text": "Bean definitions are registered", "note": "From component scanning and @Bean methods, before any bean exists." },
+          { "text": "The bean is instantiated", "note": "Its constructor runs; with constructor injection, dependencies arrive here." },
+          { "text": "Remaining dependencies are injected", "note": "Setter and field injection happen after construction." },
+          { "text": "Post-processors and @PostConstruct run", "note": "This is where Spring may wrap the bean in a proxy." },
+          { "text": "The bean serves calls", "note": "One shared instance for the whole application." },
+          { "text": "@PreDestroy runs on shutdown", "note": "Close resources here." }
+        ]
+      },
+      "remember": "Definitions first, then instantiate, inject, post-process (maybe proxy), serve, destroy."
+    },
+    {
+      "id": "injection-isle",
+      "name": "Injection Isle",
+      "theme": "grove",
+      "lead": "Dependency injection means a bean declares what it needs and the container hands it in. The recommended way is the constructor: the fields can be final and a unit test can build the class with plain new.",
+      "body": ["Since Spring 4.3, a class with exactly one constructor needs no annotation: Spring simply uses that constructor."],
+      "activity": {
+        "type": "truefalse",
+        "statement": "A @Service with a single constructor must annotate it with @Autowired, or Spring will not inject the constructor's parameters.",
+        "answer": false,
+        "why": "With a single constructor Spring uses it automatically. @Autowired is only needed to choose between several constructors.",
+        "trueLabel": "Must annotate",
+        "falseLabel": "Not needed"
+      },
+      "remember": "One constructor, no @Autowired needed: constructor injection is the default."
+    },
+    {
+      "id": "scope-shoals",
+      "name": "Scope Shoals",
+      "theme": "arena",
+      "lead": "By default every bean is a singleton: one instance per container, shared by every thread. That is efficient and usually right, as long as the bean keeps no per-request state in its fields.",
+      "activity": {
+        "type": "predict",
+        "question": "OrderService (a singleton) stores the current customer's name in a field, then emails a confirmation a few milliseconds later. Two customers, Ada and Bo, check out at the same moment. What can happen?",
+        "options": [
+          { "text": "Ada may receive the confirmation meant for Bo", "correct": true },
+          { "text": "Each request gets its own OrderService, so nothing goes wrong", "why": "That would be request or prototype scope. The default is one shared singleton." },
+          { "text": "Spring detects the shared field and fails at start-up", "why": "Spring does not inspect your fields for thread-safety. The bug only shows up under load." }
+        ],
+        "runLabel": "Run two requests at once",
+        "frames": [
+          "Ada's thread sets customerName = \"Ada\".",
+          "Bo's thread, on the same OrderService, sets customerName = \"Bo\".",
+          "Ada's thread sends the email to customerName, which is now \"Bo\".",
+          "Bo's thread also emails Bo. Ada hears nothing."
+        ],
+        "result": "Singletons are shared across threads. Keep per-request data in local variables and parameters, never in fields."
+      },
+      "remember": "Singleton beans are shared: no per-request mutable state in fields."
+    },
+    {
+      "id": "proxy-point",
+      "name": "Proxy Point",
+      "theme": "tower",
+      "lead": "Many Spring features are delivered by a proxy that Spring wraps around your bean. Other beans hold the proxy; the proxy runs the extra behaviour and then calls your method.",
+      "body": ["A call from one method to another inside the same bean goes through this, the raw object, and never touches the proxy."],
+      "activity": {
+        "type": "multi",
+        "question": "OrderService.checkout() calls this.process(). Which annotations on process() are silently skipped by that self-call?",
+        "options": [
+          { "text": "@Transactional", "correct": true },
+          { "text": "@Async", "correct": true },
+          { "text": "@Cacheable", "correct": true },
+          { "text": "@PreAuthorize (method security)", "correct": true },
+          { "text": "Constructor injection of OrderService's dependencies", "why": "Injection happens once when the bean is created, not per call. The self-call still has every dependency." },
+          { "text": "A plain if statement inside process()", "why": "Ordinary code always runs. Only behaviour added by the proxy is skipped." }
+        ]
+      },
+      "remember": "Proxy features (transactions, async, caching, security) only apply to calls from outside the bean."
+    },
+    {
+      "id": "starter-strand",
+      "name": "Starter Strand",
+      "theme": "plain",
+      "lead": "A starter is a dependency that brings a coherent set of libraries at versions that work together. It contains almost no code; auto-configuration notices the libraries and configures them.",
+      "activity": {
+        "type": "match",
+        "prompt": "Match each starter to what it brings.",
+        "pairs": [
+          { "left": "spring-boot-starter-web", "right": "Spring MVC, Jackson and embedded Tomcat" },
+          { "left": "spring-boot-starter-data-jpa", "right": "Hibernate and Spring Data repositories" },
+          { "left": "spring-boot-starter-actuator", "right": "Health, metrics and info endpoints" },
+          { "left": "spring-boot-starter-test", "right": "JUnit 5, Mockito, AssertJ and Spring Test" },
+          { "left": "spring-boot-starter-validation", "right": "Bean Validation with Hibernate Validator" }
+        ]
+      },
+      "remember": "Add a starter, get a feature: it brings the jars, auto-configuration does the rest."
+    },
+    {
+      "id": "condition-canyon",
+      "name": "Condition Canyon",
+      "theme": "canyon",
+      "lead": "Auto-configuration classes are guarded by conditions. @ConditionalOnClass checks the classpath, @ConditionalOnProperty checks configuration, and @ConditionalOnMissingBean makes Boot step aside when you have defined a bean of that type yourself.",
+      "body": ["Start the app with --debug, or open /actuator/conditions, to see which auto-configurations matched and why."],
+      "activity": {
+        "type": "sort",
+        "prompt": "For each situation, does Spring Boot's auto-configuration add its bean or back off?",
+        "buckets": [
+          { "id": "adds", "label": "Boot adds its bean" },
+          { "id": "backs-off", "label": "Boot backs off" }
+        ],
+        "items": [
+          { "text": "Postgres driver and spring.datasource.url present, no DataSource of yours", "bucket": "adds" },
+          { "text": "You declared your own DataSource @Bean", "bucket": "backs-off" },
+          { "text": "starter-web on the classpath, nothing else configured", "bucket": "adds" },
+          { "text": "You defined your own ObjectMapper @Bean", "bucket": "backs-off" },
+          { "text": "No JPA library on the classpath at all", "bucket": "backs-off" },
+          { "text": "Actuator starter added, no custom health config", "bucket": "adds" }
+        ]
+      },
+      "remember": "Auto-configuration is conditional: it fills gaps and steps aside for your own beans."
+    },
+    {
+      "id": "property-pier",
+      "name": "Property Pier",
+      "theme": "hall",
+      "lead": "Spring Boot reads configuration from many places in a fixed order, and later sources win. That lets one jar run everywhere: defaults in a file, environment-specific values in profiles, secrets in environment variables.",
+      "activity": {
+        "type": "cloze",
+        "title": "Fill in the configuration rules",
+        "text": "Default settings live in ___. When the prod profile is active, Boot also loads ___ on top. A password should come from ___, which overrides values in both files.",
+        "gaps": [
+          { "options": ["application.yml", "pom.xml", "web.xml"], "answer": 0 },
+          { "options": ["application-prod.yml", "prod.properties.bak", "bootstrap-prod.xml"], "answer": 0 },
+          { "options": ["an environment variable", "a constant in Java code", "a comment in application.yml"], "answer": 0 }
+        ]
+      },
+      "remember": "Defaults in application.yml, environments in profiles, secrets in environment variables."
+    },
+    {
+      "id": "request-reef",
+      "name": "Request Reef",
+      "theme": "clock",
+      "lead": "An HTTP request travels: embedded Tomcat → DispatcherServlet → HandlerMapping finds the controller method → HttpMessageConverter turns JSON into an object → your controller → service → repository, and back out as JSON.",
+      "activity": {
+        "type": "odd",
+        "prompt": "Which of these does NOT take part in handling each HTTP request?",
+        "items": ["DispatcherServlet", "HandlerMapping", "HttpMessageConverter (Jackson)", "BeanFactoryPostProcessor", "@RestController method"],
+        "answer": 3,
+        "why": "BeanFactoryPostProcessors run once at start-up, adjusting bean definitions before beans exist. The other four are on the path of every request."
+      },
+      "remember": "Per request: Tomcat, DispatcherServlet, HandlerMapping, converters, controller. Start-up machinery is not on that path."
+    },
+    {
+      "id": "transaction-tides",
+      "name": "Transaction Tides",
+      "theme": "grove",
+      "lead": "@Transactional on a service method opens a transaction when the call enters through the proxy, commits on a normal return and, by default, rolls back on a RuntimeException or Error. A checked exception commits unless you add rollbackFor.",
+      "activity": {
+        "type": "confidence",
+        "question": "A @Transactional method saves an order, then throws PaymentDeclinedException extends Exception (a checked exception). No rollbackFor is set. What happens to the saved order?",
+        "options": [
+          { "text": "It is committed", "correct": true },
+          { "text": "It is rolled back", "why": "By default only unchecked exceptions trigger a rollback. Add rollbackFor or make it a RuntimeException." },
+          { "text": "The transaction stays open until the next request", "why": "The proxy always ends the transaction when the method exits, one way or the other." }
+        ],
+        "okText": "Right: checked exceptions commit by default. A famous surprise."
+      },
+      "remember": "Runtime exceptions roll back; checked exceptions commit unless you set rollbackFor."
+    },
+    {
+      "id": "annotation-archive",
+      "name": "Annotation Archive",
+      "theme": "hall",
+      "lead": "Spring code is dense with annotations. Each one is a short instruction to the container. Flip through the ones you meet every day, then answer one question.",
+      "activity": {
+        "type": "flashcards",
+        "prompt": "Flip each card and say what the annotation does before you look.",
+        "cards": [
+          { "front": "@SpringBootApplication", "back": "@Configuration + @EnableAutoConfiguration + @ComponentScan on the main class. Scanning starts at its package." },
+          { "front": "@Service / @Repository / @RestController", "back": "Stereotypes of @Component: scanned and registered as beans. @RestController also makes return values the response body." },
+          { "front": "@Configuration + @Bean", "back": "A class of factory methods; each @Bean method's return value becomes a managed bean." },
+          { "front": "@Primary / @Qualifier", "back": "Tie-breakers when several beans match the same type." },
+          { "front": "@Profile(\"dev\")", "back": "The bean exists only when the dev profile is active." },
+          { "front": "@ConfigurationProperties(\"crumb\")", "back": "Binds every crumb.* property into a typed object." },
+          { "front": "@Transactional", "back": "Run the method in a transaction, enforced by a proxy, so only for calls from outside the bean." }
+        ]
+      },
+      "quiz": {
+        "question": "Your main class is in com.crumb.app and your services are in com.crumb.orders. Why does Spring report 'No qualifying bean of type OrderService'?",
+        "options": [
+          { "text": "@SpringBootApplication scans only its own package and sub-packages", "correct": true },
+          { "text": "@Service beans need @Autowired on the class", "why": "@Service already registers the class as a bean, if scanning reaches it." },
+          { "text": "Services must be declared in application.yml", "why": "Beans come from scanning and @Bean methods, not from properties." }
+        ],
+        "okText": "Right: keep the main class in the root package, com.crumb."
+      },
+      "remember": "Annotations are instructions to the container; @SpringBootApplication's package sets the scan root."
+    }
+  ],
+  "finale": {
+    "name": "The Container Core",
+    "lead": "Bean has crossed every island. Five situations from a real Spring Boot service: apply what you learned.",
+    "questions": [
+      {
+        "question": "You need a configured HTTP client from a third-party SDK shared by every service. What do you write?",
+        "options": [
+          { "text": "A @Configuration class with a @Bean method that builds it", "correct": true },
+          { "text": "@Component on the SDK class", "why": "You cannot annotate a library's compiled classes, and scanning would not pass in your settings." },
+          { "text": "A static field on a utility class", "why": "Static singletons are invisible to Spring and cannot be replaced in tests." }
+        ],
+        "okText": "Right: @Bean is for objects you cannot annotate."
+      },
+      {
+        "question": "placeOrder() is @Transactional, but it is only ever called as this.placeOrder() from checkout() in the same class. What happens on a RuntimeException?",
+        "options": [
+          { "text": "Nothing is rolled back, because no transaction was opened", "correct": true },
+          { "text": "It rolls back, because RuntimeException triggers rollback", "why": "The rule is right, but it is applied by the proxy, and a self-call never reaches the proxy." },
+          { "text": "Spring throws an error at start-up about the self-call", "why": "Spring cannot see how you call methods at runtime. It fails silently." }
+        ],
+        "okText": "Right: self-calls skip the proxy."
+      },
+      {
+        "question": "You defined your own DataSource @Bean. What does Spring Boot's DataSourceAutoConfiguration do?",
+        "options": [
+          { "text": "Backs off, because of @ConditionalOnMissingBean", "correct": true },
+          { "text": "Creates a second DataSource and fails with two candidates", "why": "Boot checks for your bean first and steps aside." },
+          { "text": "Replaces yours with its own", "why": "Your configuration always wins over auto-configuration." }
+        ],
+        "okText": "Right: your beans win."
+      },
+      {
+        "question": "Which is the best home for business logic and the transaction boundary?",
+        "options": [
+          { "text": "A @Service method", "correct": true },
+          { "text": "The @RestController method", "why": "Controllers should translate HTTP; transactions there stay open while HTTP work is done." },
+          { "text": "Each repository method separately", "why": "Then each save commits alone and a later failure leaves half-done work." }
+        ],
+        "okText": "Right: one business operation, one service method, one transaction."
+      },
+      {
+        "question": "Operations want health checks and metrics. What is the safe Actuator set-up?",
+        "options": [
+          { "text": "Expose health and metrics; keep env, heapdump and friends unexposed or secured", "correct": true },
+          { "text": "management.endpoints.web.exposure.include=*", "why": "That exposes heapdump and env, which can leak secrets to anyone who can reach the port." },
+          { "text": "Skip Actuator and write a /ping controller", "why": "A ping proves the web server answers, not that the database and other dependencies work." }
+        ],
+        "okText": "Right: expose the minimum."
+      }
+    ]
+  },
+  "report": {
+    "heading": "Bean made it home!",
+    "tiers": {
+      "perfect": "Every star. You can explain Spring's container, proxies and Boot's auto-configuration to anyone.",
+      "great": "Excellent. Revisit the islands where you lost a star; the takeaways are worth having by heart.",
+      "pass": "You made it across. Revisit the islands where you slipped, and try the detective case again."
+    },
+    "lessons": [
+      "Spring creates beans from definitions, then injects, post-processes, serves and destroys them.",
+      "Constructor injection: explicit, final, testable; no @Autowired with one constructor.",
+      "Singletons are shared across threads: no per-request state in fields.",
+      "Transactions, async, caching and method security are proxies; self-calls skip them.",
+      "Starters bring jars; conditional auto-configuration builds beans and backs off for yours.",
+      "Defaults in application.yml, environments in profiles, secrets in environment variables.",
+      "A request flows Tomcat → DispatcherServlet → controller → service → repository.",
+      "Runtime exceptions roll back; checked exceptions commit unless rollbackFor is set.",
+      "Keep @SpringBootApplication in the root package so scanning finds everything."
+    ],
+    "glossaryIntro": "The game's islands and the Spring ideas behind them.",
+    "glossaryColumns": ["In this game", "In Spring"],
+    "glossary": [
+      { "term": "Bean (the companion)", "meaning": "An object created and managed by the Spring container" },
+      { "term": "Container Cove", "meaning": "The ApplicationContext and the bean lifecycle" },
+      { "term": "Proxy Point", "meaning": "AOP proxies that add transactions, async, caching, security" },
+      { "term": "Condition Canyon", "meaning": "@Conditional rules that guard auto-configuration" },
+      { "term": "Property Pier", "meaning": "Externalised configuration and profiles" },
+      { "term": "Request Reef", "meaning": "The Spring MVC request path" }
+    ],
+    "source": { "label": "Spring Boot reference documentation", "url": "https://docs.spring.io/spring-boot/reference/", "note": "Auto-configuration, externalised configuration, Actuator and more." }
+  }
+}

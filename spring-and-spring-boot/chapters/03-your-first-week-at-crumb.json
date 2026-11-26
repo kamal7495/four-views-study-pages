@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "title": "Your First Week at Crumb & Co",
+  "subtitle": "Eleven real decisions on a Spring Boot order service, each option explained.",
+  "theme": "midnight",
+  "scenario": {
+    "heading": "The bakery that went online",
+    "setting": [
+      "**Crumb & Co** is a neighbourhood bakery whose online pre-orders took off. Its order service is a Spring Boot 3 app: spring-boot-starter-web, spring-boot-starter-data-jpa and Postgres, deployed as a single jar.",
+      "The code lives in com.crumb: an OrderController, an OrderService, a few Spring Data repositories and a PaymentClient that talks to the card provider. Saturday mornings bring hundreds of orders in an hour.",
+      "Ravi, the tech lead who wrote most of it, is on leave for two weeks. The pull requests, the bug reports and the design calls are yours."
+    ],
+    "role": {
+      "title": "You are the new backend developer at Crumb & Co",
+      "description": "You know Java well and have read a little about Spring. Mira from operations deploys the app and will tell you when something breaks. Nobody will stop you from merging, so every decision is yours."
+    },
+    "goal": "Keep the order service correct under load, easy to test and easy to run in dev and prod."
+  },
+  "questions": [
+    {
+      "id": "injection-style",
+      "situation": "You are writing a new RefundService. It needs the OrderRepository and the PaymentClient, both of which are already beans.",
+      "prompt": "How should RefundService get them?",
+      "options": [
+        { "text": "Declare both as final fields and take them as constructor parameters", "correct": true, "why": "Constructor injection makes dependencies explicit, lets fields be final, and means a unit test can simply call new RefundService(fakeRepo, fakePayments). With one constructor, Spring uses it without @Autowired." },
+        { "text": "Put @Autowired on two private fields", "trap": true, "tempting": "It is the shortest code and every older tutorial does it, and it works.", "why": "It works, but the dependencies are hidden, the fields cannot be final, and a plain unit test cannot set them without reflection or a Spring context. The Spring team recommends constructor injection for required dependencies." },
+        { "text": "Create them with new inside RefundService", "tempting": "It is plain Java with no framework involved.", "why": "Objects you create with new are not beans: no injected DataSource, no proxy, no transactions. A new OrderRepository is not even possible, because it is an interface Spring Data implements." },
+        { "text": "Look them up with applicationContext.getBean(...) when needed", "tempting": "It feels flexible: you only fetch what you use.", "why": "That is the service-locator pattern: it couples your class to Spring and hides its dependencies. Let the container push dependencies in instead." }
+      ],
+      "takeaway": "Use constructor injection for required dependencies: explicit, final and testable without Spring."
+    },
+    {
+      "id": "library-bean",
+      "situation": "The card provider ships a RestClient-based SDK. You need one configured client with the provider's base URL and an API key, shared by every service. You cannot edit the SDK's source.",
+      "prompt": "How do you make it a bean?",
+      "options": [
+        { "text": "Write a @Configuration class with a @Bean method that builds and returns the client", "correct": true, "why": "@Bean methods are exactly for classes you cannot annotate. Spring calls the method once and manages the result as a singleton you can inject anywhere." },
+        { "text": "Add @Component to the SDK's client class", "tempting": "That is how your own classes become beans.", "why": "You cannot add annotations to a library's compiled classes, and even if you could, scanning would not pass in your URL and key." },
+        { "text": "Build a new client in each method that needs it", "tempting": "Each call gets a fresh, clean client.", "why": "You repeat the configuration everywhere and lose connection reuse. A shared, configured bean is cheaper and has one place to change." },
+        { "text": "Keep it in a public static field on a utility class", "tempting": "It is shared and easy to reach.", "why": "Static singletons cannot be replaced in tests and are invisible to Spring, so you lose injection and configuration binding." }
+      ],
+      "takeaway": "Use @Configuration + @Bean for third-party objects; component scanning is for your own classes."
+    },
+    {
+      "id": "two-payment-clients",
+      "situation": "To run the app locally without real card charges, a colleague added FakePaymentClient implements PaymentClient as a @Component. Now the app will not start: NoUniqueBeanDefinitionException: expected single matching bean but found 2.",
+      "prompt": "What is the best fix?",
+      "options": [
+        { "text": "Annotate FakePaymentClient with @Profile(\"dev\") so it only exists when the dev profile is active", "correct": true, "why": "The fake should never exist in production. With @Profile(\"dev\") the real client is the only candidate in prod, and in dev you mark the fake @Primary or give the real one @Profile(\"!dev\")." },
+        { "text": "Mark the real client @Primary", "tempting": "It fixes the startup error in one line.", "why": "Right idea, wrong degree: startup works, but the fake bean is still created in production and anyone injecting it by @Qualifier or a List<PaymentClient> gets a fake. Keep test doubles out of prod entirely." },
+        { "text": "Rename the field to stripePaymentClient so Spring matches by name", "tempting": "Spring does fall back to the parameter name when types tie.", "why": "It works by accident and breaks on the next rename. Make the intent explicit with a profile or a qualifier." },
+        { "text": "Mark both beans @Lazy", "tempting": "Lazy beans are created later, which sounds like it avoids the clash.", "why": "Laziness changes when a bean is created, not which one is injected. The ambiguity remains." }
+      ],
+      "takeaway": "When two beans match, decide which one exists (profiles) or which one wins (@Primary, @Qualifier) on purpose."
+    },
+    {
+      "id": "config-per-env",
+      "situation": "Dev uses a local Postgres in Docker; production uses a managed database whose password Mira keeps in the deployment platform's secret store.",
+      "prompt": "Where should the database settings live?",
+      "options": [
+        { "text": "Common settings in application.yml, dev values in application-dev.yml, and the prod URL and password from environment variables", "correct": true, "why": "Profiles switch between environments and environment variables override files, so SPRING_DATASOURCE_PASSWORD comes from the secret store and never enters Git. One jar runs everywhere." },
+        { "text": "Put the production password in application.yml so the app always starts", "trap": true, "tempting": "It is the quickest way to make deployment just work.", "why": "The secret is now in Git history for everyone with repository access, forever. Spring Boot reads environment variables natively, so there is no need." },
+        { "text": "Build a separate jar for each environment with different files inside", "tempting": "Each jar is self-contained and obviously correct for its environment.", "why": "You then test one artifact and ship another. Externalised configuration exists so the same jar runs in every environment." },
+        { "text": "Hard-code the URLs in a @Configuration class with an if on the hostname", "tempting": "It needs no files at all.", "why": "Configuration in code needs a rebuild to change and duplicates what profiles and properties already do." }
+      ],
+      "takeaway": "Same jar everywhere: properties for defaults, profiles for environments, environment variables for secrets."
+    },
+    {
+      "id": "transaction-boundary",
+      "situation": "placeOrder saves an Order, then decrements stock through InventoryRepository. On Saturday the stock update failed with a constraint error, but the order row stayed: a customer paid for bread that was never reserved.",
+      "prompt": "Where does @Transactional belong?",
+      "options": [
+        { "text": "On the OrderService.placeOrder method, so both writes share one transaction", "correct": true, "why": "The service method is one business operation. With @Transactional there, both repository calls use the same connection and either both commit or both roll back." },
+        { "text": "On each repository method", "trap": true, "tempting": "It puts transactions right next to the database code.", "why": "Spring Data repository methods are already transactional individually; that is exactly the bug. Each save commits on its own, so the first one sticks when the second fails." },
+        { "text": "On the controller method", "tempting": "It is the outermost point, so it surely covers everything.", "why": "It can work, but it ties transactions to HTTP and keeps them open during request parsing and response writing. Business operations, and their boundaries, belong in the service layer." },
+        { "text": "Catch the exception and delete the order manually", "tempting": "It is explicit and you can see exactly what happens.", "why": "Hand-written compensation is easy to get wrong and runs outside any guarantee: if the delete fails too, you are worse off. A transaction does this atomically." }
+      ],
+      "takeaway": "Put @Transactional on the service method that represents one business operation."
+    },
+    {
+      "id": "self-invocation",
+      "situation": "Ravi's bulkImport() loops over 500 wholesale orders and calls this.importOne(o) on each. importOne is private and marked @Transactional(propagation = REQUIRES_NEW) so that one bad order would not undo the others. Yet one bad order rolls back nothing and the logs show no new transactions at all.",
+      "prompt": "What is the real fix?",
+      "options": [
+        { "text": "Move importOne into a separate bean (say OrderImporter) and call it through the injected bean", "correct": true, "why": "The annotation is read by the proxy, and a call through this never passes through the proxy. Calling another bean goes through that bean's proxy, so each import gets its own transaction." },
+        { "text": "Make importOne public", "trap": true, "tempting": "You remember that Spring proxies ignore private methods, and that is true.", "why": "Necessary but not sufficient. A public method called via this still bypasses the proxy. The call has to come from outside the bean." },
+        { "text": "Put @Transactional on bulkImport as well", "tempting": "Then at least something is transactional.", "why": "Now all 500 imports share one transaction, so one bad order rolls back every order: the opposite of what was wanted." },
+        { "text": "Switch to Propagation.NESTED", "tempting": "Nested transactions sound like exactly the per-item behaviour you want.", "why": "The propagation setting is never consulted, because the proxy is never called. Any propagation fails the same way." }
+      ],
+      "takeaway": "Proxy-based annotations work only on calls that come into the bean from outside; self-calls skip them."
+    },
+    {
+      "id": "singleton-state",
+      "situation": "To avoid passing parameters around, a colleague stored the order being processed in a field: private Order currentOrder; on OrderService. In Saturday's rush two customers received each other's confirmation emails.",
+      "prompt": "What went wrong, and what is the fix?",
+      "options": [
+        { "text": "OrderService is a singleton shared by every request thread; keep per-request data in local variables and parameters", "correct": true, "why": "There is one OrderService and Tomcat runs many requests at once on different threads. They all write the same field. Singletons should hold only dependencies and immutable configuration." },
+        { "text": "Annotate OrderService with @Scope(\"prototype\")", "tempting": "A new instance each time sounds like it isolates requests.", "why": "Prototype means a new instance each time the container is asked. The singleton controller is injected once at startup, so it still holds one shared service. The bug survives." },
+        { "text": "Make placeOrder synchronized", "tempting": "It stops two threads touching the field at once.", "why": "It hides the race by letting only one order through at a time, making Saturdays very slow. The design flaw, shared mutable state, is still there." },
+        { "text": "Add @Transactional so each request gets its own copy", "tempting": "Transactions isolate concurrent work in the database.", "why": "Transactions isolate database rows, not Java fields. The field is still shared memory." }
+      ],
+      "takeaway": "Singleton beans are shared across threads: no per-request mutable state in their fields."
+    },
+    {
+      "id": "checked-exception",
+      "situation": "chargeCard throws PaymentDeclinedException extends Exception. When a card is declined inside the @Transactional placeOrder, the exception reaches the controller, yet the order row is still committed as PLACED.",
+      "prompt": "Why did the transaction commit?",
+      "options": [
+        { "text": "By default Spring rolls back only on unchecked exceptions; add rollbackFor = PaymentDeclinedException.class or make it a RuntimeException", "correct": true, "why": "This default dates back to EJB: checked exceptions were treated as expected business outcomes. Declare rollbackFor or use unchecked exceptions for failures that must undo work." },
+        { "text": "The transaction never started because the method throws", "tempting": "If it had started, surely it would have rolled back.", "why": "It did start; the insert ran inside it. The proxy then saw a checked exception and committed, following the default rule." },
+        { "text": "Postgres auto-commits every statement", "tempting": "JDBC connections do auto-commit by default.", "why": "Spring turns auto-commit off while a transaction is active. The commit came from the proxy deciding the exception was not a rollback case." },
+        { "text": "The controller should catch it and call rollback()", "tempting": "Being explicit feels safer.", "why": "By the time the exception reaches the controller the transaction has already been committed by the proxy. The decision has to be declared on the transactional method." }
+      ],
+      "takeaway": "@Transactional rolls back on RuntimeException and Error by default; checked exceptions commit unless you say otherwise."
+    },
+    {
+      "id": "missing-bean",
+      "situation": "You move CrumbApplication (the class with @SpringBootApplication) into a new package com.crumb.app to tidy up. On the next start: Parameter 0 of constructor in OrderController required a bean of type 'com.crumb.orders.OrderService' that could not be found.",
+      "prompt": "What happened?",
+      "options": [
+        { "text": "Component scanning starts at the main class's package, and com.crumb.orders is no longer below com.crumb.app", "correct": true, "why": "@SpringBootApplication scans its own package and sub-packages. Move it back to the root package com.crumb, which is the convention, so every package sits below it." },
+        { "text": "OrderService needs @Autowired on its constructor now", "tempting": "The error is about a constructor parameter.", "why": "The constructor is fine. The problem is that OrderService was never registered as a bean, because scanning never reached its package." },
+        { "text": "Add @Component alongside @Service", "tempting": "Maybe @Service is not enough to make a bean.", "why": "@Service already is a @Component. The annotation is there; the scanner just is not looking in that package." },
+        { "text": "Spring Boot caches beans between runs; run mvn clean", "tempting": "Stale builds do cause strange errors.", "why": "Beans are discovered fresh on every start. This is a configuration change, not a stale build." }
+      ],
+      "takeaway": "Keep the @SpringBootApplication class in the root package so scanning covers everything below it."
+    },
+    {
+      "id": "customise-jackson",
+      "situation": "The mobile app wants dates as ISO strings and unknown JSON fields ignored. Spring Boot already auto-configures Jackson.",
+      "prompt": "How do you change Jackson's behaviour?",
+      "options": [
+        { "text": "Use spring.jackson.* properties, or a Jackson2ObjectMapperBuilderCustomizer bean for anything properties cannot express", "correct": true, "why": "Both adjust Boot's auto-configured ObjectMapper while keeping everything else it sets up (registered modules, Java time support). Tune defaults rather than replacing them." },
+        { "text": "Declare your own ObjectMapper @Bean from scratch", "tempting": "Boot backs off when you define your own bean, which is exactly the feature.", "why": "Right in spirit, too much in degree: your mapper replaces Boot's completely, so the defaults and customizers Boot would have applied are gone too. Use it only when you really want full control." },
+        { "text": "Exclude JacksonAutoConfiguration and configure everything yourself", "tempting": "Full control means no surprises.", "why": "You throw away a working, tested setup to change two settings, and inherit the job of keeping it right on every upgrade." },
+        { "text": "Format dates by hand as strings in every DTO", "tempting": "It is visible right where the data is.", "why": "You repeat the rule everywhere and lose the typed LocalDateTime. Serialisation policy belongs in one place." }
+      ],
+      "takeaway": "Override Boot gently: properties first, customizers second, replacing a whole bean last."
+    },
+    {
+      "id": "actuator",
+      "situation": "Mira wants the load balancer to know when an instance is healthy, and she wants to see metrics. A teammate suggests management.endpoints.web.exposure.include=*, so everything is available.",
+      "prompt": "What do you set up?",
+      "options": [
+        { "text": "Add spring-boot-starter-actuator, expose health and metrics (or prometheus), and keep the other endpoints unexposed or behind authentication", "correct": true, "why": "Health and metrics are what operations need. Endpoints like env, heapdump and configprops can leak configuration and memory contents, so expose them only deliberately and protected." },
+        { "text": "Expose every endpoint with include=*", "trap": true, "tempting": "It is convenient, and it is only operational data.", "why": "heapdump can contain passwords and session data, and env shows configuration. Anyone who can reach the port can read them. Expose the minimum." },
+        { "text": "Write a /ping controller that returns 200", "tempting": "Simple, and it proves the web server is up.", "why": "It says the server answers, not that the database or other dependencies work. Actuator's health endpoint aggregates real checks such as the DataSource." },
+        { "text": "Have Mira grep the logs for errors", "tempting": "Logs are already there.", "why": "Logs are for investigation, not for a load balancer deciding where to send traffic every few seconds." }
+      ],
+      "takeaway": "Actuator gives health and metrics for free; expose only what operations need, and protect the rest."
+    }
+  ],
+  "summary": {
+    "heading": "Your first week, reviewed",
+    "closing": [
+      "Most of the week came down to two ideas. The **container** owns your objects: get dependencies through the constructor, make third-party objects with @Bean, choose between candidates on purpose, and remember that singletons are shared by every thread. The **proxy** delivers the features: @Transactional on the service method, rollback only on runtime exceptions by default, and nothing at all on calls via this.",
+      "Spring Boot's part was configuration: one jar, profiles and environment variables per environment, auto-configured beans you tune with properties before you replace them, and Actuator for operations with only the safe endpoints exposed."
+    ]
+  }
+}

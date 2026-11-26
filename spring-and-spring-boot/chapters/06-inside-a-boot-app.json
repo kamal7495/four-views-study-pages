@@ -1,0 +1,495 @@
+{
+  "schemaVersion": 1,
+  "title": "Inside a Spring Boot App",
+  "subtitle": "Crumb & Co's order service, from the big idea down to the files",
+  "theme": "blueprint",
+  "levels": [
+    {
+      "label": "L0",
+      "name": "Big idea",
+      "meaning": "What Spring Boot is, in one sentence."
+    },
+    {
+      "label": "L1",
+      "name": "Five pillars",
+      "meaning": "The parts every Spring Boot app rests on."
+    },
+    {
+      "label": "L2",
+      "name": "Lifecycle",
+      "meaning": "What happens at startup and on each request, in order."
+    },
+    {
+      "label": "L3",
+      "name": "Concepts",
+      "meaning": "The ideas inside each pillar."
+    },
+    {
+      "label": "L4",
+      "name": "Under the hood",
+      "meaning": "The mechanisms that make the concepts work."
+    },
+    {
+      "label": "§",
+      "name": "File map",
+      "meaning": "Where each idea lives in the order service.",
+      "fileMap": true
+    }
+  ],
+  "root": {
+    "id": "boot-app",
+    "title": "A Spring Boot app",
+    "kind": "system",
+    "oneLiner": "A container builds and wires your objects, and Boot configures the rest from what is on the classpath.",
+    "summary": "You write plain classes with a few annotations. At startup the ((ApplicationContext)) finds them, creates them as ((bean))s and injects their dependencies; ((auto-configuration)) adds the web server, database pool, JSON and metrics you did not write. Every feature that runs around your code, such as transactions, is a ((proxy)) the container puts in front of your bean.",
+    "facts": [
+      "One `main` method starts everything: `SpringApplication.run(OrdersApplication.class, args)`",
+      "Your classes are beans; Boot's beans step back when you define your own",
+      "Behaviour around methods (transactions, security, caching) comes from proxies",
+      "Configuration is external: properties, profiles and environment variables"
+    ],
+    "snippet": {
+      "label": "OrdersApplication.java",
+      "lang": "java",
+      "code": "@SpringBootApplication\npublic class OrdersApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(OrdersApplication.class, args);\n    }\n}",
+      "result": "Tomcat started on port 8080\nHikariPool-1 - Start completed.\nStarted OrdersApplication in 2.1 seconds",
+      "resultLabel": "console"
+    },
+    "children": [
+      {
+        "id": "startup",
+        "title": "Startup and auto-config",
+        "kind": "pillar",
+        "tag": "Boot's job",
+        "color": "teal",
+        "oneLiner": "Boot reads the classpath and properties and registers the beans you would otherwise write by hand.",
+        "summary": "Starters bring a consistent set of libraries; auto-configuration turns those libraries into configured beans, but only when you have not defined your own.",
+        "children": [
+          {
+            "id": "starters",
+            "title": "Starters",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "One dependency brings a tested set of libraries at matching versions.",
+            "summary": "`spring-boot-starter-webmvc` (called `spring-boot-starter-web` before Boot 4) brings Spring MVC, Jackson and embedded Tomcat. The Boot parent or BOM pins every version, so you rarely write a version number.",
+            "files": [
+              {
+                "path": "pom.xml",
+                "role": "Declares the starters and the Spring Boot parent that pins versions",
+                "group": "Build"
+              }
+            ]
+          },
+          {
+            "id": "autoconfig",
+            "title": "Auto-configuration",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Conditional configuration classes that add beans when the classpath and properties call for them.",
+            "summary": "Each auto-configuration class is guarded by conditions. `DataSourceAutoConfiguration` runs only if a JDBC driver is present and no `DataSource` bean exists yet.",
+            "snippet": {
+              "label": "the idea, simplified",
+              "lang": "java",
+              "code": "@AutoConfiguration\n@ConditionalOnClass(DataSource.class)\npublic class DataSourceAutoConfiguration {\n    @Bean\n    @ConditionalOnMissingBean\n    DataSource dataSource(DataSourceProperties props) { … }\n}"
+            },
+            "note": "**Boot backs off.** Define your own `DataSource` bean and this one is skipped. Run with `--debug` to print the condition evaluation report.",
+            "children": [
+              {
+                "id": "imports-file",
+                "title": "The imports file",
+                "kind": "mechanism",
+                "oneLiner": "Boot finds auto-configuration classes listed in a file inside each jar.",
+                "summary": "At startup Boot reads every `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` on the classpath, then evaluates each listed class's conditions.",
+                "files": [
+                  {
+                    "path": "META-INF/spring/…AutoConfiguration.imports",
+                    "role": "Inside spring-boot-autoconfigure.jar: the list of candidate auto-configurations",
+                    "group": "Spring Boot jars"
+                  }
+                ],
+                "level": 4
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "container",
+        "title": "The container",
+        "kind": "pillar",
+        "tag": "Spring Framework",
+        "color": "violet",
+        "oneLiner": "The ApplicationContext creates your beans, wires them together and manages their lifecycle.",
+        "summary": "Inversion of control: you declare what a class needs, and the container decides when to create it and what to pass in.",
+        "children": [
+          {
+            "id": "scanning",
+            "title": "Component scanning",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Classes annotated @Component, @Service, @Repository or @RestController become bean definitions.",
+            "summary": "Scanning starts at the package of the `@SpringBootApplication` class and covers every package below it. A class outside that tree is silently ignored.",
+            "files": [
+              {
+                "path": "co/crumb/orders/OrdersApplication.java",
+                "role": "Entry point; its package is the root of component scanning",
+                "group": "Order service"
+              }
+            ]
+          },
+          {
+            "id": "injection",
+            "title": "Dependency injection",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "The container passes each bean the collaborators it declares, preferably in its constructor.",
+            "summary": "Constructor injection makes dependencies explicit, allows `final` fields and works in plain unit tests with `new`. With a single constructor no `@Autowired` is needed.",
+            "snippet": {
+              "label": "OrderService.java",
+              "lang": "java",
+              "code": "@Service\npublic class OrderService {\n    private final OrderRepository orders;\n    public OrderService(OrderRepository orders) {   // injected\n        this.orders = orders;\n    }\n}"
+            },
+            "facts": [
+              {
+                "label": "Singleton by default",
+                "text": "One instance per context, shared by every request, so keep beans stateless."
+              }
+            ]
+          },
+          {
+            "id": "proxies",
+            "title": "Proxies",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Cross-cutting behaviour is added by a generated wrapper injected in place of your bean.",
+            "summary": "When a bean has `@Transactional`, `@Cacheable` or `@Async`, a ((BeanPostProcessor)) wraps it in a proxy. Callers hold the proxy; the proxy runs the extra behaviour and then calls your method.",
+            "note": "**Self-invocation skips the proxy.** A call through `this` never reaches the proxy, so its annotation does nothing. This is the bug in chapter 4.",
+            "deeper": {
+              "title": "how the proxy is made",
+              "text": "Spring Boot uses CGLIB by default: it generates a subclass of your bean at runtime and overrides its public methods. A JDK dynamic proxy, which implements your interfaces, is used only when configured. Either way, `final` and private methods cannot be intercepted."
+            },
+            "children": [
+              {
+                "id": "bpp",
+                "title": "BeanPostProcessor",
+                "kind": "mechanism",
+                "oneLiner": "A hook that sees every bean after creation and may replace it, for example with a proxy.",
+                "summary": "`AnnotationAwareAspectJAutoProxyCreator` is the post-processor that checks each bean for advice such as `@Transactional` and returns a proxy instead of the raw object.",
+                "level": 4
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "web",
+        "title": "The web layer",
+        "kind": "pillar",
+        "tag": "Spring MVC",
+        "color": "gold",
+        "oneLiner": "Embedded Tomcat receives HTTP, and the DispatcherServlet routes it to your controller.",
+        "children": [
+          {
+            "id": "tomcat",
+            "title": "Embedded Tomcat",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "The server runs inside your jar, started by the application context.",
+            "summary": "Each request runs on a thread from Tomcat's pool (200 by default, `server.tomcat.threads.max`). With virtual threads enabled (`spring.threads.virtual.enabled=true`, Java 21+), each request gets a cheap virtual thread instead."
+          },
+          {
+            "id": "dispatcher",
+            "title": "DispatcherServlet",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "The front controller: it finds the handler method, binds arguments and writes the response.",
+            "summary": "Handler mappings match the URL and method to an `@GetMapping` or `@PostMapping`; argument resolvers fill `@PathVariable`, `@RequestBody` and `@Valid` parameters; message converters (Jackson) turn objects into JSON.",
+            "files": [
+              {
+                "path": "co/crumb/orders/OrderController.java",
+                "role": "REST endpoints: POST /orders, GET /orders/{id}",
+                "group": "Order service"
+              }
+            ]
+          },
+          {
+            "id": "errors",
+            "title": "Validation and errors",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "@Valid rejects bad input before your code runs; @RestControllerAdvice turns exceptions into responses.",
+            "summary": "Return `ProblemDetail` for a standard `application/problem+json` body. Keep stack traces out of responses and in the logs.",
+            "files": [
+              {
+                "path": "co/crumb/orders/ApiErrors.java",
+                "role": "@RestControllerAdvice mapping exceptions to ProblemDetail",
+                "group": "Order service"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "data",
+        "title": "Data and transactions",
+        "kind": "pillar",
+        "tag": "Persistence",
+        "color": "red",
+        "oneLiner": "A pooled DataSource, Spring Data repositories and transactions around your service methods.",
+        "children": [
+          {
+            "id": "datasource",
+            "title": "DataSource and HikariCP",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "A connection pool, auto-configured from spring.datasource.* properties.",
+            "summary": "HikariCP keeps 10 connections by default. More threads than connections means requests queue for a connection, so size the pool for the database, not for the thread count."
+          },
+          {
+            "id": "repositories",
+            "title": "Spring Data repositories",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Declare an interface; Spring Data creates the implementation at startup.",
+            "summary": "`findByStatusAndCreatedAfter(...)` is parsed from the method name into a query. Repositories are proxies too.",
+            "snippet": {
+              "label": "OrderRepository.java",
+              "lang": "java",
+              "code": "public interface OrderRepository extends JpaRepository<Order, Long> {\n    List<Order> findByStatus(OrderStatus status);\n}"
+            },
+            "files": [
+              {
+                "path": "co/crumb/orders/OrderRepository.java",
+                "role": "Spring Data JPA repository for orders",
+                "group": "Order service"
+              },
+              {
+                "path": "co/crumb/orders/Order.java",
+                "role": "JPA entity mapped to the orders table",
+                "group": "Order service"
+              }
+            ]
+          },
+          {
+            "id": "transactions",
+            "title": "@Transactional",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "The proxy opens a transaction before your method and commits or rolls back after it.",
+            "summary": "Put it on public service methods that must succeed or fail as a unit. By default only unchecked exceptions trigger a rollback.",
+            "files": [
+              {
+                "path": "co/crumb/orders/OrderService.java",
+                "role": "Business rules; placeOrder() is @Transactional",
+                "group": "Order service"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ops",
+        "title": "Configuration and ops",
+        "kind": "pillar",
+        "tag": "Running it",
+        "color": "green",
+        "oneLiner": "External configuration, profiles per environment, and Actuator to see inside the running app.",
+        "children": [
+          {
+            "id": "config",
+            "title": "Externalised config",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Properties come from files, environment variables and arguments, with a fixed precedence.",
+            "summary": "From highest to lowest, simplified: command-line arguments, environment variables (`SPRING_DATASOURCE_URL`), `application-{profile}.yml`, then `application.yml`. Bind groups of settings with `@ConfigurationProperties`.",
+            "files": [
+              {
+                "path": "src/main/resources/application.yml",
+                "role": "Defaults shared by every environment",
+                "group": "Configuration"
+              },
+              {
+                "path": "src/main/resources/application-prod.yml",
+                "role": "Production overrides; secrets come from the environment, not this file",
+                "group": "Configuration"
+              }
+            ]
+          },
+          {
+            "id": "profiles",
+            "title": "Profiles",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Named sets of configuration and beans, switched with spring.profiles.active.",
+            "summary": "`@Profile(\"dev\")` beans exist only in that profile. Keep behaviour differences small; mostly profiles should change configuration, not code paths."
+          },
+          {
+            "id": "actuator",
+            "title": "Actuator",
+            "kind": "concept",
+            "level": 3,
+            "oneLiner": "Health, metrics and info endpoints for operations.",
+            "summary": "`/actuator/health` (with liveness and readiness groups for Kubernetes) and `/actuator/prometheus` with Micrometer. Expose only what you need and protect the rest."
+          }
+        ]
+      }
+    ]
+  },
+  "pipelines": [
+    {
+      "id": "startup-path",
+      "title": "What happens at startup",
+      "level": 2,
+      "steps": [
+        {
+          "node": "config",
+          "label": "Load config",
+          "text": "Properties, profiles and environment variables are read first."
+        },
+        {
+          "node": "scanning",
+          "label": "Scan",
+          "text": "Your annotated classes become bean definitions."
+        },
+        {
+          "node": "autoconfig",
+          "label": "Auto-configure",
+          "text": "Conditions decide which of Boot's beans to add."
+        },
+        {
+          "node": "injection",
+          "label": "Create and inject",
+          "text": "Beans are created in dependency order."
+        },
+        {
+          "node": "proxies",
+          "label": "Wrap",
+          "text": "Post-processors put proxies in front of beans that need them."
+        },
+        {
+          "node": "tomcat",
+          "label": "Start server",
+          "text": "Tomcat starts and the app reports ready."
+        }
+      ],
+      "rule": "**Everything is a bean, and the container decides the order.** If startup fails, the stack trace names the bean that could not be created and the one it was waiting for."
+    },
+    {
+      "id": "request-path",
+      "title": "One request, end to end",
+      "level": 2,
+      "steps": [
+        {
+          "node": "tomcat",
+          "label": "Receive",
+          "text": "A Tomcat thread takes the HTTP request."
+        },
+        {
+          "node": "dispatcher",
+          "label": "Route",
+          "text": "The DispatcherServlet finds the controller method."
+        },
+        {
+          "node": "errors",
+          "label": "Validate",
+          "text": "@Valid checks the request body."
+        },
+        {
+          "node": "transactions",
+          "label": "Transaction",
+          "text": "The service proxy opens a transaction."
+        },
+        {
+          "node": "repositories",
+          "label": "Query",
+          "text": "The repository runs SQL on a pooled connection."
+        },
+        {
+          "node": "dispatcher",
+          "label": "Respond",
+          "text": "Jackson writes the result as JSON."
+        }
+      ],
+      "rule": "Chapter 2 walks this path message by message."
+    }
+  ],
+  "relations": [
+    {
+      "from": "autoconfig",
+      "to": "injection",
+      "label": "registers beans for",
+      "text": "Auto-configured beans are ordinary beans, injected like your own."
+    },
+    {
+      "from": "config",
+      "to": "autoconfig",
+      "label": "configures",
+      "text": "spring.datasource.*, server.port and friends feed the auto-configured beans."
+    },
+    {
+      "from": "starters",
+      "to": "autoconfig",
+      "label": "triggers",
+      "text": "A starter puts a library on the classpath; its auto-configuration's conditions now match."
+    },
+    {
+      "from": "proxies",
+      "to": "transactions",
+      "label": "implements",
+      "text": "@Transactional works only because the caller holds a proxy."
+    },
+    {
+      "from": "proxies",
+      "to": "repositories",
+      "label": "implements",
+      "text": "Repository interfaces are backed by generated proxies."
+    },
+    {
+      "from": "transactions",
+      "to": "datasource",
+      "label": "borrows from",
+      "text": "A transaction holds one pooled connection until it ends."
+    },
+    {
+      "from": "dispatcher",
+      "to": "injection",
+      "label": "calls beans from",
+      "text": "Controllers are beans; the DispatcherServlet invokes them."
+    },
+    {
+      "from": "actuator",
+      "to": "datasource",
+      "label": "checks health of",
+      "text": "The db health indicator borrows a connection to test the database."
+    },
+    {
+      "from": "profiles",
+      "to": "config",
+      "label": "selects",
+      "text": "The active profile decides which application-{profile}.yml applies."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "ApplicationContext",
+      "meaning": "The Spring container: it holds bean definitions, creates beans, injects dependencies and manages their lifecycle."
+    },
+    {
+      "term": "bean",
+      "meaning": "An object created and managed by the container instead of with `new`."
+    },
+    {
+      "term": "auto-configuration",
+      "meaning": "Boot's conditional configuration classes that register beans based on the classpath, properties and the beans you already have."
+    },
+    {
+      "term": "proxy",
+      "meaning": "A generated wrapper injected in place of your bean to add behaviour such as transactions around each call."
+    },
+    {
+      "term": "BeanPostProcessor",
+      "meaning": "A container hook that can modify or replace every bean after it is created; proxies are made here."
+    }
+  ],
+  "footer": "Back to [[the big idea|boot-app]], or open chapter 2 to follow one request message by message."
+}

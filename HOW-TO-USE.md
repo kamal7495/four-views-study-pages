@@ -8,7 +8,7 @@ This is a set of 31 study pages and a review library. Each page teaches one subj
 2. Pick one subject and open its page (for example `python-fundamentals.html`). Finish that page before starting a second one.
 3. Come back to the library each day for a short review of what you learned.
 
-The library's Spring lesson links point to a `spring-and-spring-boot` folder beside this one. It is in the zip copy but not in the git repository.
+The library's Spring lesson is in the `spring-and-spring-boot` folder next to `index.html`; open it from the library or open its `index.html`.
 
 If you use the Claude-hosted copies, the library links to private artifact pages instead of local files. Only the owner can open those links.
 
