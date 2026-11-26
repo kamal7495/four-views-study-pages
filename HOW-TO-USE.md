@@ -8,6 +8,8 @@ This is a set of 31 study pages and a review library. Each page teaches one subj
 2. Pick one subject and open its page (for example `python-fundamentals.html`). Finish that page before starting a second one.
 3. Come back to the library each day for a short review of what you learned.
 
+The library's Spring lesson links point to a `spring-and-spring-boot` folder beside this one. It is in the zip copy but not in the git repository.
+
 If you use the Claude-hosted copies, the library links to private artifact pages instead of local files. Only the owner can open those links.
 
 ## 2. What is in a page
@@ -102,7 +104,7 @@ The pages say where each number comes from.
 
 ## 7. Running the labs yourself
 
-Each lab lives in `src/labs/<name>` and has a `run-all.sh`. They need tools that are not committed:
+Each lab lives in `src/labs/<name>` and has a `run-all.sh`. They need tools that are not committed, and the original machine's copies were deleted on 2026-11-26, so install them fresh (the README's "Restoring the tools" section lists versions and sources). If you received the zip copy, unzip all 10 parts into one folder and run `sh four-views-study-pages/restore-extensions.sh` first. You do not need any of this to study from the pages.
 
 - Python labs use a virtual environment per lab, or the shared one in `src/labs/api/.venv` or `src/labs/karpathy/.venv` (the lab's `run-all.sh` says which). You create them yourself with `.tools/uv/uv venv` and install the packages the README names; they are not committed.
 - Docker and Linux use the project-local Docker tools in `.tools/docker` and a Colima VM (`. .tools/docker/env.sh`, then `colima start --vm-type vz --cpu 2 --memory 3 --disk 10`; stop it with `colima stop`).

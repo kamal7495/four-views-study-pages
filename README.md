@@ -39,7 +39,7 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `sql-postgresql-17.html` | Explore (Explorable), Flow (Sequence) | `src/sql/`, lab in `src/labs/sql/` (real PostgreSQL 17.12, synthetic ledger) |
 | `java-5-to-17.html` | Explore (Explorable), Flow (Sequence) | `src/java17/`, lab in `src/labs/java17/` (run on JDK 17, Temurin 17.0.21, in `.tools/jdk17`) |
 
-The NthView Spring lesson lives separately in `~/spring-and-spring-boot/`.
+The NthView Spring lesson lives separately in `../spring-and-spring-boot/` (a folder beside this one, not in this repo). The library links to it there, so those links work only when the folder sits next to this one, as in the zip copy; a plain `git clone` does not include it.
 
 **Start at `index.html`** (Study Views Library): the library of every page and the Spring lesson, plus a daily
 spaced-repetition review of all quiz and debug questions (5 boxes: 1, 3, 7, 14 and 30 days;
@@ -56,6 +56,10 @@ Review progress is keyed by each question's stable `id`, so rewording a question
 The artifact library links to the page artifacts and keeps review progress in a private record
 on your claude.ai account (the `db` capability, path `data/users/<you>/review`), so it follows you
 across devices. The local `index.html` keeps progress in the browser only. The two are separate.
+
+## Sharing
+
+The repo is private on GitHub (`kamal7495/four-views-study-pages`). A zip copy also exists in 10 parts for email. Mail filters block script and program files, so those carry an extra `.txt`; `restore-extensions.sh` (listing in `RENAMED-FILES.txt`) removes it after unzipping.
 
 ## Rebuild
 
@@ -82,6 +86,8 @@ Validate a view's JSON before rebuilding, for example:
 ```
 
 ## Restoring the tools (not in git)
+
+The tools were deleted from the author's machine on 2026-11-26 (`.tools`, the Docker VM and image, virtual environments, `node_modules`, Maven and build caches), so the `.tools/...` paths in this README and the lab notes describe where to put them again, not what is installed now. The pages in the repo need none of them; they matter only for rebuilding pages or re-running labs.
 
 - **NthView** (`src/vendor/nthview`):
   `git clone https://github.com/patrickp1702/NthView.git src/vendor/nthview && git -C src/vendor/nthview checkout 7d393c3`
