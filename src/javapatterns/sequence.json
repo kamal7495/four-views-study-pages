@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One checkout through idiomatic Java patterns",
+  "subtitle": "A request built with a stepped Builder enters a Facade, passes a Chain of Responsibility, crosses a JDK ((dynamic proxy)) and a ((decorator stack)), adapts to a legacy SDK, advances a ((sealed hierarchy)) state machine, and notifies listeners.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "entry", "name": "Caller & Facade" },
+    { "id": "core", "name": "Pattern Pipeline" }
+  ],
+  "participants": [
+    { "id": "ctrl", "name": "CheckoutController", "role": "builds immutable request", "kind": "app", "zone": "entry" },
+    { "id": "facade", "name": "CheckoutFacade", "role": "hides subsystem wiring", "kind": "service", "zone": "entry" },
+    { "id": "chain", "name": "ValidationChain", "role": "filters & pricing strategy", "kind": "service", "zone": "core" },
+    { "id": "gateway", "name": "GatewayProxy", "role": "proxy, decorators, adapter", "kind": "service", "zone": "core" },
+    { "id": "state", "name": "OrderState & Bus", "role": "sealed FSM, observers", "kind": "database", "zone": "core" }
+  ],
+  "channels": [
+    { "id": "call", "name": "Method call", "color": "blue" },
+    { "id": "wrap", "name": "Intercept / Wrap", "color": "amber" },
+    { "id": "event", "name": "State / Event", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "ctrl", "to": "facade", "channel": "call",
+      "payload": "placeOrder(req)",
+      "title": "Controller builds an immutable CheckoutRequest and calls the Facade",
+      "wire": "var req = CheckoutRequest.builder()\n    .customerId(\"c-42\").currency(USD)\n    .items(lines).coupon(DiscountStrategy.PERCENT_10).build();\nfacade.placeOrder(req);",
+      "why": "The stepped Builder enforces required fields at compile time and copies the item list defensively. Passing the request to CheckoutFacade keeps the controller ignorant of validation handlers, proxies, and legacy SDKs."
+    },
+    {
+      "from": "facade", "to": "chain", "channel": "call",
+      "payload": "validate + price",
+      "title": "Chain of Responsibility validates and Strategy computes the total",
+      "wire": "authHandler -> limitHandler -> fraudHandler\nBigDecimal total = req.coupon().apply(subtotal); // $200.00 -> $180.00",
+      "why": "Each handler owns one rule and delegates to next.handle(req) or short-circuits with a rejection. Once approved, the Strategy lambda or enum calculates the discounted total with no subclass sprawl.",
+      "check": {
+        "type": "choice",
+        "prompt": "A developer adds a new ComplianceHandler to the chain, but requests stop reaching FraudHandler when compliance passes. What is the likeliest bug?",
+        "options": [
+          { "text": "ComplianceHandler returned early without calling next.handle(req)", "correct": true, "why": "Right. In Chain of Responsibility, forgetting to forward to the next link silently drops downstream checks." },
+          { "text": "Java interfaces cannot reference another instance of the same interface", "why": "Interfaces routinely compose references to themselves; that is how chains and decorators work." },
+          { "text": "Strategy lambdas cannot run after a Chain of Responsibility", "why": "Pricing is completely independent of how validation handlers chain together." }
+        ]
+      }
+    },
+    {
+      "from": "facade", "to": "gateway", "channel": "wrap",
+      "payload": "proxy.charge($180)",
+      "title": "JDK Dynamic Proxy intercepts the PaymentGateway call",
+      "wire": "$Proxy0.invoke(proxy, chargeMethod, [req, 180.00])\n  -> auditLog.start(\"charge\", req.customerId())\n  -> method.invoke(decoratedTarget, args)",
+      "why": "Because callers program to the PaymentGateway interface, a JDK ((dynamic proxy)) injects cross-cutting audit timing without modifying any gateway class. Notice that the proxy only intercepts calls arriving through the proxy reference, not internal this.method() calls."
+    },
+    {
+      "from": "gateway", "to": "gateway", "channel": "wrap",
+      "payload": "Retry -> Log -> Adapt",
+      "title": "Decorator stack retries and logs around the legacy Adapter",
+      "wire": "RetryDecorator(max=2)\n  -> LoggingDecorator\n    -> LegacyCardAdapter.charge() // translates to <tx amt=\"18000\"/>",
+      "why": "The ((decorator stack)) layers orthogonal behaviour at runtime: RetryDecorator wraps LoggingDecorator so each retry attempt is logged individually, while LegacyCardAdapter translates the clean PaymentGateway contract into the third-party XML SDK."
+    },
+    {
+      "from": "gateway", "to": "facade", "channel": "call",
+      "payload": "Receipt(tx-901)",
+      "title": "Gateway returns an immutable Receipt record",
+      "wire": "Receipt[txId=\"tx-901\", charged=180.00, provider=\"LEGACY_XML\"]\nproxy elapsed = 42 ms",
+      "why": "After the first transient socket timeout, RetryDecorator succeeds on attempt 2 and the proxy records total elapsed time. The Facade receives a clean domain Receipt rather than raw XML.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does RetryDecorator wrap LoggingDecorator instead of the reverse when you want per-attempt visibility?",
+        "options": [
+          { "text": "Each retry re-invokes the inner LoggingDecorator, logging every attempt", "correct": true, "why": "Right. Decorator order determines execution order: outer retry triggers inner logging on every attempt." },
+          { "text": "LoggingDecorator must always be the innermost object next to the JVM", "why": "Order is a design choice—putting Logging outside Retry is valid if you only want one summary line." },
+          { "text": "Java forbids wrapping a class that catches exceptions", "why": "Decorators are ordinary Java objects delegating calls; any composition order compiles." }
+        ]
+      }
+    },
+    {
+      "from": "facade", "to": "state", "channel": "event",
+      "payload": "Authorized -> Paid",
+      "title": "Sealed State machine transitions the order exhaustively",
+      "wire": "OrderState next = switch (current) {\n  case Authorized a -> new Paid(a.orderId(), receipt.txId());\n  case Draft d, Paid p, Cancelled c -> throw new IllegalStateException();\n};",
+      "why": "Modelling states as records under a ((sealed hierarchy)) turns invalid transitions into explicit rejections and lets the compiler guarantee every state is covered whenever a new state like Chargeback is added."
+    },
+    {
+      "from": "state", "to": "state", "channel": "event",
+      "payload": "publish(OrderPaid)",
+      "title": "Observer event bus fans out to independent listeners",
+      "wire": "eventBus.publish(new OrderPaid(\"ord-7\", \"tx-901\"))\n  -> EmailReceiptListener (async)\n  -> AnalyticsMetricsListener (async)",
+      "why": "Listeners subscribe to immutable event records without coupling CheckoutFacade to email or analytics. Listeners registered per request must unsubscribe (or be singleton beans) to avoid leaking references."
+    },
+    {
+      "from": "facade", "to": "ctrl", "channel": "call",
+      "payload": "CheckoutResult.Ok",
+      "title": "Facade returns a sealed CheckoutResult to the controller",
+      "wire": "CheckoutResult.Ok[orderId=\"ord-7\", receipt=Receipt[txId=\"tx-901\", ...]]",
+      "why": "The controller pattern-matches on the sealed CheckoutResult (Ok, Rejected, GatewayError) and maps it to HTTP status codes—cleanly separating transport concerns from domain patterns.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why return a sealed CheckoutResult instead of letting CheckoutFacade return raw LegacyXmlResponse or null?",
+        "options": [
+          { "text": "Callers handle every outcome exhaustively at compile time without SDK leakage", "correct": true, "why": "Right. Sealing the result prevents null-pointer surprises and isolates the controller from third-party types." },
+          { "text": "Java 21 prohibits returning third-party classes from public methods", "why": "Java allows returning any accessible type; isolating SDK types is an architectural choice." },
+          { "text": "Sealed interfaces are automatically serialised to JSON by the JVM", "why": "The JVM does not auto-serialise sealed types; libraries like Jackson still require configuration." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "dynamic proxy", "definition": "A runtime-generated class (via java.lang.reflect.Proxy or ByteBuddy/CGLIB) that intercepts method calls to add cross-cutting behaviour like logging, transactions, or metrics." },
+    { "term": "decorator stack", "definition": "Nested objects implementing the same interface where each wrapper adds one behaviour before or after delegating to the wrapped component; nesting order changes runtime behaviour." },
+    { "term": "sealed hierarchy", "definition": "A Java 17+ sealed interface or class restricting which subclasses or records may implement it, enabling compiler-checked exhaustive switch pattern matching." }
+  ],
+  "closing": [
+    "Patterns earn their keep when each one solves a concrete tension: Builder guards complex construction, Strategy swaps algorithms as lambdas, Decorators layer runtime policies, Adapters isolate legacy APIs, and sealed hierarchies make illegal states unrepresentable.",
+    "Notice what is absent: no AbstractCheckoutFactoryBeanImpl wrapper where a constructor or lambda would do. Idiomatic Java 17/21 uses language features first and reaches for structural patterns only where variation is real."
+  ]
+}

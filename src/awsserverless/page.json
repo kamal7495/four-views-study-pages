@@ -1,0 +1,107 @@
+{
+  "name": "AWS Serverless Core",
+  "slug": "aws-serverless-core",
+  "sub": "AWS serverless architecture for backend and cloud engineers: Lambda execution lifecycle, cold starts, SnapStart, Provisioned Concurrency and memory-to-CPU scaling, API Gateway HTTP vs REST APIs, SQS partial batch failures and DLQs, SNS fan-out, EventBridge rules, Step Functions Standard vs Express workflows, DynamoDB single-table design and Streams, least-privilege IAM, idempotency with Lambda Powertools, VPC and NAT pitfalls, and IaC with SAM and CDK. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, an event-flow trace, an eight-decision scenario quiz, twenty quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#2A6B5C; --on-accent:#FFFFFF; --tint:#E0F1ED; --tag:#1F5246;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#6CD1BA; --on-accent:#07241E; --tint:#13302A; --tag:#96DFCE;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts covering AWS serverless in production: Lambda init and invoke lifecycle, cold starts and CPU scaling, API Gateway HTTP vs REST, SQS queues and partial batch failures, SNS fan-out, EventBridge routing, Step Functions workflows, DynamoDB single-table keys and Streams, IAM least privilege, idempotency with Lambda Powertools, VPC and NAT pitfalls, and SAM/CDK deployments.",
+    "build": "Walk through building an event-driven order processing architecture in ten progressive steps, predicting each outcome before inspecting the representative command output: SDK reuse across warm invokes, memory-to-CPU tuning, HTTP API auth and throttling, single-table DynamoDB writes, Powertools idempotency, SNS-to-SQS fan-out, partial batch reporting, EventBridge routing, Step Functions orchestration, and scoped CDK deployment. The terminal blocks show illustrative outputs from a realistic AWS workflow.",
+    "quiz": "Twenty scenario and concept questions across Lambda, API Gateway, SQS, SNS, EventBridge, Step Functions, DynamoDB, IAM, Powertools, VPC networking, and SAM/CDK. Pick an answer to inspect the explanation.",
+    "debug": "Ten production serverless failures: warm-container global state bleed, 128 MB CPU throttling, SQS visibility timeout collisions, full-batch poison retries, stalled DynamoDB Stream shards, VPC NAT/endpoint timeouts, API Gateway 29-second timeouts, Express workflow duration caps, missing GSI IAM ARNs, and stale SnapStart state."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk through Build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to architect, review, and troubleshoot production AWS serverless systems.",
+    "Solid grasp of the core primitives. Revisit the concepts behind the questions you missed.",
+    "Walk back through Learn and Build, focusing on failure modes and limits, then retry."
+  ],
+  "ranks": [
+    "Serverless architect",
+    "Senior cloud engineer",
+    "Cloud engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One customer order traveling through a production AWS serverless stack: JWT check and throttling at API Gateway, idempotent intake in Lambda, single-table DynamoDB write and Stream emission, EventBridge and SQS decoupling with partial batch handling, and Step Functions fulfillment with retry and compensation. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architecture and operations decisions as the principal engineer for a spiky e-commerce serverless platform: cold starts, gateway choice, queue semantics, orchestration, single-table DynamoDB, VPC networking, IAM scoping, and safe rollouts. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "AWS Lambda Developer Guide",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+      "note": "execution environment lifecycle, SnapStart, Provisioned Concurrency, event source mappings"
+    },
+    {
+      "label": "Choosing between API Gateway HTTP APIs and REST APIs",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+      "note": "feature matrix, latency, cost, authorizers, and throttling"
+    },
+    {
+      "label": "Powertools for AWS Lambda (Python)",
+      "url": "https://docs.powertools.aws.dev/lambda/python/latest/",
+      "note": "idempotency, batch processing, structured logging, EMF metrics, and tracing"
+    },
+    {
+      "label": "AWS Step Functions Standard vs Express Workflows",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-standard-vs-express.html",
+      "note": "execution guarantees, duration limits, pricing, and retry/catch semantics"
+    },
+    {
+      "label": "Amazon DynamoDB Best Practices for Single-Table Design",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-general-nosql-design.html",
+      "note": "access-pattern modeling, item collections, GSIs, and Streams"
+    }
+  ]
+}

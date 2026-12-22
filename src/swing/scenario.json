@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "title": "Desktop lead, live trading workstation",
+  "subtitle": "Eight architecture and debugging calls that keep a Java Swing workstation fast, leak-free, and responsive.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You lead the Java Swing desktop team for an institutional order-management workstation used by 400 traders eight hours a day. The app streams live market ticks into multi-thousand-row JTables, renders custom risk sparklines, and opens dozens of order detail dialogs per hour.",
+      "Recent escalations include 4-second UI freezes during CSV exports, traders cancelling the wrong row after sorting a table, smeared custom charts, and OutOfMemoryError crashes every afternoon."
+    ],
+    "role": {
+      "title": "You are the Swing desktop lead",
+      "description": "You set concurrency rules, table and painting patterns, memory-hygiene standards, and freeze-diagnosis playbooks for the team."
+    },
+    "goal": "Keep the Event Dispatch Thread sub-16 ms, enforce strict thread confinement, eliminate UI regressions, and make freezes diagnosable in seconds."
+  },
+  "questions": [
+    {
+      "id": "export-freeze",
+      "situation": "Traders click 'Export Blotter' to write 80,000 rows to a network share. For six seconds the entire window goes blank grey, live price updates stop, and the OS marks the app Not Responding.",
+      "prompt": "How do you fix the export action?",
+      "options": [
+        {
+          "text": "Call repaint() every 1,000 rows inside the ActionListener loop so the screen refreshes",
+          "tempting": "Explicitly repainting sounds like it forces the UI to update.",
+          "why": "repaint() only posts a paint request to the EventQueue; while the ActionListener occupies the EDT, no paint event can run.",
+          "trap": true
+        },
+        {
+          "text": "Snapshot immutable rows on the EDT, write the file in a SwingWorker, and stream progress via publish()/process()",
+          "correct": true,
+          "why": "Taking a fast snapshot on the EDT avoids concurrent model mutation, while SwingWorker keeps blocking disk and network I/O completely off the EDT."
+        },
+        {
+          "text": "Increase the JVM heap size and switch to a larger BufferedWriter buffer so the loop finishes faster",
+          "tempting": "Faster I/O reduces the freeze duration.",
+          "why": "Network shares still stall unpredictably; any blocking I/O on the EDT freezes input and painting regardless of buffer size."
+        },
+        {
+          "text": "Call Thread.yield() every 500 rows inside the ActionListener so the EDT can paint between chunks",
+          "tempting": "Yielding gives other threads CPU time.",
+          "why": "The ActionListener IS running on the EDT; yielding the CPU does not let the EventQueue pop the next paint or input event."
+        }
+      ],
+      "takeaway": "Never perform disk, network, or long CPU loops on the EDT; snapshot state and offload via SwingWorker."
+    },
+    {
+      "id": "worker-handoff",
+      "situation": "A background market-data socket thread receives 300 price ticks per second and needs to update a JLabel status bar and append quotes to a TableModel. Occasionally an engineer needs to ask the user a yes/no confirmation from a background batch task.",
+      "prompt": "Which EventQueue marshaling policy do you mandate?",
+      "options": [
+        {
+          "text": "Use EventQueue.invokeAndWait for every tick so the socket thread always sees the latest UI state",
+          "tempting": "Synchronous updates feel deterministic and easy to reason about.",
+          "why": "Blocking the socket thread on every tick throttles ingestion to EDT speed and invites deadlocks if the EDT waits on a lock held by the socket thread.",
+          "trap": true
+        },
+        {
+          "text": "Use invokeLater (with batching/coalescing) for high-rate updates; reserve invokeAndWait strictly for rare off-EDT blocking prompts",
+          "correct": true,
+          "why": "invokeLater avoids back-pressuring producers and prevents lock-ordering deadlocks, while invokeAndWait is safe only off the EDT when a background flow truly needs a synchronous answer."
+        },
+        {
+          "text": "Mark the JLabel and TableModel references volatile so the socket thread can call setText() directly",
+          "tempting": "volatile guarantees cross-thread memory visibility.",
+          "why": "volatile only protects the reference itself, not Swing's internal unsynchronized component and model fields or listener dispatch."
+        },
+        {
+          "text": "Synchronize every paintComponent() and update method on a shared global lock object",
+          "tempting": "Mutex locking is the standard Java concurrency primitive.",
+          "why": "Swing internals acquire the AWT TreeLock in their own order; adding a global lock causes classic AB-BA deadlocks with the EDT."
+        }
+      ],
+      "takeaway": "Default to invokeLater (and coalesce bursts); use invokeAndWait rarely and never from the EDT or while holding locks."
+    },
+    {
+      "id": "sorted-cancel",
+      "situation": "Traders sort the Orders JTable by PnL and filter to 'OPEN' orders using TableRowSorter. When they select the top row and click 'Cancel Order', the app sometimes cancels a completely different order.",
+      "prompt": "What bug is happening and what is the fix?",
+      "options": [
+        {
+          "text": "Passing JTable.getSelectedRow() directly to OrderTableModel without convertRowIndexToModel()",
+          "correct": true,
+          "why": "Sorting and filtering decouple view indices from model indices; every lookup into the TableModel must translate via table.convertRowIndexToModel(viewRow)."
+        },
+        {
+          "text": "TableRowSorter mutates the backing List in place without firing table change events",
+          "tempting": "It looks like the backing list and table fell out of sync.",
+          "why": "TableRowSorter never reorders your TableModel's list; it maintains an index mapping between view coordinates and model coordinates.",
+          "trap": true
+        },
+        {
+          "text": "JTable selection indices are 1-based when a RowFilter is active on the table",
+          "tempting": "An off-by-one shift would explain picking the wrong neighbor row.",
+          "why": "Both view and model indices are always 0-based (-1 when nothing is selected); the mismatch comes from sorting/filtering permutation."
+        },
+        {
+          "text": "Disable TableRowSorter and call Collections.sort() on the model list on every mouse click",
+          "tempting": "Sorting the model directly keeps view and model indices identical.",
+          "why": "Manual sorting loses built-in RowFilter support, breaks incremental row updates, and forces full fireTableDataChanged() resets."
+        }
+      ],
+      "takeaway": "Always convert JTable row and column indices with convertRowIndexToModel() before touching the TableModel."
+    },
+    {
+      "id": "renderer-bleed",
+      "situation": "A developer wrote a custom TableCellRenderer extending DefaultTableCellRenderer to paint negative PnL cells red and bold. After one negative row scrolls into view, positive cells below it also turn red and bold.",
+      "prompt": "Why does the red styling bleed across unrelated cells?",
+      "options": [
+        {
+          "text": "JTable reuses one flyweight renderer component per column, so foreground and font must be explicitly reset for non-negative cells",
+          "correct": true,
+          "why": "JTable rubber-stamps the same JLabel instance for every cell; any property set in an if-branch persists into later cells unless reset in the else-branch."
+        },
+        {
+          "text": "DefaultTableCellRenderer shares a static Color field across every JTable in the JVM",
+          "tempting": "Shared static state is a classic cause of style bleed.",
+          "why": "The foreground and font are instance fields on the single reused renderer JLabel, not static globals.",
+          "trap": true
+        },
+        {
+          "text": "TableCellRenderer must allocate a fresh new JLabel() on every getTableCellRendererComponent() call",
+          "tempting": "Fresh components could never leak state between cells.",
+          "why": "Allocating a new JLabel per cell per repaint creates severe GC pressure during scrolling; reusing one instance and resetting properties is the Swing design."
+        },
+        {
+          "text": "RepaintManager caches the red pixels in the double buffer until table.validate() is called",
+          "tempting": "Stale double-buffer pixels sound like a plausible visual artifact.",
+          "why": "RepaintManager redraws all cells in the dirty clip; the renderer itself is painting red because its foreground was never restored."
+        }
+      ],
+      "takeaway": "Renderers are flyweight rubber stamps: always set every modified visual property on both branches."
+    },
+    {
+      "id": "timer-corruption",
+      "situation": "A 500 ms countdown badge and blotter auto-refresh were implemented with java.util.Timer. Under load, the app intermittently throws ArrayIndexOutOfBoundsException inside BasicTableUI.paint and corrupts row heights.",
+      "prompt": "How do you fix the periodic UI updates?",
+      "options": [
+        {
+          "text": "Replace java.util.Timer with ScheduledExecutorService and keep calling tableModel.fireTableDataChanged() inside the Runnable",
+          "tempting": "ScheduledExecutorService is the modern replacement for java.util.Timer.",
+          "why": "ScheduledExecutorService still runs tasks on a background thread, so mutating Swing models directly still violates the EDT rule.",
+          "trap": true
+        },
+        {
+          "text": "Use javax.swing.Timer (with coalescing enabled) for lightweight EDT ticks, and trigger a SwingWorker for any I/O refresh",
+          "correct": true,
+          "why": "javax.swing.Timer delivers ActionEvents directly on the EDT and coalesces delayed ticks; any heavy refresh work is then handed off to a SwingWorker."
+        },
+        {
+          "text": "Increase the java.util.Timer interval from 500 ms to 2,000 ms so races happen less frequently",
+          "tempting": "Lower frequency reduces collision probability.",
+          "why": "Slowing a race condition hides it in testing while leaving intermittent crashes in production."
+        },
+        {
+          "text": "Wrap BasicTableUI.paint in a try-catch block so corrupted frames are silently skipped",
+          "tempting": "Catching the exception stops the stack trace in the console.",
+          "why": "Swallowing UI exceptions leaves the TableModel and JTable internal caches permanently corrupted."
+        }
+      ],
+      "takeaway": "Use javax.swing.Timer for periodic EDT callbacks; never mutate Swing components from java.util.Timer."
+    },
+    {
+      "id": "custom-paint",
+      "situation": "The custom RiskSparklinePanel overrides paint(Graphics g) directly without calling super, draws directly to the passed Graphics2D after calling g2.setStroke() and g2.translate(), and calls repaint() on the whole frame on every tick.",
+      "prompt": "How should the custom component be refactored?",
+      "options": [
+        {
+          "text": "Override paintComponent(Graphics g), call super.paintComponent(g), paint on a graphics copy disposed in finally, and call repaint(dirtyRect)",
+          "correct": true,
+          "why": "Overriding paintComponent preserves Swing's border/children/double-buffering pipeline, super clears the background, disposing a copy keeps sibling state clean, and targeted repaint shrinks dirty regions."
+        },
+        {
+          "text": "Call setDoubleBuffered(false) and draw directly via getGraphics() from the market-data thread",
+          "tempting": "Direct drawing via getGraphics() skips Swing's paint queue overhead.",
+          "why": "getGraphics() bypasses RepaintManager double buffering, causes flicker, gets overwritten on the next repaint, and violates the EDT rule.",
+          "trap": true
+        },
+        {
+          "text": "Keep overriding paint(Graphics g) and manually call paintBorder() and paintChildren() at the top",
+          "tempting": "Calling the three paint hooks explicitly looks equivalent.",
+          "why": "Swing's JComponent.paint() manages double buffering, opacity contracts, and clipping around paintComponent; overriding paintComponent() is the intended hook."
+        },
+        {
+          "text": "Draw the sparkline once inside an ActionListener onto a static BufferedImage and call updateUI()",
+          "tempting": "Pre-rendering to an image avoids painting during repaints.",
+          "why": "Calling updateUI() resets the Look-and-Feel delegate on every tick, destroying performance and custom component settings."
+        }
+      ],
+      "takeaway": "Override paintComponent, call super.paintComponent, work on a Graphics2D copy you dispose, and repaint dirty bounds."
+    },
+    {
+      "id": "dialog-leak",
+      "situation": "Heap dumps after 4 hours show 350 closed OrderDetailDialog instances still alive, consuming 1.2 GB of RAM. Each dialog attaches a PropertyChangeListener to the singleton MarketDataBus in its constructor.",
+      "prompt": "What stops the memory leak reliably?",
+      "options": [
+        {
+          "text": "Call System.gc() inside the Close button handler right after dialog.setVisible(false)",
+          "tempting": "Forcing GC seems like it should reclaim closed dialogs.",
+          "why": "setVisible(false) does not remove the strong listener reference held by MarketDataBus, so GC cannot collect the dialog.",
+          "trap": true
+        },
+        {
+          "text": "Use DISPOSE_ON_CLOSE, unregister the listener in windowClosed(), and guard long-lived buses with a weak-listener wrapper",
+          "correct": true,
+          "why": "Explicit removal in windowClosed() stops wasted notifications immediately, and a weak-listener adapter acts as a safety net against missed cleanup paths."
+        },
+        {
+          "text": "Set every JLabel field on the dialog to null in the Close button handler",
+          "tempting": "Nulling fields breaks references inside the dialog.",
+          "why": "The listener still retains the dialog, its Swing component tree, and its Swing hierarchy; even worse, clicking the window X bypasses the Close button."
+        },
+        {
+          "text": "Replace PropertyChangeListener with a Java lambda so no anonymous inner class is generated",
+          "tempting": "Lambdas look lighter than anonymous inner classes.",
+          "why": "A lambda that captures any dialog field or method still holds a strong reference to this, keeping the entire dialog alive."
+        }
+      ],
+      "takeaway": "Long-lived models outlive short-lived dialogs: always unregister listeners on dispose and consider weak wrappers."
+    },
+    {
+      "id": "freeze-diag",
+      "situation": "Traders report random 3-second freezes every afternoon, but the bug never reproduces on developer laptops. You need hard evidence from QA and production without rewriting the whole UI.",
+      "prompt": "What diagnostic toolkit do you deploy?",
+      "options": [
+        {
+          "text": "Ask traders to screen-record their desktop and estimate which button they clicked before the freeze",
+          "tempting": "Visual recordings require zero code changes.",
+          "why": "A video shows the symptom but cannot reveal which lock, SQL query, or off-EDT mutation stalled AWT-EventQueue-0.",
+          "trap": true
+        },
+        {
+          "text": "Add an EventQueue dispatch watchdog logging EDT stack traces over 250 ms, use jcmd Thread.print during stalls, and run a thread-checking RepaintManager in QA",
+          "correct": true,
+          "why": "A custom EventQueue watchdog captures the exact offending EDT stack trace automatically, jcmd Thread.print exposes lock contention, and a checking RepaintManager catches off-EDT mutations in QA."
+        },
+        {
+          "text": "Raise the JVM thread priority of AWT-EventQueue-0 to Thread.MAX_PRIORITY so it preempts background threads",
+          "tempting": "Higher priority should keep the UI ahead of background work.",
+          "why": "Thread priority does not unstick an EDT blocked on I/O or a lock, and OS schedulers largely ignore Java thread priorities."
+        },
+        {
+          "text": "Wrap every ActionListener in System.currentTimeMillis() logs and write each line synchronously to a shared NFS log file",
+          "tempting": "Timing every listener will find the slow one.",
+          "why": "Synchronous writes to a shared NFS file inside every EDT listener add new I/O freezes directly onto the EDT."
+        }
+      ],
+      "takeaway": "Diagnose freezes with evidence: EDT stack traces from an EventQueue watchdog or jcmd Thread.print, plus RepaintManager checks in QA."
+    }
+  ],
+  "summary": {
+    "heading": "A Swing workstation that stays fast all day, in eight calls",
+    "closing": [
+      "You kept the Event Dispatch Thread clear by offloading exports to SwingWorker, batching market ticks with invokeLater, converting RowSorter indices, resetting flyweight renderer state, driving ticks with javax.swing.Timer, honoring paintComponent and dirty regions, detaching listeners on dispose, and instrumenting EDT stalls.",
+      "Every trap (calling repaint() during a blocking loop, invokeAndWait for high-rate ticks, trusting view row indices, relying on lambdas or System.gc() for listener leaks, or guessing without EDT stack traces) breaks down under real desktop workloads."
+    ],
+    "takeaways": [
+      "All Swing component and model access belongs strictly on AWT-EventQueue-0 (the EDT).",
+      "Use EventQueue.invokeLater for async UI handoffs; never call invokeAndWait from the EDT or while holding locks.",
+      "Offload I/O and heavy CPU work with SwingWorker, stream via publish()/process(), and always call get() in done().",
+      "Always map JTable view coordinates with convertRowIndexToModel() when a RowSorter or filter is attached.",
+      "Reset every visual property in TableCellRenderer because JTable reuses a single flyweight component.",
+      "Override paintComponent(), call super.paintComponent(g), dispose a Graphics2D copy, and repaint dirty bounds.",
+      "Use javax.swing.Timer for periodic EDT tasks; remove listeners on windowClosed() to prevent dialog leaks.",
+      "Capture exact EDT stack traces with an EventQueue watchdog or jcmd Thread.print instead of guessing."
+    ]
+  }
+}

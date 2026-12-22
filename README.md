@@ -39,6 +39,34 @@ Self-contained HTML study pages, one subject each, in the "… in Four Views" fo
 | `sql-postgresql-17.html` | Explore (Explorable), Flow (Sequence) | `src/sql/`, lab in `src/labs/sql/` (real PostgreSQL 17.12, synthetic ledger) |
 | `java-5-to-17.html` | Explore (Explorable), Flow (Sequence) | `src/java17/`, lab in `src/labs/java17/` (run on JDK 17, Temurin 17.0.21, in `.tools/jdk17`) |
 
+The 23 pages below were added on 2026-12-22. Each has Flow (Sequence) and Decide (Scenario Quiz) tabs. Their Build tab is a worked walkthrough with **illustrative output**: no local lab was run for them, so the library shows no "Lab run on" line for these subjects. Each source folder holds `page.json`, `data.js`, `estimates.json`, `sequence.json` and `scenario.json`.
+
+| Page | Source |
+| :- | :- |
+| `data-vectorization.html` | `src/datavec/` |
+| `collateral-management.html` | `src/collateral/` |
+| `ai-coding-agents.html` | `src/codingagents/` |
+| `java-18-to-21.html` | `src/java21/` |
+| `design-patterns-in-java.html` | `src/javapatterns/` |
+| `xml-xsd-xslt.html` | `src/xml/` |
+| `swing-and-edt.html` | `src/swing/` |
+| `java-testing.html` | `src/javatesting/` |
+| `typescript-for-angular.html` | `src/typescript/` |
+| `rxjs-and-ngrx.html` | `src/rxjs/` |
+| `oauth-oidc-jwt.html` | `src/oauth/` |
+| `aws-serverless-core.html` | `src/awsserverless/` |
+| `gitlab-ci-jenkins-gerrit.html` | `src/gitlabci/` |
+| `observability.html` | `src/observability/` |
+| `document-ingestion-for-rag.html` | `src/docingest/` |
+| `jdbc-and-oracle-sql.html` | `src/jdbcoracle/` |
+| `hibernate-and-jpa.html` | `src/hibernate/` |
+| `gradle-multi-module.html` | `src/gradle/` |
+| `langchain-essentials.html` | `src/langchain/` |
+| `graphql-apollo-ag-grid.html` | `src/graphql/` |
+| `fixed-income-structured-finance.html` | `src/fixedincome/` |
+| `neo4j-and-cypher.html` | `src/neo4j/` |
+| `jni-swig-jvm.html` | `src/jni/` |
+
 The NthView Spring lesson is in `spring-and-spring-boot/` in this repo, and the library links to it there. Its chapters are rebuilt with the vendored NthView copy (see `spring-and-spring-boot/REBUILD.md`); the lesson's own earlier git history is not carried over.
 
 **Start at `index.html`** (Study Views Library): the library of every page and the Spring lesson, plus a daily
@@ -51,7 +79,7 @@ Review progress is keyed by each question's stable `id`, so rewording a question
 
 - Design Interview Coach: https://claude.ai/artifact/C9EjvK8G55hWy1uKi5Q5Xm (from `src/coach/design-interview-coach.html`; uses the `sample`, `db`, `user` and `dictation` capabilities, so it only gives feedback inside claude.ai)
 - Library with synced review: https://claude.ai/artifact/T7BsVFcgcoBpcrfvRKpWhh (from `src/hub/out/four-views-library.html`)
-- Page artifacts: listed in `src/hub/artifacts.json`. To update one, rebuild, then publish the page's HTML file to its URL.
+- Page artifacts: listed in `src/hub/artifacts.json`. To update one, rebuild, then publish the page's HTML file to its URL. Subjects with no entry there (currently the 23 pages added on 2026-12-22) are left out of the artifact library and appear only in the local `index.html`.
 
 The artifact library links to the page artifacts and keeps review progress in a private record
 on your claude.ai account (the `db` capability, path `data/users/<you>/review`), so it follows you

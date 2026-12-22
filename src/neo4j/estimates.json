@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: after creating a UNIQUENESS constraint on Account.id, how many indexes appear in SHOW INDEXES if you also create one RANGE, one TEXT, one COMPOSITE and one VECTOR index?",
+    "a": "Five indexes: the UNIQUENESS constraint automatically creates and owns a backing RANGE index on Account(id), plus the four explicit indexes. You cannot drop the constraint-backed index directly; you drop the constraint."
+  },
+  "1": {
+    "q": "Predict: if you run MERGE (a:Account {id: 'A1'})-[:TRANSFERRED {txId: 'T9'}]->(b:Account {id: 'A2'}) when A1 and A2 already exist without that relationship, how many Account nodes exist afterwards (assuming no uniqueness constraint)?",
+    "a": "Four Account nodes (two duplicates). MERGE matches or creates the entire pattern as a unit; because the relationship does not exist, it creates new a and b nodes unless you MERGE each node separately first."
+  },
+  "2": {
+    "q": "Predict: in a chain A1 -> A2 -> A3 -> A1 where A1 has no linked Device node, what does MATCH (a:Account {id: 'A1'}) OPTIONAL MATCH (a)-[:USED_DEVICE]->(d:Device) RETURN a.id, d.id return?",
+    "a": "One row: ('A1', null). OPTIONAL MATCH preserves the left-hand row and binds unmatched pattern variables to null—unless you accidentally filter on d.id in a later WHERE clause without handling nulls."
+  },
+  "3": {
+    "q": "Predict: a transfer ring A1 -> A2 -> A3 -> A1 has three edges. Without an inequality check on node IDs or a canonical start rule, how many times does a 3-hop cycle query report the same ring?",
+    "a": "Three times—once starting from A1, once from A2 and once from A3. Requiring a.id < b.id AND a.id < c.id (so the smallest ID anchors the cycle) deduplicates each 3-node ring to a single row."
+  },
+  "4": {
+    "q": "Back of the envelope: two disconnected MATCH clauses bind 400 suspicious accounts and 200 sanctioned devices before filtering. How many intermediate rows does the CartesianProduct produce, and what happens after linking them in one MATCH?",
+    "a": "400 x 200 = 80,000 rows materialized before the WHERE filter. Connecting the pattern directly with an indexed entry point touches only the ~30 actual links, cutting db hits by more than two orders of magnitude."
+  },
+  "5": {
+    "q": "Back of the envelope: a payment gateway supernode has 2,000,000 incoming :PROCESSED edges spread evenly over 365 days. Roughly how many edges do you scan for one day after splitting into daily bucket nodes?",
+    "a": "About 5,500 edges (2,000,000 / 365) instead of 2,000,000—a ~360x reduction in local pointer traversal while keeping index-free adjacency intact."
+  },
+  "6": {
+    "q": "Predict: in a GraphRAG query that calls db.index.vector.queryNodes(..., 5, $vec) and expands [:DEPENDS_ON*1..2] from those 5 incidents, why do we collect(DISTINCT svc.name) before returning?",
+    "a": "Multiple top-5 similar incidents often point to overlapping upstream services within 2 hops. Without DISTINCT (or grouping per incident), shared dependencies duplicate rows and bloat the LLM prompt context."
+  },
+  "7": {
+    "q": "Predict: a Python service runs a write inside session.execute_write(fn) and hits a cluster leader election (TransientError). How does execute_write differ from session.run()?",
+    "a": "execute_write automatically retries the callback with exponential backoff on transient errors and always routes to the current cluster leader; session.run() auto-commits once without automatic retry."
+  },
+  "8": {
+    "q": "Predict: on a 3-node cluster where a follower lags the leader by 40 ms, what happens if a read session runs immediately with the write session's bookmark versus without it?",
+    "a": "Without the bookmark, the follower may return stale results missing the just-written node. With the bookmark, the follower pauses briefly until its Raft log reaches that transaction ID, guaranteeing read-your-writes."
+  },
+  "9": {
+    "q": "Back of the envelope: deleting 500,000 expired events in one transaction holds ~500K locks and transaction-state entries in JVM heap; how many entries stay in heap at once with CALL (e) { DETACH DELETE e } IN TRANSACTIONS OF 5000 ROWS?",
+    "a": "At most 5,000 nodes' worth of transaction state at a time—100 separate small commits instead of one massive transaction, preventing MemoryPoolOutOfMemoryError."
+  }
+}

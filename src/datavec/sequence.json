@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "title": "One query through a hybrid quantized vector pipeline",
+  "subtitle": "A caller searches a multi-tenant corpus: the query gets an asymmetric prefix, splits into a 512d Matryoshka dense vector and SPLADE sparse weights, walks a tenant-filtered INT8 HNSW graph with 4x oversampling, rescores in FP32, and merges via Reciprocal Rank Fusion.",
+  "theme": "mint",
+  "zones": [
+    { "id": "caller-encode", "name": "Caller & Encoder" },
+    { "id": "retrieval-engine", "name": "Vector Retrieval Engine" }
+  ],
+  "participants": [
+    { "id": "client", "name": "Search client", "role": "query + tenant scope", "kind": "app", "zone": "caller-encode" },
+    { "id": "encoder", "name": "Embedding service", "role": "dense + SPLADE", "kind": "service", "zone": "caller-encode" },
+    { "id": "router", "name": "Query router", "role": "orchestrate, fuse", "kind": "server", "zone": "retrieval-engine" },
+    { "id": "ann", "name": "INT8 HNSW index", "role": "filtered ANN", "kind": "service", "zone": "retrieval-engine" },
+    { "id": "store", "name": "Doc & vector store", "role": "FP32 + inverted", "kind": "database", "zone": "retrieval-engine" }
+  ],
+  "channels": [
+    { "id": "embed", "name": "Vectorize", "color": "teal" },
+    { "id": "search", "name": "ANN Search", "color": "blue" },
+    { "id": "rescore", "name": "Rescore & Fuse", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "client", "to": "router", "channel": "search",
+      "payload": "query + tenant_id",
+      "title": "Client submits a query with a strict tenant filter",
+      "wire": "POST /v1/search\n{\"q\": \"ERR_4092 ledger lock timeout\", \"tenant_id\": \"acme_42\", \"top_k\": 10}",
+      "why": "Every multi-tenant query binds the tenant predicate up front so private documents from other tenants can never leak into candidate lists or final rankings."
+    },
+    {
+      "from": "router", "to": "encoder", "channel": "embed",
+      "payload": "prefix + text",
+      "title": "Router sends the query with its asymmetric task prefix",
+      "wire": "POST /embed   model=bge-m3-v2\n{\"input\": \"query: ERR_4092 ledger lock timeout\", \"dims\": 512, \"sparse\": true}",
+      "why": "Asymmetric retrieval models map short queries and long passages into aligned regions only when the matching prefix is prepended. Passing dims=512 requests ((Matryoshka truncation)) at encode time.",
+      "check": {
+        "type": "choice",
+        "prompt": "After slicing a 1536d Matryoshka vector down to 512d, what must the encoder do before returning it?",
+        "options": [
+          { "text": "Re-normalize the 512d slice to L2 unit length", "correct": true, "why": "Right. Dropping 1024 coordinates lowers the L2 norm below 1.0, so re-normalizing restores cosine/dot-product equivalence." },
+          { "text": "Multiply every element by 3 to restore the original norm", "why": "Energy is unevenly distributed across Matryoshka prefixes, so a constant scale factor will not produce a unit norm." },
+          { "text": "Pad the remaining 1024 dimensions with zeros", "why": "Zero-padding keeps the full 1536d memory footprint and throws away the compression benefit." }
+        ]
+      }
+    },
+    {
+      "from": "encoder", "to": "router", "channel": "embed",
+      "payload": "512d dense + sparse",
+      "title": "Encoder returns a unit-norm 512d dense vector and SPLADE weights",
+      "wire": "dense:  float32[512], ||v||_2 = 1.0000\nsparse: {\"err_4092\": 2.84, \"ledger\": 1.91, \"lock\": 1.62, \"deadlock\": 0.74}",
+      "why": "The dense vector captures semantic intent ('database contention'), while SPLADE preserves exact tokens like ERR_4092 and expands closely related terms like 'deadlock' for the inverted index."
+    },
+    {
+      "from": "router", "to": "ann", "channel": "search",
+      "payload": "INT8 HNSW + filter",
+      "title": "Router dispatches a single-stage filtered INT8 HNSW search",
+      "wire": "SEARCH index=docs_v2_512_int8\nfilter={tenant_id: \"acme_42\"}  efSearch=128  limit=40  (4x oversample)",
+      "why": "Instead of post-filtering top-10 global hits (which often yields zero results for a 1% tenant), the ANN engine evaluates the tenant bitmap while traversing the HNSW graph and uses ((oversampling)) to fetch 40 candidates.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does the router request limit=40 (4x oversampling) from the INT8 HNSW index when the caller only asked for top_k=10?",
+        "options": [
+          { "text": "To compensate for quantization error before exact FP32 rescoring", "correct": true, "why": "Right. INT8 compresses vectors 4x in RAM with small score jitter; fetching 4x candidates and rescoring recovers nearly full FP32 Recall@10." },
+          { "text": "Because HNSW cannot return fewer than 40 vectors in a single traversal", "why": "HNSW can return any k; oversampling is a deliberate recall-recovery strategy for quantized indexes." },
+          { "text": "To cache extra documents for the next user's query", "why": "Different queries land in completely different regions of the vector space." }
+        ]
+      }
+    },
+    {
+      "from": "ann", "to": "router", "channel": "search",
+      "payload": "40 candidate IDs",
+      "title": "INT8 HNSW returns 40 tenant-valid candidates in 3.2 ms",
+      "wire": "hits[40]: [(doc_881, 0.87), (doc_104, 0.85), ..., (doc_519, 0.74)]\nvisited_nodes=612   tenant_bitmap_selectivity=0.012",
+      "why": "Because INT8 vectors fit 4x denser in CPU caches and SIMD registers, the graph walk stays in RAM and finishes in a few milliseconds even while respecting the 1.2% tenant filter."
+    },
+    {
+      "from": "router", "to": "store", "channel": "rescore",
+      "payload": "FP32 fetch + SPLADE",
+      "title": "Router fetches FP32 vectors for the 40 candidates and runs sparse lookup",
+      "wire": "MGET fp32_vectors[doc_881, doc_104, ... (40 ids)]\nINVERTED_QUERY sparse={err_4092: 2.84, ledger: 1.91, ...} filter={tenant_id: \"acme_42\"} limit=40",
+      "why": "Reading 40 full-precision vectors from SSD or page cache costs microseconds and removes quantization ranking noise, while the sparse inverted index catches exact error-code matches in parallel."
+    },
+    {
+      "from": "store", "to": "router", "channel": "rescore",
+      "payload": "exact + sparse ranks",
+      "title": "Store returns rescored dense rankings and sparse lexical rankings",
+      "wire": "dense_rescored:  [doc_104 (0.881), doc_881 (0.869), doc_912 (0.842), ...]\nsparse_ranked:   [doc_912 (14.6),  doc_440 (9.2),   doc_104 (6.1),   ...]",
+      "why": "Notice the scale mismatch: exact dense dot products lie in [0, 1] while SPLADE/BM25 scores run past 14.0. Notice also that doc_912 carries the exact ERR_4092 code and jumped to #1 in sparse retrieval.",
+      "check": {
+        "type": "choice",
+        "prompt": "How should the router merge dense_rescored (scores ~0.85) and sparse_ranked (scores ~14.6)?",
+        "options": [
+          { "text": "Use Reciprocal Rank Fusion: sum 1 / (60 + rank) across both lists", "correct": true, "why": "Right. RRF depends only on rank order, so unbounded lexical scores cannot overwhelm bounded cosine similarities." },
+          { "text": "Add the raw dense and sparse scores directly and sort descending", "why": "Raw addition lets the 14.6 sparse score drown out a 0.05 difference in dense cosine similarity." },
+          { "text": "Drop sparse results whenever dense similarity exceeds 0.80", "why": "A high semantic score on generic timeout prose would still hide the exact ERR_4092 match." }
+        ]
+      }
+    },
+    {
+      "from": "router", "to": "client", "channel": "rescore",
+      "payload": "top-10 fused hits",
+      "title": "Router fuses both lists with RRF and returns the final top 10",
+      "wire": "RRF(k=60): doc_104 (0.0322) > doc_912 (0.0320) > doc_881 (0.0161) ...\n200 OK   latency_ms=11.4   model_version=\"bge-m3-v2\"",
+      "why": "((Reciprocal Rank Fusion)) rewards documents that rank high across both semantic and lexical channels (doc_104 and doc_912) while keeping p95 latency near 11 ms."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Matryoshka truncation",
+      "definition": "Slicing a specially trained embedding to a shorter leading prefix (such as 1536d down to 512d) and re-normalizing to cut RAM and latency with minimal recall loss."
+    },
+    {
+      "term": "oversampling",
+      "definition": "Fetching k * factor candidates (for example 4x top_k) from a quantized ANN index so exact full-precision rescoring can recover lost ranking accuracy."
+    },
+    {
+      "term": "Reciprocal Rank Fusion",
+      "definition": "A rank-based blending formula, sum of 1 / (k + rank_i), that merges heterogeneous retrieval lists like dense cosine and BM25/SPLADE without raw score calibration."
+    }
+  ],
+  "closing": [
+    "Production vector search is rarely a single index lookup: it chains asymmetric encoding, Matryoshka dimension selection, filtered quantized ANN traversal, exact rescoring, and hybrid rank fusion.",
+    "Every stage trades a measured slice of recall against RAM and latency, and every boundary—prefixes, unit norms, tenant bitmaps, and model version tags—must stay aligned between ingestion and query."
+  ]
+}

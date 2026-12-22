@@ -1,0 +1,107 @@
+{
+  "name": "Java Testing: JUnit, Mockito and AssertJ",
+  "slug": "java-testing",
+  "sub": "Practical Java testing for backend engineers: JUnit 5 Platform, Jupiter and Vintage architecture, test lifecycles and @Nested contexts, parameterized tests and custom Extensions, Mockito doubles, strict stubbing, BDDMockito and avoiding over-mocking, AssertJ fluent, recursive and soft assertions, Spring Boot slice tests and Testcontainers, deterministic Clock injection, and a resilient test pyramid. Twelve concepts, a ten-step worked walkthrough with representative outputs, an execution-flow trace, an eight-decision scenario quiz, 20 quiz questions and ten real-world test failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#B91C4A; --on-accent:#FFFFFF; --tint:#FCE4EC; --tag:#911438;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#F47EA0; --on-accent:#300612; --tint:#3D1522; --tag:#F8A4BC;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts covering JUnit 5 architecture, lifecycle and @Nested isolation, parameterized tests, custom Extensions, Mockito doubles, strict stubbing and avoiding over-mocking, AssertJ fluent and recursive assertions, Spring Boot slices, Testcontainers, and deterministic time. Each card gives a plain explanation, a mental model, an Instead-of and Try pair, and an interview takeaway.",
+    "build": "Walk through a ten-step Java test suite for an order and billing service, predicting what happens at each step before revealing the code and illustrative terminal output: JUnit 5 lifecycle and @Nested specs, parameterized discount tables, deterministic Clock injection, AssertJ extracting and soft assertions, strict Mockito with ArgumentCaptor, fakes over spies, a custom Extension, @WebMvcTest slices, @DataJpaTest with Testcontainers PostgreSQL, and tagged pyramid execution.",
+    "quiz": "Twenty questions spanning JUnit 5, Mockito, AssertJ, Spring test slices, Testcontainers, deterministic clocks and test-suite design. Choose an answer to see the reasoning.",
+    "debug": "Ten recurring Java test failures from real CI pipelines: an UnnecessaryStubbingException, a spy executing real code during stubbing, leaked @TestInstance state, mixed argument matchers, a midnight Clock flake, an H2-vs-PostgreSQL dialect lie, a missing AssertJ terminal call, a double-annotated parameterized test, Spring TestContext cache thrashing, and an over-mocked refactor failure."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Failure trace",
+  "quizLink": "Debug the failures",
+  "verdicts": [
+    "Ready to architect, review and debug production Java test suites.",
+    "Solid grasp. Re-read the concepts behind the questions you missed.",
+    "Review Learn and the Build walkthrough, then retry the quiz."
+  ],
+  "ranks": [
+    "Test architect",
+    "Senior Java engineer",
+    "Java engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "Follow one JUnit 5 test method from Launcher discovery through the Jupiter Engine, Mockito Extension injection, domain execution, AssertJ evaluation and strict stubbing verification. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural calls as the principal test engineer on a Java billing platform: JUnit 4 migration, midnight flakiness, brittle mocks, H2 dialect lies, slow Spring contexts, test duplication, opaque assertions and silent stubs. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "JUnit 5 User Guide",
+      "url": "https://junit.org/junit5/docs/current/user-guide/",
+      "note": "Platform, Jupiter, parameterized tests and Extensions"
+    },
+    {
+      "label": "Mockito Core Javadoc",
+      "url": "https://javadoc.io/doc/org.mockito/mockito-core/latest/org/mockito/Mockito.html",
+      "note": "mock, spy, strict stubbing, ArgumentCaptor and BDDMockito"
+    },
+    {
+      "label": "AssertJ Core Documentation",
+      "url": "https://assertj.github.io/doc/",
+      "note": "fluent assertions, extracting, recursive comparison and SoftAssertions"
+    },
+    {
+      "label": "Testcontainers for Java",
+      "url": "https://java.testcontainers.org/",
+      "note": "ephemeral Docker databases and JUnit 5 integration"
+    },
+    {
+      "label": "Spring Boot Testing Reference",
+      "url": "https://docs.spring.io/spring-boot/reference/testing/index.html",
+      "note": "@WebMvcTest, @DataJpaTest, TestContext caching and @ServiceConnection"
+    }
+  ]
+}

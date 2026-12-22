@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "title": "Lead engineer, fixed-income & CLO pricing platform",
+  "subtitle": "Eight architecture and quant-engineering decisions for a deterministic bond, MBS, and structured-credit engine.",
+  "theme": "ember",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the lead engineer rebuilding the pricing, risk, and waterfall platform for an institutional fixed-income desk trading Treasuries, callable corporate bonds, agency MBS, and CLO tranches. End-of-day risk runs feed both trader P&L Explain and trustee settlement reports.",
+      "The legacy codebase suffers from penny discrepancies on settlement dates, conflicting EOD numbers when runs are replayed, mispriced callable bonds, and an MBS book that bled money during a sharp rate rally."
+    ],
+    "role": {
+      "title": "Lead fixed-income systems engineer",
+      "description": "You set the numerical, market-data, and structured-finance invariants that keep pricing accurate, risk honest, and cashflows reconciled."
+    },
+    "goal": "Design a valuation and waterfall platform where every price, hedge ratio, and tranche payout is mathematically sound, reproducible, and exact to the cent."
+  },
+  "questions": [
+    {
+      "id": "precision",
+      "situation": "On coupon settlement day, the legacy Python/Java billing service sums 40,000 individual holder accruals using IEEE 754 double-precision floats and rounds each line. The total disbursed differs from the issuer wire by $14.37, halting trustee settlement.",
+      "prompt": "How do you architect numeric types across the platform?",
+      "options": [
+        {
+          "text": "Use IEEE 754 float64 everywhere and round final reports to 2 decimals to keep math fast",
+          "tempting": "Hardware floats are fast and already used in the risk engine.",
+          "why": "Binary floats cannot represent base-10 decimals like 0.01 or 0.07 exactly, causing cumulative penny drift and failed cash reconciliations.",
+          "trap": true
+        },
+        {
+          "text": "Use BigDecimal/Decimal with explicit rounding and largest-remainder penny reconciliation for cashflows; keep float64 inside iterative curve/OAS solvers",
+          "correct": true,
+          "why": "Separating exact base-10 accounting ledgers from high-speed numerical root-finders and Monte Carlo loops gives both exact settlement reconciliation and fast risk compute."
+        },
+        {
+          "text": "Store all cash amounts in integer dollars and drop cents across all bond accruals",
+          "tempting": "Integers never have floating-point drift.",
+          "why": "Dropping cents violates bond indentures and creates massive errors across thousands of fractional positions."
+        },
+        {
+          "text": "Run the entire Monte Carlo OAS pricer in 50-digit arbitrary-precision Decimal",
+          "tempting": "Maximum precision everywhere sounds safest.",
+          "why": "Software Decimal inside 10,000-path interest-rate simulations is 50x-100x slower and adds zero value where model variance dominates."
+        }
+      ],
+      "takeaway": "Use exact Decimal + penny reconciliation for schedules, invoices, and waterfalls; reserve float64 for iterative numerical solvers."
+    },
+    {
+      "id": "snapshots",
+      "situation": "Risk compliance re-runs yesterday's EOD valuation to audit a $400k P&L swing. The re-run produces a different number because the service fetches 'latest' curves from Redis and computes accrued days from LocalDate.now().",
+      "prompt": "What invariant do you enforce for valuation runs?",
+      "options": [
+        {
+          "text": "Cache the output prices in Redis for 24 hours so re-runs return the cached value",
+          "tempting": "Caching makes re-runs match immediately.",
+          "why": "Caching hides non-determinism; you still cannot recompute risk sensitivities or reproduce the run after a code fix or cache eviction.",
+          "trap": true
+        },
+        {
+          "text": "Require every run to take an explicit valuation date and immutable snapshot ID covering curves, spreads, and holiday calendar versions",
+          "correct": true,
+          "why": "Passing explicit dates and immutable market-data snapshots makes valuation a pure function of (trade, snapshot, code version), guaranteeing deterministic replay."
+        },
+        {
+          "text": "Schedule all EOD batches at 00:01 UTC so LocalDate.now() never flips mid-batch",
+          "tempting": "A fixed cron window avoids midnight rollover bugs.",
+          "why": "It still breaks any historical backtest, intraday replay, or late rerun triggered the next day."
+        },
+        {
+          "text": "Log the live Redis curve values as plain text and ask analysts to type them back in on reruns",
+          "tempting": "Text logs are cheap to add.",
+          "why": "Manual re-entry is slow, error-prone, and fails automated P&L Explain pipelines."
+        }
+      ],
+      "takeaway": "Valuation must be a pure function of explicit dates and immutable market-data snapshots—never hidden wall-clock or mutable latest state."
+    },
+    {
+      "id": "day-count",
+      "situation": "Your team onboards a book of US Treasury notes (ACT/ACT ICMA) alongside corporate bonds (30/360 US) and SOFR floating-rate notes (ACT/360). A developer proposes writing one helper `days / 365.0` to simplify schedule generation.",
+      "prompt": "How should the engine handle day-count and business-day conventions?",
+      "options": [
+        {
+          "text": "Use days / 365.25 as a universal approximation so leap years average out",
+          "tempting": "One formula eliminates dozens of calendar edge cases.",
+          "why": "Even a 1-day or 360-vs-365 mismatch creates thousands of dollars of settlement invoice breaks on institutional ticket sizes.",
+          "trap": true
+        },
+        {
+          "text": "Model day-count convention, holiday calendar, and roll rule (e.g. Modified Following) as first-class fields on each instrument",
+          "correct": true,
+          "why": "Every asset class has legally binding accrual and roll rules; encoding them per instrument guarantees exact invoice and coupon matching with counterparties."
+        },
+        {
+          "text": "Let downstream traders manually type in the accrued interest override on every trade",
+          "tempting": "Traders know their markets best.",
+          "why": "Manual overrides fail at scale, corrupt automated carry/roll-down P&L, and introduce operational risk."
+        },
+        {
+          "text": "Apply 30/360 to all fixed coupons and ACT/365 to all floating coupons regardless of currency or issuer",
+          "tempting": "Two rules cover most bonds.",
+          "why": "USD money-market floaters use ACT/360 (not ACT/365), and US Treasuries use ACT/ACT ICMA (not 30/360)."
+        }
+      ],
+      "takeaway": "Treat day-count conventions, business-day roll rules, and holiday calendars as strict per-instrument contract terms."
+    },
+    {
+      "id": "curve-interp",
+      "situation": "After adding 7y and 10y benchmark swaps to the zero-curve bootstrapper, traders report wildly oscillating forward rates between 6y and 8y—and one negative 6m forward rate in a positive-rate environment—causing swaption pricing to blow up.",
+      "prompt": "What caused the oscillation, and how do you fix the curve engine?",
+      "options": [
+        {
+          "text": "Drop the 7y swap quote from the curve so fewer points reduce wobble",
+          "tempting": "Removing the noisy knot smooths the line immediately.",
+          "why": "Throwing away liquid benchmark quotes causes the curve to misprice market instruments and creates arbitrage.",
+          "trap": true
+        },
+        {
+          "text": "Replace unconstrained polynomial/cubic spline interpolation on zero rates with monotone convex or log-linear discount-factor interpolation, plus a post-bootstrap positive-forward check",
+          "correct": true,
+          "why": "Unconstrained high-order splines overshoot between unevenly spaced tenors and create spurious negative forwards; monotone or log-linear DF interpolation preserves local stability."
+        },
+        {
+          "text": "Clamp any negative forward rate to 0.0% after interpolation without recalibrating discount factors",
+          "tempting": "Clamping stops the pricer crash in one line.",
+          "why": "Ad-hoc clamping breaks repricing of the input par swaps, violating the fundamental bootstrap invariant."
+        },
+        {
+          "text": "Switch from bootstrapping to a flat yield equal to the 10y Treasury rate",
+          "tempting": "A flat curve always has positive constant forwards.",
+          "why": "A flat curve destroys curve shape and misprices every short and intermediate maturity in the book."
+        }
+      ],
+      "takeaway": "Use shape-preserving or log-linear discount-factor interpolation and assert exact input-instrument repricing after every bootstrap."
+    },
+    {
+      "id": "callable-spread",
+      "situation": "Credit analysts screen two 5-year 6% corporate bonds from the same issuer: Bond A (bullet) has a Z-spread of 123 bp; Bond B (callable at par in 2 years) has a Z-spread of 166 bp. The desk wants to automate a 'buy cheapest Z-spread' signal.",
+      "prompt": "How should you rank relative credit value between bullet and callable bonds?",
+      "options": [
+        {
+          "text": "Buy Bond B because its 166 bp Z-spread pays 43 bp more credit spread than Bond A",
+          "tempting": "Higher Z-spread looks like free yield from the same issuer.",
+          "why": "Z-spread ignores embedded options: the extra 43 bp compensates for the call option the investor sold to the issuer, not cheaper credit.",
+          "trap": true
+        },
+        {
+          "text": "Rank bonds by Option-Adjusted Spread (OAS) computed on a calibrated interest-rate tree or Monte Carlo model",
+          "correct": true,
+          "why": "OAS strips out the embedded call option cost (Z-spread = OAS + Option Cost), putting callable and bullet bonds on an apples-to-apples credit basis."
+        },
+        {
+          "text": "Compare both bonds by Yield to Maturity (YTM) instead of any spread metric",
+          "tempting": "YTM is universal and fast to compute.",
+          "why": "YTM also ignores the call option and ignores the shape of the Treasury spot curve."
+        },
+        {
+          "text": "Subtract the bond's Macaulay Duration from its Z-spread to normalize for callability",
+          "tempting": "Duration scales risk across bonds.",
+          "why": "Duration measures rate sensitivity, not option value; subtracting years from basis points is dimensionally meaningless."
+        }
+      ],
+      "takeaway": "Use Z-spread for option-free bonds and OAS whenever embedded call, put, or prepayment options exist."
+    },
+    {
+      "id": "curve-twist",
+      "situation": "A barbell portfolio (50% 2-year notes, 50% 10-year notes) is duration-hedged to zero net DV01 using 5-year Treasury futures. Overnight the yield curve steepens sharply (2y -25 bp, 5y unchanged, 10y +30 bp) and the 'hedged' book suffers a large unexpected loss.",
+      "prompt": "What risk metric should replace single-number DV01 hedging?",
+      "options": [
+        {
+          "text": "Increase the 5-year futures hedge ratio by 20% to add a safety buffer",
+          "tempting": "More hedge size feels safer after a loss.",
+          "why": "Over-hedging at the 5-year belly creates directional parallel-shift risk while still failing to hedge 2y and 10y twist exposure.",
+          "trap": true
+        },
+        {
+          "text": "Decompose portfolio risk into Key Rate Durations (partial DV01s across 2y, 5y, 10y, 30y nodes) and hedge each bucket separately",
+          "correct": true,
+          "why": "Single-number DV01 assumes parallel curve shifts; KRDs expose non-parallel steepener, flattener, and butterfly exposures so hedges match tenor buckets."
+        },
+        {
+          "text": "Switch from Modified Duration to Macaulay Duration for the 5-year hedge calculation",
+          "tempting": "Macaulay Duration is the original textbook measure.",
+          "why": "Macaulay and Modified Duration differ only by a (1 + y/f) scalar and both assume purely parallel yield shifts."
+        },
+        {
+          "text": "Recompute DV01 using a 10 bp bump instead of a 1 bp bump",
+          "tempting": "Larger bumps capture bigger market moves.",
+          "why": "A larger parallel bump still misses non-parallel twists where front and back rates move in opposite directions."
+        }
+      ],
+      "takeaway": "Parallel DV01 hides curve-twist risk; use Key Rate Durations (partial DV01s) to hedge non-parallel moves."
+    },
+    {
+      "id": "mbs-convexity",
+      "situation": "Your agency MBS desk holds 30-year 5.5% pass-through pools hedged with Treasury futures based on static duration. After a 100 bp rate rally, prepayment speeds surge from 150 PSA to 350 PSA: the MBS gains far less than the futures hedge loses.",
+      "prompt": "How do you upgrade the MBS risk engine to capture this behavior?",
+      "options": [
+        {
+          "text": "Lock the prepayment assumption at 150 PSA across all yield scenarios so duration stays stable",
+          "tempting": "Holding cashflows fixed prevents noisy hedge swings.",
+          "why": "Fixed-cashflow duration ignores homeowner refinancing and completely misses MBS negative convexity and contraction risk.",
+          "trap": true
+        },
+        {
+          "text": "Couple an interest-rate-sensitive prepayment model to effective duration and effective convexity, and monitor delta/gamma hedge rebalancing",
+          "correct": true,
+          "why": "Because homeowners hold a prepayment call option, MBS cashflows shorten in rallies and extend in sell-offs; effective duration/convexity re-runs the prepayment model under shifted rates."
+        },
+        {
+          "text": "Value the MBS using Modified Duration and analytical bond convexity formulas",
+          "tempting": "Analytical formulas are closed-form and instantaneous.",
+          "why": "Closed-form Modified Duration and convexity assume fixed cashflows and always report positive convexity for a negative-convexity security."
+        },
+        {
+          "text": "Replace Treasury futures with longer-maturity 30-year zero-coupon bonds to double duration",
+          "tempting": "Long zeros have high positive convexity.",
+          "why": "Blindly doubling duration creates massive directional mismatch; convexity hedging requires matching both effective duration and effective convexity (or options)."
+        }
+      ],
+      "takeaway": "MBS exhibits negative convexity because prepayments accelerate as rates fall; always use effective duration/convexity with dynamic prepayment speeds."
+    },
+    {
+      "id": "clo-waterfall",
+      "situation": "During a credit downturn, $12M of loans default in a $100M CLO, pushing the Senior Overcollateralization (OC) ratio from 142.86% down to 125.71% against a 128.00% trigger. A junior developer's waterfall script pays AAA interest, then BBB interest, and only checks the OC test right before paying Equity.",
+      "prompt": "What is wrong with that waterfall ordering, and how must you enforce it?",
+      "options": [
+        {
+          "text": "Leave BBB interest ahead of the Senior OC test so mezzanine ratings stay intact",
+          "tempting": "Paying BBB prevents a mezzanine interest deferral.",
+          "why": "Senior OC triggers exist specifically to trap interest before junior tranches (BBB and Equity) are paid, protecting AAA principal first.",
+          "trap": true
+        },
+        {
+          "text": "Evaluate Senior OC/IC coverage tests immediately after Senior fees and AAA interest, diverting remaining interest sequentially to turbo-amortize AAA until cured before any BBB or Equity cash payout",
+          "correct": true,
+          "why": "Indenture priority enforces coverage tests strictly below the tranche they protect; breaching Senior OC diverts cash away from BBB (which defers/PIKs) and Equity to de-lever AAA."
+        },
+        {
+          "text": "Switch the CLO from sequential to pro-rata amortization during the breach so all tranches share cash fairly",
+          "tempting": "Pro-rata feels balanced across investors.",
+          "why": "Pro-rata payments leak credit enhancement to junior tranches right when senior notes need maximum subordination."
+        },
+        {
+          "text": "Include defaulted loans at 100% of original face value in the OC numerator until liquidation finishes",
+          "tempting": "Final recovery is not yet known.",
+          "why": "CLO indentures haircut defaulted assets (typically to the lower of market value or rating-agency recovery) so OC tests trigger early while excess spread still exists."
+        }
+      ],
+      "takeaway": "Enforce OC/IC coverage tests strictly in indenture priority order using haircutted collateral par, diverting cash sequentially to cure senior breaches."
+    }
+  ],
+  "summary": {
+    "heading": "A deterministic fixed-income platform, in eight decisions",
+    "closing": [
+      "You separated exact Decimal cashflow ledgers from float64 numerical solvers, bound every pricing run to explicit dates and immutable market snapshots, modeled day-count and roll rules per instrument, and stabilized bootstrapped curves against oscillating forwards.",
+      "On the risk and structured-credit side, you replaced misleading Z-spreads with OAS on callables, moved from parallel DV01 to Key Rate Durations, captured MBS negative convexity with dynamic effective risk measures, and enforced CLO OC/IC waterfall diversion strictly in indenture priority."
+    ],
+    "takeaways": [
+      "Use Decimal + largest-remainder penny reconciliation for cashflows; keep float64 inside iterative solvers.",
+      "Valuation must be a pure function of explicit valuation date and immutable market snapshots.",
+      "Encode day-count conventions (ACT/ACT, ACT/360, 30/360) and Modified Following rolls per instrument.",
+      "Bootstrap curves with log-linear DF or monotone interpolation and verify exact repricing of inputs.",
+      "Compare callable or prepayable bonds on OAS rather than Z-spread or YTM.",
+      "Hedge curve twists with Key Rate Durations and MBS negative convexity with dynamic effective risk.",
+      "Execute CLO OC/IC coverage tests immediately below the protected tranche using haircutted default par."
+    ]
+  }
+}

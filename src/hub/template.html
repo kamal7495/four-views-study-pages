@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Study Views">
+<meta name="theme-color" content="#F3F3F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111215" media="(prefers-color-scheme: dark)">
 <title>Study Views Library</title>
 <meta name="description" content="Nine study pages and a spaced-repetition review of every quiz and debug question.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -166,7 +173,14 @@ footer p{max-width:70ch}
 
   <footer>
     <p><strong>How review works.</strong> With <em>Recall first</em> on, the options stay hidden until you have answered in your head, which tests recall rather than recognition. Each question carries a memory state (stability and difficulty) and is scheduled by FSRS-6 with its published default weights, so the next review lands when your chance of recalling it is expected to fall to the target (90% unless you change it). A right answer you marked Not sure is graded Hard and earns a shorter gap; a wrong answer is graded Again, due tomorrow, and asked once more at the end of today's session. The library does not fit your personal weights, which FSRS does with several hundred reviews, so the Model check line compares what the scheduler expected with what you actually recalled. A question whose stability is 14 days or more counts as mastered; the retention figure counts only first tries on cards with a stability of 21 days or more. The retention figure counts only first tries on cards that had reached the 30-day box. A <em>closed-book audit</em> takes eight cards from one subject that you last answered 30+ days ago, asks you to write an answer before showing the options, and records the score without changing your schedule. Sessions are ordered so neighbouring questions differ in subject and type, which practises telling topics apart. Each day offers at most 8 new questions and about 25 minutes of review: when the questions due would take longer than that, new ones pause until you have caught up, and a session is sized to the minutes you have left (the time per question is learned from your own pace). <em>Recall first</em> is on by default; turn it off if you want to see the options at once. <em>Free recall</em> goes further: you write the answer with no options, then see the real one and grade yourself as had it, partly or missed. Had it moves the question up a box, partly keeps its box, missed sends it back, and the library compares what you can produce with what you can only recognise. The Habit line counts the days you studied in the last 28 (Sundays off) against the report's 80% target. The Review time line shows how long your reviews take against the 25-minute limit. After a correct answer, <em>Too easy: suspend</em> takes a trivial card out of your reviews (it stays under Suspended cards, where you can restore it). <em>This week's focus</em> follows the report's weekly rhythm for one subject at a time: acquire and trace, closed-book build, mixed scenarios, edge cases, a transfer audit, then a synthesis note, with Sunday off. Once a month the library asks for a closed-book audit, in two sizes: a 30-minute <em>Transfer audit</em> (sketch the subject, diagnose two failures you have seen least, write an invariant, all with nothing open) or the shorter eight-card version, and under <em>Write your own cards</em> you can turn what you missed or learned into up to six questions a day, which come back in free-recall style starting tomorrow.</p>
-    <p><span id="sync-note">Progress is saved in this browser only.</span> <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span></p>
+    <p><span id="sync-note">Progress is saved in this browser only.</span> <span id="offline-note"></span></p>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="export-btn">Export progress</button>
+      <button class="btn" id="import-btn">Import progress</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <span class="confirm" id="reset-area"><button class="btn" id="reset">Reset progress</button></span>
+      <span class="hint" id="backup-msg" aria-live="polite"></span>
+    </div>
   </footer>
 </div>
 
@@ -248,7 +262,40 @@ function mergeStats(a,b){var o=normStats(a);b=normStats(b);Object.keys(o).forEac
 /* ---------- account sync (artifact only): a private copy under data/users/<id>/review ---------- */
 var R={ref:null,writing:false,pending:false};
 function note(t){var n=document.getElementById('sync-note');if(n)n.textContent=t;}
-function save(){saveLocal();push();}
+function statePayload(){return {v:2,cards:ST.cards,filter:ST.filter||null,stats:ST.stats,audits:ST.audits,day:ST.day,days:ST.days,first:ST.first||0,mine:ST.mine,mineDel:ST.mineDel,susp:ST.susp,hist:ST.hist,week:ST.week,weeks:ST.weeks,b2:ST.b2,transfers:ST.transfers,recall:ST.recall,free:ST.free,ret:ST.ret,cue:ST.cue,avg:ST.avg};}
+function notifyNative(){try{if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.studySync){window.webkit.messageHandlers.studySync.postMessage(JSON.stringify(statePayload()));}}catch(e){}}
+function save(){saveLocal();notifyNative();push();}
+function mergeState(remote){
+  if(!remote||typeof remote!=='object')return false;
+  var rc=remote.cards||{},changed=false;
+  Object.keys(rc).forEach(function(k){var w=better(ST.cards[k],rc[k]);if(w!==ST.cards[k]){ST.cards[k]=w;changed=true;}});
+  if(!ST.filter&&remote.filter){ST.filter=remote.filter;changed=true;}
+  var au0=JSON.stringify(ST.audits);ST.audits=mergeAudits(ST.audits,remote.audits);if(JSON.stringify(ST.audits)!==au0)changed=true;
+  var ms0=JSON.stringify(ST.stats);ST.stats=mergeStats(ST.stats,remote.stats);if(JSON.stringify(ST.stats)!==ms0)changed=true;
+  var dy0=JSON.stringify(ST.day);ST.day=mergeDay(ST.day,remote.day);if(JSON.stringify(ST.day)!==dy0)changed=true;
+  var m0=JSON.stringify([ST.days,ST.first,ST.mine,ST.mineDel]);
+  ST.days=normDays(ST.days.concat(remote.days||[]));ST.first=[ST.first,+remote.first||0].filter(Boolean).sort(function(a,b){return a-b;})[0]||0;
+  ST.mine=normMine(ST.mine.concat(remote.mine||[]));ST.mineDel=Array.from(new Set(ST.mineDel.concat(remote.mineDel||[]))).slice(-300);
+  if(JSON.stringify([ST.days,ST.first,ST.mine,ST.mineDel])!==m0)changed=true;
+  var w0=JSON.stringify([ST.susp,ST.hist,ST.week,ST.weeks,ST.b2,ST.transfers]);
+  var rs=normSusp(remote.susp);Object.keys(rs).forEach(function(k){ST.susp[k]=newer(ST.susp[k],rs[k]);});
+  var rh=normHist(remote.hist);Object.keys(rh).forEach(function(k){ST.hist[k]=Math.max(ST.hist[k]||0,rh[k]);});ST.hist=normHist(ST.hist);
+  ST.week=newer(ST.week,normWeek(remote.week));
+  var rw=normWeeks(remote.weeks);Object.keys(rw).forEach(function(k){ST.weeks[k]=newer(ST.weeks[k],rw[k]);});ST.weeks=normWeeks(ST.weeks);
+  ST.b2=normDays(ST.b2.concat(remote.b2||[]));
+  ST.transfers=normTransfers(ST.transfers.concat(remote.transfers||[]));
+  if(JSON.stringify([ST.susp,ST.hist,ST.week,ST.weeks,ST.b2,ST.transfers])!==w0)changed=true;
+  return changed;
+}
+window.__studyImport=function(raw){
+  try{
+    var obj=typeof raw==='string'?JSON.parse(raw):raw;
+    mergeState(obj);saveLocal();
+    if(!S)renderHome();
+    note('Progress synced via Study Views app storage.');
+    return true;
+  }catch(e){return false;}
+};
 function push(){
   if(!R.ref)return;
   if(R.writing){R.pending=true;return;}
@@ -738,6 +785,37 @@ $('#mine-add').addEventListener('click',function(){
   $('#mine-q').value='';$('#mine-a').value='';msg.textContent='Added. It first comes back tomorrow.';renderHome();
 });
 $('#mine-list').addEventListener('click',function(e){var b=e.target.closest('[data-del]');if(!b)return;var id=b.getAttribute('data-del');if(ST.mineDel.indexOf(id)<0)ST.mineDel.push(id);save();renderHome();});
+
+/* ---------- backup export / import & offline SW ---------- */
+$('#export-btn').addEventListener('click',function(){
+  var d=new Date(),stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  var blob=new Blob([JSON.stringify(statePayload(),null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='study-views-progress-'+stamp+'.json';
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+  $('#backup-msg').textContent='Exported '+Object.keys(ST.cards).length+' card records.';
+});
+$('#import-btn').addEventListener('click',function(){$('#import-file').value='';$('#import-file').click();});
+$('#import-file').addEventListener('change',function(e){
+  var f=e.target.files&&e.target.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var obj=JSON.parse(r.result);
+      if(!obj||typeof obj!=='object'||typeof obj.cards!=='object')throw new Error('Not a Study Views progress file.');
+      mergeState(obj);save();renderHome();
+      $('#backup-msg').textContent='Imported and merged '+Object.keys(obj.cards).length+' card records.';
+    }catch(err){$('#backup-msg').textContent='Could not import: '+err.message;}
+  };
+  r.readAsText(f);
+});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('./sw.js').then(function(reg){
+      var on=$('#offline-note');
+      if(on)on.textContent='Offline cache active ('+D.subjects.length+' subjects).';
+    }).catch(function(){});
+  });
+}
 
 /* ---------- reset ---------- */
 $('#reset-area').addEventListener('click',function(e){

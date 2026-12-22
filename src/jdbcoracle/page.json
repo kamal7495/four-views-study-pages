@@ -1,0 +1,102 @@
+{
+  "name": "JDBC and Oracle SQL",
+  "slug": "jdbc-and-oracle-sql",
+  "sub": "Java database access and Oracle SQL internals for backend engineers: pooled DataSource lifecycles, bind variables and Shared Pool parsing, array DML batching, fetchSize tuning, Oracle MVCC and ORA-01555, ROWNUM vs FETCH FIRST, analytic functions, MERGE, hierarchical queries, NULL quirks, real execution plans via DBMS_XPLAN, and PL/SQL REF CURSOR and LOB handling. Twelve concepts, a ten-step worked walkthrough with illustrative terminal output, an end-to-end execution flow, an architecture scenario quiz, 20 quiz questions, and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#B91C1C; --on-accent:#FFFFFF; --tint:#FDE6E6; --tag:#911414;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#F87E7E; --on-accent:#300505; --tint:#3E1515; --tag:#FAA5A5;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts spanning the Java JDBC client and Oracle SQL engine: pooled lifecycles, bind variables, batching, fetchSize tuning, MVCC transactions, pagination, window functions, MERGE, hierarchies, NULL semantics, DBMS_XPLAN diagnostics, and PL/SQL cursors and LOBs. Each includes an analogy, an Instead-of and Try comparison, and an interview takeaway.",
+    "build": "Walk through ten progressive Java and Oracle SQL steps — predicting each outcome before inspecting the illustrative terminal output: HikariCP/UCP setup, bind-variable cursor reuse, chunked array DML batching, fetchSize round-trip tuning, multi-statement transactions with savepoints, pagination, analytic functions, MERGE and trees, DBMS_XPLAN.DISPLAY_CURSOR diagnostics, and PL/SQL REF CURSOR plus streaming CLOBs.",
+    "quiz": "Twenty questions on JDBC pooling, Oracle parsing, batching, fetchSize, MVCC, pagination, window functions, MERGE, NULL traps, execution plans, and PL/SQL cursors. Pick an answer to see the reasoning.",
+    "debug": "Ten production failures grounded in real Oracle and JDBC incidents: ORA-01000 cursor leaks, Shared Pool hard-parse storms, slow exports from fetchSize=10, partial commits, ORA-01555 snapshot too old, scrambled ROWNUM top-N queries, empty NOT IN results, index-disabling implicit casts, ORA-30926 unstable MERGE rows, and Oracle batch -2 update counts."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to build, tune, and debug production Java services on Oracle.",
+    "Solid foundation. Review the concepts behind any questions you missed.",
+    "Revisit Learn and the Build walkthrough, then try the quiz again."
+  ],
+  "ranks": [
+    "Oracle & JDBC lead",
+    "Senior engineer",
+    "Backend engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One transactional order batch traveling from Java service code through HikariCP/UCP, Oracle's Shared Pool, MVCC undo segments, fetchSize streaming, array DML batching, and LGWR commit. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight production engineering decisions as lead engineer for a Java settlement platform backed by Oracle Database: Shared Pool contention, cursor leaks, fetchSize, batching, ORA-01555, pagination, plan regressions, and PL/SQL LOBs. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "Oracle JDBC Developer's Guide",
+      "url": "https://docs.oracle.com/en/database/oracle/oracle-database/23/jjdbc/",
+      "note": "ojdbc driver, batching, fetchSize, REF CURSOR, LOBs"
+    },
+    {
+      "label": "Oracle Database SQL Language Reference",
+      "url": "https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/",
+      "note": "ROWNUM, FETCH FIRST, analytic functions, MERGE, CTEs"
+    },
+    {
+      "label": "Oracle Concepts: Data Concurrency and Consistency",
+      "url": "https://docs.oracle.com/en/database/oracle/oracle-database/23/cncpt/data-concurrency-and-consistency.html",
+      "note": "MVCC, undo segments, READ COMMITTED, row locks"
+    },
+    {
+      "label": "HikariCP Wiki: About Pool Sizing",
+      "url": "https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing",
+      "note": "right-sizing JDBC connection pools for CPU cores"
+    }
+  ]
+}

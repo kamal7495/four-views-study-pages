@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: 10,000 virtual threads each sleep 100 ms while bounded by a Semaphore(50) on an 8-core machine. Roughly how many OS carrier threads exist, and how long does the batch take?",
+    "a": "About 8 carrier threads (matching available processors), while the Semaphore limits concurrency to 50 at a time: 10,000 / 50 = 200 waves x 100 ms ≈ 20 seconds total—or ~0.15 s without the Semaphore if downstream had no limit."
+  },
+  "1": {
+    "q": "Predict: 16 virtual threads on an 8-core box enter a synchronized block that sleeps 200 ms, versus entering a ReentrantLock that sleeps 200 ms. How many waves does each run take?",
+    "a": "With synchronized in Java 21, each blocking call pins one of the 8 carrier threads, so 16 tasks take 2 sequential waves (~400 ms) and emit pinned-thread stack traces. With ReentrantLock, virtual threads unmount cleanly and all 16 finish in 1 wave (~200 ms)."
+  },
+  "2": {
+    "q": "Predict: StructuredTaskScope.ShutdownOnFailure forks two tasks—pricing (500 ms) and inventory (fails at 40 ms). When does scope.join() return, and what happens to the pricing task?",
+    "a": "scope.join() returns shortly after 40 ms: ShutdownOnFailure immediately interrupts the sibling pricing virtual thread so it does not keep running for 500 ms as an orphan, and throwIfFailed() rethrows the inventory failure."
+  },
+  "3": {
+    "q": "Predict: Inside ScopedValue.where(TENANT, \"acme\"), a child task is forked via StructuredTaskScope, and after the run() lambda returns the caller checks TENANT.isBound(). What do the child and post-exit caller see?",
+    "a": "The child virtual thread inherits TENANT = \"acme\" without copying mutable maps, and once the run() block exits TENANT.isBound() is false automatically—no finally { remove(); } needed."
+  },
+  "4": {
+    "q": "Predict: An exhaustive switch over sealed interface PaymentEvent handles Card(amount) when amount > 10_000, Card(amount), Refund, and case null. What happens if you later add a new permitted subtype Crypto and recompile?",
+    "a": "Compilation fails immediately because the switch has no default branch and is no longer exhaustive over the sealed hierarchy—turning a silent runtime miss into a compile-time error."
+  },
+  "5": {
+    "q": "Predict: A nested record pattern case Envelope(String id, Box(Order(var sku, int qty))) when qty > 0 matches an Envelope wrapping a Box<Order>. How many explicit casts or getter calls are required?",
+    "a": "Zero casts and zero explicit getter calls: the compiler verifies the record components structurally, infers sku as String, and binds id, sku, and qty directly in scope."
+  },
+  "6": {
+    "q": "Predict: You call SequencedMap.putFirst(\"k2\", 20) on a LinkedHashMap containing [k1=1, k2=2, k3=3], then iterate map.reversed(). What order is printed, and does reversed() copy the map?",
+    "a": "putFirst repositions k2 to the front giving [k2=20, k1=1, k3=3]; map.reversed() returns a live view without copying, so iterating it yields [k3=3, k1=1, k2=20]."
+  },
+  "7": {
+    "q": "Predict: On a Windows machine whose OS encoding is windows-1252, what do Charset.defaultCharset() and System.getProperty(\"native.encoding\") return under Java 21 with default flags?",
+    "a": "Charset.defaultCharset() returns UTF-8 (JEP 400 since Java 18), while native.encoding still reports windows-1252. Meanwhile SimpleFileServer serves GET and HEAD for static files and rejects POST with 405/501."
+  },
+  "8": {
+    "q": "Predict: In the KEM API, the sender encapsulates with the receiver's public key and sends only the encapsulation bytes; in FFM, a MemorySegment is accessed after its confined Arena closes. What happens in each?",
+    "a": "The receiver calls decapsulate(encapsulation) with its private key to derive the exact same SecretKey without transmitting it; accessing a MemorySegment after Arena.close() throws IllegalStateException deterministically instead of corrupting memory."
+  },
+  "9": {
+    "q": "Predict: You upgrade a Java 17 service to Java 21 and run its test suite. What happens to a test asserting DateTimeFormatter.ofLocalizedTime(SHORT) equals \"2:30 PM\" and a legacy Thread.stop() call?",
+    "a": "The time string fails equality because JDK 20+ CLDR puts a narrow no-break space (\\u202F) before PM instead of an ASCII space, and Thread.stop() now throws UnsupportedOperationException unconditionally."
+  }
+}

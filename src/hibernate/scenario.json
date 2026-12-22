@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "title": "Principal engineer, order-fulfillment JPA service",
+  "subtitle": "Eight architecture and debugging decisions that decide whether a Hibernate backend survives peak load.",
+  "theme": "sunrise",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the principal engineer for a Spring Boot and Hibernate 6 order-fulfillment service backed by PostgreSQL. The service handles checkout reservations, customer order history, admin dashboards and nightly catalog imports.",
+      "Recent traffic growth exposed severe latency spikes, HikariCP pool timeouts, nightly import OOM crashes, flash-sale reservation failures and mysterious missing rows after refactors."
+    ],
+    "role": {
+      "title": "You are the principal backend engineer",
+      "description": "You set JPA mapping standards, query patterns, locking rules and transaction boundaries for all teams sharing this service."
+    },
+    "goal": "Keep SQL predictable and bounded: eliminate N+1 and in-memory pagination, release database connections promptly, choose the right locking and ID strategies and catch regressions automatically."
+  },
+  "questions": [
+    {
+      "id": "n-plus-one-paging",
+      "situation": "The GET /orders?page=0&size=20 endpoint runs 21 SQL queries per request because each order's lazy lines collection is touched while building the response. A developer proposes adding LEFT JOIN FETCH o.lines directly to the Pageable JPQL query.",
+      "prompt": "How do you fix the N+1 without breaking pagination?",
+      "options": [
+        {
+          "text": "Approve LEFT JOIN FETCH o.lines on the Pageable query so Hibernate fetches everything in one SQL statement",
+          "tempting": "One query looks cleaner than two.",
+          "why": "Combining collection JOIN FETCH with Pageable forces Hibernate to drop SQL LIMIT/OFFSET, load the entire result set into heap and paginate in memory (HHH90003004).",
+          "trap": true
+        },
+        {
+          "text": "Change @OneToMany on Order.lines to FetchType.EAGER so JPA always loads lines automatically",
+          "tempting": "EAGER removes lazy loading everywhere.",
+          "why": "EAGER breaks every other query that does not need lines, causes Cartesian products on multiple collections and still does not solve collection pagination.",
+          "trap": false
+        },
+        {
+          "text": "Run a two-step query: paginate order IDs first, then JOIN FETCH o.lines WHERE o.id IN (:ids)",
+          "correct": true,
+          "why": "Step 1 pushes LIMIT/OFFSET cleanly into PostgreSQL on the orders table; step 2 fetches only the 20 orders and their lines in one bounded join (2 total queries)."
+        },
+        {
+          "text": "Raise the HikariCP pool size to 200 connections so the 21 queries finish in parallel",
+          "tempting": "More connections relieve contention quickly.",
+          "why": "A single request runs its 21 queries sequentially on one connection anyway, and oversized pools thrash PostgreSQL CPU and memory."
+        }
+      ],
+      "takeaway": "Never combine collection JOIN FETCH with SQL pagination; paginate IDs first, then fetch the slice."
+    },
+    {
+      "id": "osiv-pool-starvation",
+      "situation": "During a payment gateway slowdown (each HTTP call takes 4 seconds), HikariCP logs 'Connection is not available, request timed out after 30000ms' even though PostgreSQL CPU is below 10%. Spring Boot's default spring.jpa.open-in-view=true is still enabled.",
+      "prompt": "What is the right architectural fix?",
+      "options": [
+        {
+          "text": "Disable spring.jpa.open-in-view, move external HTTP calls outside @Transactional and return DTOs from services",
+          "correct": true,
+          "why": "With OSIV on, Hibernate holds a JDBC connection open for the entire HTTP request—including slow external calls and view serialization. Turning OSIV off scopes connections strictly to short transactions."
+        },
+        {
+          "text": "Keep OSIV enabled and triple maximum-pool-size from 20 to 60 so slow requests have spare connections",
+          "tempting": "Zero code changes and no LazyInitializationException risk.",
+          "why": "If downstream latency spikes again, 60 connections still saturate rapidly and you still mask accidental N+1 queries during JSON serialization.",
+          "trap": true
+        },
+        {
+          "text": "Increase connection-timeout from 30 seconds to 120 seconds so requests wait patiently for a free slot",
+          "tempting": "Longer waits reduce immediate timeout exceptions.",
+          "why": "Longer timeouts pile up Tomcat worker threads behind a clogged pool and turn a partial slowdown into a full service outage."
+        },
+        {
+          "text": "Switch the database isolation level to READ UNCOMMITTED so PostgreSQL releases connections faster",
+          "tempting": "Lower isolation sounds lighter on the database.",
+          "why": "Connection checkout duration is caused by the open Hibernate Session spanning the HTTP call, not by PostgreSQL lock duration—and PostgreSQL treats READ UNCOMMITTED as READ COMMITTED."
+        }
+      ],
+      "takeaway": "Disable Open Session in View so database connections are held only for the duration of a short transaction."
+    },
+    {
+      "id": "read-heavy-dashboard",
+      "situation": "The operations dashboard displays 5,000 recent orders (order number, customer email, status, total). It currently loads full Order and Customer entities in a default @Transactional method, triggering heavy GC pauses and transferring 30 unused columns per row.",
+      "prompt": "How should you redesign this read path?",
+      "options": [
+        {
+          "text": "Add @BatchSize(size = 50) on Customer so Hibernate loads customer entities in fewer round-trips",
+          "tempting": "Batching trims query counts easily.",
+          "why": "You still transfer all 30 unused columns, hydrate 5,000 full entity pairs and keep dirty-checking snapshots in the Persistence Context.",
+          "trap": true
+        },
+        {
+          "text": "Use a JPQL DTO constructor projection returning a Java record inside @Transactional(readOnly = true)",
+          "correct": true,
+          "why": "DTO projections select only the 4 needed columns and skip entity hydration entirely; readOnly = true sets FlushMode.MANUAL and avoids dirty-checking snapshots."
+        },
+        {
+          "text": "Call entityManager.detach() on every Order after loading it so Hibernate frees memory during the loop",
+          "tempting": "Detaching avoids dirty-check work at commit.",
+          "why": "Detaching happens after Hibernate already fetched all 30 columns and built the entity graphs and snapshots; projections avoid that cost up front."
+        },
+        {
+          "text": "Enable the Hibernate second-level cache on the Order entity so repeated dashboard loads skip SQL",
+          "tempting": "Caching makes read endpoints fast.",
+          "why": "Orders change constantly and the dashboard queries wide ranges; L2 entity caching creates invalidation churn and still caches full entities."
+        }
+      ],
+      "takeaway": "Use DTO projections with readOnly = true for read-only views; load entities only when you plan to mutate them."
+    },
+    {
+      "id": "slow-bulk-import",
+      "situation": "A nightly job imports 50,000 PriceUpdate entities inside one transaction. You already configured hibernate.jdbc.batch_size=50 and order_inserts=true, yet logs show 50,000 individual INSERTs and the JVM hits OutOfMemoryError near row 40,000.",
+      "prompt": "What combination of changes fixes both the throughput and the memory leak?",
+      "options": [
+        {
+          "text": "Increase hibernate.jdbc.batch_size from 50 to 5000 and add -Xmx8g to the container",
+          "tempting": "Larger batches and more heap sound faster.",
+          "why": "Batch size is completely ignored while using IDENTITY, and adding heap only postpones the OOM as import volume grows.",
+          "trap": true
+        },
+        {
+          "text": "Switch ID generation from IDENTITY to SEQUENCE with allocationSize=50 and call flush() + clear() every 50 rows",
+          "correct": true,
+          "why": "IDENTITY forces an immediate INSERT to obtain each primary key, disabling JDBC batching. SEQUENCE pooling enables 50-row JDBC batches, and periodic flush()+clear() bounds Persistence Context heap usage."
+        },
+        {
+          "text": "Wrap each individual entity insert in its own @Transactional(REQUIRES_NEW) method so memory clears automatically",
+          "tempting": "Closing each transaction frees the session.",
+          "why": "50,000 separate transactions force 50,000 WAL commits and destroy both batching and atomicity."
+        },
+        {
+          "text": "Replace em.persist() with em.merge() because merge() handles bulk upserts in a single JDBC batch",
+          "tempting": "merge() feels more general-purpose.",
+          "why": "em.merge() triggers an extra SELECT before every insert when an ID is present and still accumulates every managed copy in the Persistence Context."
+        }
+      ],
+      "takeaway": "True JPA batching requires SEQUENCE (not IDENTITY) plus periodic flush() and clear() to bound heap."
+    },
+    {
+      "id": "flash-sale-contention",
+      "situation": "During a 2-minute flash sale, 300 users reserve the same limited-edition SKU simultaneously. InventoryItem uses @Version optimistic locking with 3 retries, but 45% of checkouts still fail with OptimisticLockException while PostgreSQL does mostly wasted rollback work.",
+      "prompt": "How should you control concurrency on this hot row?",
+      "options": [
+        {
+          "text": "Remove @Version from InventoryItem so concurrent decrements do not conflict with each other",
+          "tempting": "Removing the check eliminates OptimisticLockException.",
+          "why": "Without concurrency control, concurrent transactions overwrite each other's stock count and oversell inventory."
+        },
+        {
+          "text": "Bump the application retry limit from 3 to 50 attempts with no backoff",
+          "tempting": "More retries eventually let everyone through.",
+          "why": "Under extreme hot-row contention, 300 threads retrying in a tight loop create a retry storm that amplifies database load and latency.",
+          "trap": true
+        },
+        {
+          "text": "Use LockModeType.PESSIMISTIC_WRITE (SELECT ... FOR UPDATE) with a lock timeout—or an atomic conditional UPDATE",
+          "correct": true,
+          "why": "Pessimistic locking serializes writers cleanly on the hot row in PostgreSQL without rollback thrashing, and an atomic UPDATE ... WHERE qty >= :req avoids even holding a long lock."
+        },
+        {
+          "text": "Move the transaction isolation level to SERIALIZABLE so PostgreSQL prevents all conflicts without retries",
+          "tempting": "SERIALIZABLE is the strongest guarantee.",
+          "why": "SERIALIZABLE aborts conflicting transactions with serialization failures (SQLSTATE 40001) that still require retries—often more than @Version."
+        }
+      ],
+      "takeaway": "Use @Version optimistic locking for low contention; use PESSIMISTIC_WRITE or atomic SQL updates for hot contended rows."
+    },
+    {
+      "id": "bidirectional-fk-null",
+      "situation": "An Order has @OneToMany(mappedBy = \"order\", cascade = CascadeType.ALL) List<OrderLine> lines, and OrderLine has @ManyToOne @JoinColumn(name = \"order_id\") Order order. A new endpoint calls order.getLines().add(line) and saves order, but PostgreSQL rejects the INSERT with 'null value in column order_id violates not-null constraint'.",
+      "prompt": "Why is order_id NULL and how do you prevent this bug permanently?",
+      "options": [
+        {
+          "text": "Add an addLine(OrderLine) helper on Order that updates both lines.add(line) and line.setOrder(this)",
+          "correct": true,
+          "why": "Hibernate only reads the owning side (OrderLine.order, which holds @JoinColumn) when writing the foreign key. A helper method guarantees both sides stay synchronized."
+        },
+        {
+          "text": "Remove mappedBy = \"order\" from @OneToMany so Hibernate manages the foreign key from the Order side",
+          "tempting": "Then adding to order.getLines() drives the database.",
+          "why": "Removing mappedBy turns the association into two separate relationships and creates an unwanted join table (orders_order_lines) instead of using order_id.",
+          "trap": true
+        },
+        {
+          "text": "Change CascadeType.ALL to CascadeType.MERGE so Hibernate copies the parent ID onto child rows",
+          "tempting": "MERGE sounds like it reconciles parent and child state.",
+          "why": "Cascade controls which persistence operations propagate to children, not which Java field Hibernate reads for the foreign key column."
+        },
+        {
+          "text": "Call entityManager.flush() immediately after order.getLines().add(line) so Hibernate populates order_id",
+          "tempting": "Flushing forces ID assignment early.",
+          "why": "Flushing still inspects line.getOrder(), which is null, so it hits the exact same NOT NULL constraint error immediately."
+        }
+      ],
+      "takeaway": "In bidirectional JPA mappings, the owning side controls the foreign key; enforce sync through domain helper methods."
+    },
+    {
+      "id": "proxy-hashset-bug",
+      "situation": "A unit test adds a newly created Tag to article.getTags() (a HashSet), calls em.persist(article) and em.flush(), and then asserts article.getTags().contains(tag)—which returns false! Tag uses Lombok @EqualsAndHashCode(of = \"id\") with a database-generated @Id.",
+      "prompt": "Why did the Tag vanish from the HashSet and how should entity equals/hashCode be written?",
+      "options": [
+        {
+          "text": "Flush replaced the HashSet with an empty PersistentSet; re-fetch the article after flush()",
+          "tempting": "Hibernate wraps collections in PersistentSet.",
+          "why": "Hibernate preserves existing elements when wrapping collections; the element is still in the bucket for hashCode(null)=0 while contains() looks in the bucket for hashCode(newId)."
+        },
+        {
+          "text": "Generate a natural @NaturalId business key (like slug) for equals/hashCode, or use a constant hashCode() with null-safe ID equals()",
+          "correct": true,
+          "why": "hashCode() must remain invariant across Transient -> Managed transitions and across Hibernate proxies. A stable natural key or constant class-based hashCode() keeps Set/Map lookups consistent."
+        },
+        {
+          "text": "Use Lombok @Data on every @Entity so equals() and hashCode() compare all fields instead of just id",
+          "tempting": "Comparing all fields avoids relying on null IDs.",
+          "why": "@Data includes mutable fields and lazy relationships in equals/hashCode, causing broken hashes on updates, StackOverflowError on bidirectional links and unintended lazy fetches.",
+          "trap": true
+        },
+        {
+          "text": "Override equals() to compare getClass() == other.getClass() && Objects.equals(id, other.id) and keep hashCode(id)",
+          "tempting": "Standard IDE-generated equals is familiar.",
+          "why": "getClass() == fails when comparing an entity to a Hibernate ByteBuddy proxy subclass, and hashing on id still mutates the hash bucket upon persist()."
+        }
+      ],
+      "takeaway": "Keep entity hashCode() stable across Transient-to-Managed transitions and compare classes safely against Hibernate proxies."
+    },
+    {
+      "id": "stale-l2-cache",
+      "situation": "To cut read load, a team enabled the Hibernate second-level cache on both Country (rarely changes, managed only by this service) and PricingRule (updated directly in PostgreSQL every 5 minutes by a separate Python ETL script). Customers now see outdated prices for hours.",
+      "prompt": "What is the right caching policy?",
+      "options": [
+        {
+          "text": "Keep L2 caching on Country (READ_ONLY/NONSTRICT_READ_WRITE) and remove L2 caching from PricingRule",
+          "correct": true,
+          "why": "Hibernate's L2 cache only invalidates writes that go through the same Hibernate SessionFactory. Any table modified by external SQL or ETL scripts will go stale in L2."
+        },
+        {
+          "text": "Switch PricingRule's L2 cache concurrency strategy from NONSTRICT_READ_WRITE to READ_WRITE",
+          "tempting": "READ_WRITE gives stronger consistency.",
+          "why": "READ_WRITE uses soft locks inside Hibernate, which still cannot observe direct SQL writes made by an external Python ETL process.",
+          "trap": true
+        },
+        {
+          "text": "Enable hibernate.cache.use_query_cache=true on PricingRule queries so Hibernate refreshes prices automatically",
+          "tempting": "Query caching sounds like it tracks fresh results.",
+          "why": "Hibernate's query cache stores only entity IDs and relies on UpdateTimestampsCache—which is also blind to external database updates and adds extra overhead."
+        },
+        {
+          "text": "Call entityManager.clear() at the start of every pricing request to wipe stale second-level entries",
+          "tempting": "clear() flushes the cache.",
+          "why": "entityManager.clear() only clears the transaction-scoped first-level persistence context; it never evicts entries from the SessionFactory-wide second-level cache."
+        }
+      ],
+      "takeaway": "Only enable Hibernate L2 cache on read-heavy, JPA-exclusively-written tables—never on tables mutated by external SQL."
+    }
+  ],
+  "summary": {
+    "heading": "Predictable Hibernate in production, in eight decisions",
+    "closing": [
+      "You eliminated N+1 under pagination with two-step ID fetching, stopped HikariCP starvation by disabling OSIV, cut read-path GC with DTO projections and readOnly transactions, unlocked true JDBC batching with SEQUENCE and chunked flush/clear, handled hot-row contention with pessimistic locking, enforced bidirectional foreign-key sync, stabilized proxy-safe equals/hashCode and confined L2 caching to JPA-exclusive reference tables.",
+      "Every trap was a shortcut that looked simpler in code review (single-query paged JOIN FETCH, bigger pools under OSIV, @Data on entities, higher batch_size with IDENTITY, infinite optimistic retries) and failed under real production mechanics."
+    ],
+    "takeaways": [
+      "Paginate IDs first, then JOIN FETCH by IN (:ids) to avoid HHH90003004 in-memory pagination.",
+      "Set spring.jpa.open-in-view=false and return DTOs from transactional services.",
+      "Use DTO constructor projections + @Transactional(readOnly = true) for read-heavy views.",
+      "Switch from IDENTITY to SEQUENCE (allocationSize = 50) + flush()/clear() for real JDBC batching.",
+      "Use @Version for low contention and PESSIMISTIC_WRITE or atomic SQL updates for hot rows.",
+      "Sync both sides of bidirectional mappings via helper methods so the owning @JoinColumn is always set.",
+      "Keep entity hashCode() invariant across Transient -> Managed transitions and proxy-safe.",
+      "Restrict Hibernate L2 cache to read-mostly reference data written exclusively through JPA."
+    ]
+  }
+}

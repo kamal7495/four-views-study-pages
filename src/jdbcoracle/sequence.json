@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "title": "One transactional JDBC batch through Oracle Database",
+  "subtitle": "A Java service borrows a pooled connection, reuses a cached cursor via a ((soft parse)), streams rows with a tuned ((fetch size)), sends a 500-row array DML batch, commits through redo and ((undo segment)) structures, and returns the connection cleanly.",
+  "theme": "slate",
+  "zones": [
+    { "id": "app-tier", "name": "Application Tier" },
+    { "id": "db-tier", "name": "Oracle Database" }
+  ],
+  "participants": [
+    { "id": "svc", "name": "Order Service", "role": "Java code, try-with-resources", "kind": "app", "zone": "app-tier" },
+    { "id": "pool", "name": "HikariCP / UCP", "role": "connections, stmt cache", "kind": "service", "zone": "app-tier" },
+    { "id": "shared", "name": "Shared Pool", "role": "library cache, CBO plans", "kind": "service", "zone": "db-tier" },
+    { "id": "engine", "name": "SQL Engine", "role": "buffer cache, undo, redo", "kind": "database", "zone": "db-tier" }
+  ],
+  "channels": [
+    { "id": "jdbc", "name": "JDBC API", "color": "blue" },
+    { "id": "sqlnet", "name": "SQL*Net Wire", "color": "amber" },
+    { "id": "engine", "name": "Oracle Internals", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "svc", "to": "pool", "channel": "jdbc",
+      "payload": "getConnection()",
+      "title": "Borrow a warm pooled connection and begin an explicit transaction",
+      "wire": "Connection conn = dataSource.getConnection();\nconn.setAutoCommit(false);\n// TCP socket & Oracle session already authenticated in pool",
+      "why": "Opening a fresh Oracle session costs tens of milliseconds and PGA memory. Borrowing from HikariCP or UCP reuses an idle server process, and disabling autoCommit groups the read-and-write steps into one atomic transaction."
+    },
+    {
+      "from": "pool", "to": "shared", "channel": "sqlnet",
+      "payload": "PreparedStatement :1",
+      "title": "Send a parameterized SELECT that hits the Library Cache",
+      "wire": "SQL_ID: 4k9m2p7x1q8z0\nSELECT id, status, total FROM orders WHERE acct_id = :1 AND status = :2\nBinds: :1 = 42019, :2 = 'PENDING'",
+      "why": "Because the Java code uses bind placeholders instead of string concatenation, Oracle hashes the exact SQL text, finds an existing child cursor in the Shared Pool, and performs a ((soft parse)) instead of running the cost-based optimizer again.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens in the Shared Pool if the Java code concatenates acctId directly into the SQL string?",
+        "options": [
+          { "text": "Every distinct acctId triggers a hard parse and allocates a new child cursor", "correct": true, "why": "Right. Unique SQL literals miss the Library Cache, burning CPU and causing library cache: mutex X contention." },
+          { "text": "Oracle automatically turns the string literal into a JDBC PreparedStatement", "why": "By default CURSOR_SHARING=EXACT, so Oracle treats each literal string as a distinct SQL_ID." },
+          { "text": "The JDBC driver strips literals before sending packets over SQL*Net", "why": "ojdbc sends the SQL string as given; parameterization only happens when you use ? placeholders." }
+        ]
+      }
+    },
+    {
+      "from": "shared", "to": "engine", "channel": "engine",
+      "payload": "run cached plan",
+      "title": "Execute the cached Index Range Scan using MVCC consistent reads",
+      "wire": "Plan Hash Value: 281904512\n| 1 | TABLE ACCESS BY INDEX ROWID | ORDERS        |\n| 2 |  INDEX RANGE SCAN           | IDX_ORD_ACCT  |\nConsistent gets from buffer cache + undo if SCN > query SCN",
+      "why": "The SQL Engine executes the cached plan as of the query's System Change Number (SCN). If another transaction modified a matching row after the query began, Oracle reconstructs the pre-change image from an ((undo segment)) so readers never block writers."
+    },
+    {
+      "from": "engine", "to": "svc", "channel": "sqlnet",
+      "payload": "500 rows / round-trip",
+      "title": "Stream matching rows back using a tuned fetch size",
+      "wire": "ps.setFetchSize(500);\n// 5,000 matching rows -> 10 SQL*Net fetch round-trips\n// (Default fetchSize=10 would require 500 round-trips)",
+      "why": "Oracle JDBC defaults to a ((fetch size)) of only 10 rows per network round-trip. Raising it to 500 cuts SQL*Net round-trips by 50x while keeping only 500 rows buffered on the JVM heap at any instant.",
+      "check": {
+        "type": "choice",
+        "prompt": "You stream 50,000 rows over a 2 ms RTT link. Why is setFetchSize(500) much faster than leaving the Oracle JDBC default?",
+        "options": [
+          { "text": "It reduces SQL*Net round-trips from 5,000 down to 100", "correct": true, "why": "Right. 5,000 round-trips at 2 ms adds 10 seconds of pure network wait; 100 round-trips takes 0.2 seconds." },
+          { "text": "It switches Oracle from a Full Table Scan to an Index Range Scan", "why": "fetchSize only controls how many rows are shipped per fetch packet; it does not change the execution plan." },
+          { "text": "It disables MVCC undo reconstruction on the database server", "why": "Oracle still guarantees statement-level read consistency via undo segments regardless of fetchSize." }
+        ]
+      }
+    },
+    {
+      "from": "svc", "to": "pool", "channel": "jdbc",
+      "payload": "addBatch() x 500",
+      "title": "Buffer 500 audit rows locally and flush one executeBatch() call",
+      "wire": "for (Order o : chunk) {\n  ins.setLong(1, o.id()); ins.setString(2, \"SETTLED\");\n  ins.addBatch();\n}\nint[] counts = ins.executeBatch(); // returns -2 (SUCCESS_NO_INFO)",
+      "why": "Rather than issuing 500 individual executeUpdate() calls, the service buffers parameter arrays in the driver and flushes them in chunks of 500 to 1,000 rows so memory stays bounded while amortizing network latency."
+    },
+    {
+      "from": "pool", "to": "engine", "channel": "sqlnet",
+      "payload": "array DML (500 rows)",
+      "title": "Oracle executes the batch as a single array DML round-trip",
+      "wire": "OALL8 array bind: 500 rows in 1 SQL*Net packet\nRow locks acquired on modified blocks; undo & redo entries generated\nDriver returns int[500] filled with Statement.SUCCESS_NO_INFO (-2)",
+      "why": "Oracle JDBC sends the entire batch as one array DML call. Because Oracle executes the array as a single server operation, ojdbc reports Statement.SUCCESS_NO_INFO (-2) per entry instead of per-row 1s, while getUpdateCount() holds the total."
+    },
+    {
+      "from": "svc", "to": "engine", "channel": "sqlnet",
+      "payload": "COMMIT -> LGWR flush",
+      "title": "Commit the transaction and make redo durable on disk",
+      "wire": "conn.commit();\n// LGWR flushes redo log buffer synchronously (log file sync)\n// Row TX locks released; new SCN becomes visible to new queries",
+      "why": "A single commit at the end of the unit of work triggers one synchronous redo flush by LGWR instead of 500 separate log file sync waits. If any step failed earlier, conn.rollback() restores modified blocks using the ((undo segment)).",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does committing once per 500-row batch outperform committing after every single insert?",
+        "options": [
+          { "text": "It avoids 500 separate LGWR disk flushes and SQL*Net commit round-trips", "correct": true, "why": "Right. Every commit waits on log file sync; batching amortizes redo flush latency across 500 rows." },
+          { "text": "It skips writing redo logs completely until the JVM exits", "why": "All committed DML is still recorded in redo logs for crash recovery; batching just flushes once per commit." },
+          { "text": "Oracle forbids single-row commits when using PreparedStatement", "why": "Single-row commits are legal (and happen whenever autoCommit=true), just far slower." }
+        ]
+      }
+    },
+    {
+      "from": "svc", "to": "pool", "channel": "jdbc",
+      "payload": "close() -> return conn",
+      "title": "try-with-resources closes cursors and returns the connection",
+      "wire": "rs.close();      // frees Oracle server cursor\nps.close();      // returns statement to driver statement cache\nconn.close();    // returns physical connection to HikariCP/UCP",
+      "why": "Closing ResultSet, PreparedStatement, and Connection in try-with-resources guarantees no leaked server cursors (preventing ORA-01000) and cleanly hands the underlying session back to the pool for the next request."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "soft parse",
+      "definition": "Reusing an already compiled SQL execution plan from Oracle's Shared Pool Library Cache instead of running a full CPU-heavy hard parse."
+    },
+    {
+      "term": "fetch size",
+      "definition": "The number of rows the JDBC driver requests from Oracle per SQL*Net fetch round-trip; ojdbc defaults to 10."
+    },
+    {
+      "term": "undo segment",
+      "definition": "Oracle storage holding pre-change data images so concurrent readers see a consistent MVCC snapshot and rollbacks can revert uncommitted DML."
+    }
+  ],
+  "closing": [
+    "Fast, resilient Oracle JDBC code comes down to minimizing three hidden costs: Shared Pool hard parses, SQL*Net network round-trips, and unnecessary commit or cursor churn.",
+    "With bind variables, tuned fetchSize, chunked array DML, explicit transactions, and strict try-with-resources cleanup, one modest connection pool can drive tens of thousands of operations per second."
+  ]
+}

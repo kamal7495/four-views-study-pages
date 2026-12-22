@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: why does the browser redirect carry code_challenge (a SHA-256 hash) instead of code_verifier, and what are state and nonce each protecting against?",
+    "a": "Sending only the S256 hash on the front channel means an attacker who intercepts the redirect URL cannot derive the raw code_verifier needed at POST /token. state binds the callback to the initiating browser session to block login CSRF, while nonce binds the returned ID token to this authentication request to stop token replay."
+  },
+  "1": {
+    "q": "Predict: what happens if an attacker intercepts the authorization code and replays it at POST /token with a guessed verifier, or tries to reuse the code a second time after the real client succeeds?",
+    "a": "A wrong verifier fails the constant-time SHA-256 comparison and returns 400 invalid_grant. Reusing an already-redeemed authorization code also fails with invalid_grant and—per RFC 6749—signals the server to revoke tokens issued from that code."
+  },
+  "2": {
+    "q": "Predict: in a Client Credentials response for a nightly billing daemon, which of these are present: access_token, id_token, refresh_token? And how many token requests should 500 API calls within 10 minutes make?",
+    "a": "Only access_token is returned—there is no human user to authenticate (so no id_token) and the daemon can re-authenticate directly with its client credentials (so no refresh_token). Caching the token with a 60-second expiry margin means 500 API calls within a 15-minute TTL need just 1 token request."
+  },
+  "3": {
+    "q": "Predict: if someone intercepts a signed ES256 JWT (header.payload.signature) without knowing the private key, can they read the user's email and scopes inside the payload? Can they add an admin scope and keep it valid?",
+    "a": "Yes to reading—header and payload are plain Base64URL, not encrypted (JWS provides integrity, not confidentiality). No to tampering—modifying even one character of the payload breaks the ECDSA signature verification immediately."
+  },
+  "4": {
+    "q": "Predict: during a signing key rotation from key-2026-01 to key-2026-02 with 15-minute access tokens, how long must key-2026-01 remain published in /.well-known/jwks.json, and what should a verifier do when it sees an unknown kid?",
+    "a": "key-2026-01 must stay in the JWKS for at least the maximum access-token TTL plus clock skew (e.g., 20+ minutes) after the server stops signing with it. On an unknown kid, the verifier performs a rate-limited JWKS refresh (e.g., at most once every 30 seconds) before rejecting the token."
+  },
+  "5": {
+    "q": "Predict: four tokens hit GET /v1/invoices: a valid ES256 access token for billing-api, an alg=none token, an OIDC ID token (aud=web-bff), and an expired token. Which HTTP statuses and error reasons come back?",
+    "a": "200 OK for the valid billing-api access token, and 401 Unauthorized (with WWW-Authenticate: Bearer) for the other three: disallowed algorithm for alg=none, audience/typ mismatch for the ID token, and token expired for the stale token."
+  },
+  "6": {
+    "q": "Predict: a user's refresh token rt-1 is stolen and rotated by an attacker into rt-2. Minutes later the legitimate BFF tries to refresh with rt-1. What happens to rt-1, rt-2, and the whole token family?",
+    "a": "The Authorization Server sees that rt-1 was already marked used, treats the replay as token theft, denies the request with invalid_grant, and immediately revokes the entire token family—including the attacker's rt-2—forcing the user to re-authenticate."
+  },
+  "7": {
+    "q": "Predict: an opaque access token is revoked via POST /revoke immediately after an employee leaves. What does POST /introspect return 100 ms later, and what is the trade-off compared with stateless JWT validation?",
+    "a": "POST /introspect immediately returns {\"active\": false}, cutting off access on the very next API call. The trade-off is a network hop (or short-lived cache) to the Authorization Server on API requests instead of purely local signature verification."
+  },
+  "8": {
+    "q": "Predict: an XSS script runs inside the SPA and reads document.cookie and localStorage. Which credentials can it exfiltrate under the BFF pattern versus storing JWTs in localStorage?",
+    "a": "Under the BFF pattern, tokens live only on the server and the session cookie is HttpOnly, so document.cookie and localStorage contain zero tokens. With localStorage, XSS reads both the access token and refresh token directly and can replay them from anywhere."
+  },
+  "9": {
+    "q": "Predict: an Authorization Server registers https://app.example.com/callback. What happens under exact-match versus prefix-match if an attacker sends redirect_uri=https://app.example.com/callback.evil.com, and what happens if they sign a forged token with HS256 using the server's public PEM key?",
+    "a": "Prefix matching lets the attacker redirect the authorization code to their own host, whereas exact string equality blocks it immediately. Similarly, pinning algorithms=[\"ES256\"] rejects any HS256 token before the public key can ever be misused as an HMAC secret."
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "name": "GitLab CI, Jenkins and Gerrit",
+  "slug": "gitlab-ci-jenkins-gerrit",
+  "sub": "Delivery engineering across three core CI/CD and code-review systems: GitLab CI (.gitlab-ci.yml DAGs with needs:, rules:, artifacts vs cache, rootless Kaniko builds, environments and protected variables), Jenkins (Declarative vs Scripted Jenkinsfiles, ephemeral controller-agent scaling, credentials binding and pinned shared libraries), Gerrit (refs/for/main, Change-Id patch sets, Code-Review +2 / Verified +1 labels and submit strategies), Gerrit-to-CI triggers, supply-chain security (pinned digests, OIDC tokens, Cosign signing) and pipeline speed optimization. Twelve concepts, a ten-step worked walkthrough with illustrative terminal output, a change-to-production flow trace, an eight-decision scenario quiz, twenty quiz questions and ten production failure cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#B84718; --on-accent:#FFFFFF; --tint:#FBEAE2; --tag:#91350F;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#F59A70; --on-accent:#2E1004; --tint:#3D1E12; --tag:#F8B698;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts covering GitLab CI, Jenkins, Gerrit and release security: DAG pipelines with needs:, workflow rules, artifacts vs cache, rootless Kaniko runners, protected environments, Declarative vs Scripted Jenkinsfiles, agent scaling and shared libraries, Gerrit patch sets and Change-Id, voting labels and submit strategies, Gerrit-to-CI triggers, OIDC and digest pinning, and critical-path speed optimization. Each pairs an explanation and analogy with an Instead-of / Try code comparison and an interview rule of thumb.",
+    "build": "Walk through a ten-step production delivery pipeline for a checkout service across GitLab CI, Jenkins and Gerrit, predicting each behaviour before inspecting the illustrative terminal output: DAG scheduling, artifact vs cache boundaries, rootless Kaniko builds, OIDC-gated deployments, Declarative Jenkinsfiles, pinned shared libraries, Gerrit patch-set iteration, Submit Requirements, Gerrit Trigger refspec checkout, and parallel test sharding with Cosign signing.",
+    "quiz": "Twenty questions spanning GitLab CI YAML semantics, Jenkins controller-agent architecture, Gerrit patch sets and submit rules, CI integration triggers, supply-chain hardening and pipeline latency. Pick an answer to see why.",
+    "debug": "Ten production CI/CD and code-review failures: duplicate MR pipelines, missing build artifacts across runners, empty protected variables, Jenkins controller OOM, Groovy CPS serialization crashes, leaked secrets in GString shell steps, missing Change-Id hooks, orphaned patch sets, Gerrit CI verifying main instead of refs/changes, and mutable tag drift in production."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Engineering analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the pipeline",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to design, secure and troubleshoot CI/CD pipelines and Gerrit workflows.",
+    "Solid grasp. Re-read the concepts behind the questions you missed.",
+    "Revisit Learn and the Build walkthrough, then retry."
+  ],
+  "ranks": [
+    "Release architect",
+    "Senior platform engineer",
+    "CI/CD engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One change traced end to end: pushing a Gerrit patch set with a Change-Id, Jenkins verifying refs/changes on an ephemeral agent, amending into Patch Set 2, landing via Rebase If Necessary, building rootlessly with Kaniko in GitLab CI, and signing and deploying by digest with an OIDC token."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architecture and operations decisions as CI/CD platform lead across Gerrit, Jenkins and GitLab CI: DAG scheduling, artifact boundaries, rootless builds, agent isolation, secret handling, Gerrit submit rules, refspec verification and digest-pinned releases."
+    }
+  ],
+  "further": [
+    {
+      "label": "GitLab CI/CD YAML Syntax Reference",
+      "url": "https://docs.gitlab.com/ee/ci/yaml/",
+      "note": "needs, rules, workflow, artifacts, cache, id_tokens and resource_group"
+    },
+    {
+      "label": "Jenkins Pipeline Syntax Documentation",
+      "url": "https://www.jenkins.io/doc/book/pipeline/syntax/",
+      "note": "Declarative vs Scripted pipelines, agents, options and credentials"
+    },
+    {
+      "label": "Gerrit Code Review User Guide",
+      "url": "https://gerrit-review.googlesource.com/Documentation/intro-user.html",
+      "note": "refs/for/main, Change-Id hook, patch sets, labels and submit strategies"
+    },
+    {
+      "label": "SLSA Specification v1.0",
+      "url": "https://slsa.dev/spec/v1.0/",
+      "note": "build provenance, hermetic builds and supply-chain integrity levels"
+    }
+  ]
+}

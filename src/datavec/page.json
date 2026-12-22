@@ -1,0 +1,102 @@
+{
+  "name": "Data Vectorization",
+  "slug": "data-vectorization",
+  "sub": "Data vectorization and vector retrieval for search and ML engineers: dense and sparse embeddings, token-to-vector pipelines, cosine vs dot product vs L2 distance, unit-norm normalization, Matryoshka dimensionality reduction, FP16/INT8/binary quantization, HNSW and IVF-PQ ANN indexes, hybrid dense plus BM25/SPLADE retrieval, pre- vs post-filter metadata filtering, embedding drift and zero-downtime re-indexing migrations, recall@k vs latency benchmarks, and memory/cost sizing. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a retrieval-pipeline trace, an eight-decision scenario quiz, 20 quiz questions, and ten production debug cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#157A6E; --on-accent:#FFFFFF; --tint:#DFF2EF; --tag:#0F5E55;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#5CD6C6; --on-accent:#052622; --tint:#0F312D; --tag:#8AE3D7;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts from raw text tokens to billion-scale retrieval: dense vs sparse embeddings, chunking and pooling pipelines, distance metrics, unit-norm normalization, Matryoshka truncation, FP16/INT8/binary quantization, HNSW and IVF-PQ indexes, hybrid fusion, metadata filtering, model migrations, and recall-vs-latency sizing.",
+    "build": "Walk through a complete vectorization and retrieval stack in ten progressive steps, predicting each outcome before inspecting the code and illustrative output: token pooling and normalization, metric equivalence, Matryoshka slicing, scalar and binary quantization with rescoring, HNSW tuning, IVF-PQ compression, hybrid RRF fusion, selective metadata filtering, zero-downtime model migration, and production memory sizing.",
+    "quiz": "Twenty scenario and concept questions covering embeddings, distance geometry, quantization, ANN index parameters, hybrid retrieval, filtering traps, migrations, and capacity math. Pick an answer to see the explanation.",
+    "debug": "Ten production vector-search failures: broken dot-product ranking, missed SKU matches, empty filtered tenant results, cross-version embedding drift, unnormalized Matryoshka slices, silent token truncation, unrescored binary recall collapse, HNSW memory explosion, starved IVF probes, and uncalibrated hybrid score blending."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the pipeline",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to design, tune, and debug production vector search pipelines.",
+    "Solid grasp. Review the concepts behind the questions you missed.",
+    "Revisit Learn and Build, then take another pass."
+  ],
+  "ranks": [
+    "Vector search architect",
+    "Senior retrieval engineer",
+    "Search engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One query through a hybrid, quantized vector pipeline: query prefixing, Matryoshka 512d dense + SPLADE sparse encoding, tenant-filtered INT8 HNSW search with 4x oversampling, full-precision rescoring, and Reciprocal Rank Fusion."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architecture decisions as staff search engineer on a 100M-document multi-tenant RAG platform: metrics, quantization, index structures, hybrid fusion, metadata filtering, chunking, zero-downtime migrations, and recall benchmarking."
+    }
+  ],
+  "further": [
+    {
+      "label": "Faiss Wiki: Guidelines to choose an index",
+      "url": "https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index",
+      "note": "HNSW, IVF-PQ, memory sizing, and quantization trade-offs"
+    },
+    {
+      "label": "HNSW Paper (Malkov & Yashunin, 2018)",
+      "url": "https://arxiv.org/abs/1603.09320",
+      "note": "Hierarchical Navigable Small World graphs for ANN search"
+    },
+    {
+      "label": "Matryoshka Representation Learning (Kusupati et al., 2022)",
+      "url": "https://arxiv.org/abs/2205.13147",
+      "note": "Nested prefix dimensions for adaptive retrieval latency and storage"
+    },
+    {
+      "label": "Qdrant Quantization Guide",
+      "url": "https://qdrant.tech/documentation/guides/quantization/",
+      "note": "Scalar INT8, product, and binary quantization with oversampling and rescoring"
+    }
+  ]
+}

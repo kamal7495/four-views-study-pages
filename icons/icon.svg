@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2F4FB5"/>
+      <stop offset="100%" stop-color="#1B2E73"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Four study-view panes -->
+  <rect x="92" y="92" width="148" height="148" rx="28" fill="#FFFFFF" opacity="0.96"/>
+  <rect x="272" y="92" width="148" height="148" rx="28" fill="#93A9FF" opacity="0.95"/>
+  <rect x="92" y="272" width="148" height="148" rx="28" fill="#58CF98" opacity="0.95"/>
+  <rect x="272" y="272" width="148" height="148" rx="28" fill="#FFFFFF" opacity="0.96"/>
+  <!-- Minimalist view glyphs inside each pane -->
+  <rect x="124" y="138" width="84" height="14" rx="7" fill="#2F4FB5"/>
+  <rect x="124" y="168" width="60" height="14" rx="7" fill="#2F4FB5" opacity="0.55"/>
+  <path d="M316 140 L342 166 L316 192 M354 192 L384 192" stroke="#0B1430" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M132 348 L156 372 L202 322" stroke="#0B2A1E" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="346" cy="346" r="28" fill="none" stroke="#2F4FB5" stroke-width="14"/>
+  <circle cx="346" cy="346" r="8" fill="#2F4FB5"/>
+</svg>

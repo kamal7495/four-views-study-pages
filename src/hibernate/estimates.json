@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: why does OrderLine mark @ManyToOne(fetch = FetchType.LAZY), and what happens if two OrderLine instances are added to a Set<OrderLine> before persist() when hashCode() returns getClass().hashCode()?",
+    "a": "JPA defaults @ManyToOne to EAGER, which silently loads the parent on every child query unless overridden to LAZY. With a constant hashCode() and null-safe id equals(), both transient lines hash to the same bucket but compare unequal (id == null) and stay findable in the Set after the database assigns IDs."
+  },
+  "1": {
+    "q": "Predict: inside one @Transactional method you call persist(order), find(Order.class, id), mutate order.setStatus(PAID) without calling save(), and run a JPQL query on orders. How many SELECT and UPDATE statements fire, and when?",
+    "a": "Zero SELECTs for find() (served from the first-level cache), and Hibernate flushes the pending INSERT and UPDATE before executing the overlapping JPQL query (FlushModeType.AUTO) so the query sees the uncommitted status change."
+  },
+  "2": {
+    "q": "Predict: a report loads 20 orders with findAll() and loops through order.getLines().size() on each order while lines is LAZY. How many SQL SELECT statements execute?",
+    "a": "21 SELECT statements: 1 query to load the 20 orders, plus 20 individual SELECTs (one per order) to initialize each lazy collection—the classic N+1 query problem."
+  },
+  "3": {
+    "q": "Predict: if you paginate 20 orders with JOIN FETCH o.lines in a single JPQL query, what does Hibernate log and do? How many queries does the two-step ID-page plus JOIN FETCH approach run instead?",
+    "a": "Single-query JOIN FETCH with Pageable logs HHH90003004, drops SQL LIMIT/OFFSET, fetches every matching row into JVM memory and slices it there. Two-step pagination runs 2 bounded SQL queries (1 paged ID query + 1 JOIN FETCH WHERE o.id IN (:ids)) with no in-memory full scan."
+  },
+  "4": {
+    "q": "Predict: compared to loading 500 managed Order entities in a normal read-write transaction, what two per-entity Hibernate costs disappear when using a JPQL DTO constructor projection inside @Transactional(readOnly = true)?",
+    "a": "Hibernate stops instantiating managed entity objects and stops keeping original-state snapshot arrays in the Persistence Context for dirty checking, and only fetches the exact columns listed in the SELECT clause."
+  },
+  "5": {
+    "q": "Predict: with spring.jpa.open-in-view=false, a controller returns a managed Order entity whose lazy lines collection was never initialized inside the service. What happens during Jackson JSON serialization?",
+    "a": "Jackson calls order.getLines() after the transaction and Persistence Context have closed, throwing LazyInitializationException immediately instead of silently opening extra SQL queries while holding a pooled connection."
+  },
+  "6": {
+    "q": "Predict: two concurrent requests read InventoryItem(id=42, qty=10, version=3). Both decrement qty by 1 and commit. What SQL WHERE clause runs, and what happens to the second transaction?",
+    "a": "Both execute UPDATE inventory_item SET qty = 9, version = 4 WHERE id = 42 AND version = 3. The first updates 1 row and commits; the second updates 0 rows, so Hibernate throws OptimisticLockException instead of silently losing the first decrement."
+  },
+  "7": {
+    "q": "Predict: 50 checkout threads compete for the same single flash-sale SKU at once. What happens under @Version optimistic locking vs LockModeType.PESSIMISTIC_WRITE (SELECT ... FOR UPDATE)?",
+    "a": "Under @Version, 1 thread wins and up to 49 fail and retry repeatedly (livelock/thrashing). Under PESSIMISTIC_WRITE, PostgreSQL queues concurrent readers on the row lock so each waits briefly, reads the updated quantity, and commits in order without wasted retries."
+  },
+  "8": {
+    "q": "Predict: you insert 500 Order rows with hibernate.jdbc.batch_size=50. How many database round-trips for INSERTs happen with GenerationType.IDENTITY vs GenerationType.SEQUENCE (allocationSize = 50)?",
+    "a": "With IDENTITY, Hibernate disables insert batching and sends 500 separate INSERT round-trips. With SEQUENCE and allocationSize = 50, Hibernate fetches 10 sequence values and sends 10 batched INSERT round-trips of 50 rows each."
+  },
+  "9": {
+    "q": "Predict: a ProductCategory entity is marked @Cacheable with READ_ONLY concurrency. Two separate transactions call em.find(ProductCategory.class, 7L). How many SQL SELECTs hit PostgreSQL and what do Hibernate L2 statistics show?",
+    "a": "1 SQL SELECT hits PostgreSQL (on the first transaction, which puts the entry in the L2 cache: 1 miss, 1 put). The second transaction gets 0 SQL SELECTs and 1 second-level cache hit."
+  }
+}

@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "title": "Principal engineer, spiky serverless commerce",
+  "subtitle": "Eight architecture decisions that keep an AWS serverless platform fast, safe, and affordable under flash-sale load.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the principal cloud engineer for an e-commerce platform running on AWS Lambda, API Gateway, DynamoDB, SQS, EventBridge, and Step Functions. Baseline traffic is 40 requests per second, but flash sales spike to 4,000 requests per second in under ten seconds.",
+      "Recent incidents include 3-second checkout stalls on cold starts, duplicate warehouse shipments after queue retries, a surprise $4,200 monthly NAT Gateway bill, and a broken production deploy that broke all orders at once."
+    ],
+    "role": {
+      "title": "Principal serverless engineer",
+      "description": "You choose the service primitives, concurrency controls, failure boundaries, IAM posture, and deployment guardrails."
+    },
+    "goal": "Absorb 100x traffic bursts with predictable p99 latency, zero duplicate charges, tight IAM boundaries, and controlled AWS spend."
+  },
+  "questions": [
+    {
+      "id": "cold-starts",
+      "situation": "Your Java 21 checkout Lambda averages 60 ms warm, but flash-sale bursts trigger 2.4-second cold starts when hundreds of new microVMs spin up simultaneously.",
+      "prompt": "What is the most effective way to slash cold-start latency without overpaying for idle capacity all month?",
+      "options": [
+        {
+          "text": "Schedule a CloudWatch EventBridge rule to ping the Lambda every 5 minutes",
+          "tempting": "Warming pings are free and easy to configure.",
+          "why": "A single ping warms one execution environment; a 4,000 RPS spike still cold-starts hundreds of new microVMs.",
+          "trap": true
+        },
+        {
+          "text": "Enable Lambda SnapStart on a published version and right-size memory for CPU",
+          "correct": true,
+          "why": "SnapStart restores pre-initialized Firecracker snapshots in milliseconds at no idle concurrency fee, and higher memory scales vCPU proportionally."
+        },
+        {
+          "text": "Lower memory to 128 MB so AWS can allocate microVMs faster during spikes",
+          "tempting": "Smaller containers feel lighter to schedule.",
+          "why": "128 MB gives a tiny fraction of a vCPU, making JVM/framework initialization and request execution dramatically slower."
+        },
+        {
+          "text": "Keep 500 Provisioned Concurrency instances running 24/7 across all environments",
+          "tempting": "Provisioned Concurrency guarantees zero cold starts.",
+          "why": "Running 500 provisioned instances 24/7 when baseline traffic is 40 RPS burns massive idle cost; use SnapStart or scheduled Auto Scaling for known sales."
+        }
+      ],
+      "takeaway": "Use SnapStart (or scheduled Provisioned Concurrency) and right-sized memory instead of synthetic ping warmers."
+    },
+    {
+      "id": "gateway-choice",
+      "situation": "A new internal-and-public catalog API needs JWT validation against Cognito, CORS, and high throughput at low cost. It does not need AWS WAF attachment, usage plans, or VTL request transformation.",
+      "prompt": "Which API Gateway type should you pick?",
+      "options": [
+        {
+          "text": "API Gateway REST API with caching enabled on every stage",
+          "tempting": "REST API is the older, battle-tested default.",
+          "why": "REST API costs roughly 3x more per million requests and adds latency, while stage caching adds hourly fees you may not need.",
+          "trap": true
+        },
+        {
+          "text": "API Gateway HTTP API with a native JWT authorizer and route throttling",
+          "correct": true,
+          "why": "HTTP API natively validates OIDC/Cognito JWTs, delivers lower latency, and cuts API Gateway request costs by ~70% when REST-only features aren't required."
+        },
+        {
+          "text": "Lambda Function URLs with a custom bearer parser inside every function",
+          "tempting": "Function URLs have zero gateway cost.",
+          "why": "Function URLs lack built-in JWT authorizers, multi-route routing, and per-route throttling, pushing auth and DDoS compute cost into Lambda."
+        },
+        {
+          "text": "API Gateway WebSocket API for standard request/response catalog lookups",
+          "tempting": "Persistent connections avoid TCP handshakes.",
+          "why": "WebSocket APIs add connection-state management overhead and break standard HTTP caching, CDNs, and REST tooling."
+        }
+      ],
+      "takeaway": "Default to HTTP API for lower latency and ~70% lower cost; choose REST API specifically when you need WAF, usage plans, request validation, or private endpoints."
+    },
+    {
+      "id": "sqs-batch",
+      "situation": "Your fulfillment Lambda reads batches of 10 messages from SQS. Last night one malformed payload threw a KeyError, and the other 9 valid orders in that batch were shipped twice.",
+      "prompt": "How do you fix batch failure handling?",
+      "options": [
+        {
+          "text": "Set SQS batch size to 1 so every Lambda invocation processes a single message",
+          "tempting": "Batch size 1 isolates every message automatically.",
+          "why": "Batch size 1 multiplies Lambda invocations by 10x and still needs idempotency because SQS Standard is at-least-once.",
+          "trap": true
+        },
+        {
+          "text": "Swallow all exceptions inside the handler and log them to CloudWatch",
+          "tempting": "No exception means healthy messages aren't retried.",
+          "why": "Swallowing exceptions tells SQS to delete the failed message, silently losing customer orders instead of routing them to a DLQ."
+        },
+        {
+          "text": "Enable ReportBatchItemFailures, return failed message IDs, and enforce idempotency",
+          "correct": true,
+          "why": "Partial batch response deletes the 9 succeeded items and retries only the failed message until maxReceiveCount moves it to the DLQ, while idempotency guards against redeliveries."
+        },
+        {
+          "text": "Increase Lambda timeout from 30 seconds to 15 minutes so batches finish",
+          "tempting": "More time gives failing code a chance to recover.",
+          "why": "A deterministic KeyError fails instantly regardless of timeout, and raising Lambda timeout without raising SQS visibility timeout causes duplicate deliveries."
+        }
+      ],
+      "takeaway": "Always combine SQS ReportBatchItemFailures, a DLQ, visibility timeout >= 6x Lambda timeout, and idempotent consumers."
+    },
+    {
+      "id": "workflow-type",
+      "situation": "After checkout, fulfillment must reserve inventory, capture payment, wait up to 24 hours for a warehouse webhook callback, and run compensation if payment fails, with an auditable execution trail.",
+      "prompt": "How should you orchestrate this flow?",
+      "options": [
+        {
+          "text": "Step Functions Express workflow invoked asynchronously from EventBridge",
+          "tempting": "Express workflows are cheaper at high volume.",
+          "why": "Express workflows terminate at 5 minutes, do not support waitForTaskToken callbacks, and have at-least-once semantics without built-in visual audit history.",
+          "trap": true
+        },
+        {
+          "text": "Step Functions Standard workflow using waitForTaskToken, Retry, and Catch",
+          "correct": true,
+          "why": "Standard workflows run up to 1 year, support task-token callbacks for external webhooks, preserve full audit history, and enforce exactly-once state transitions."
+        },
+        {
+          "text": "One orchestrator Lambda that invokes downstream Lambdas synchronously in sequence",
+          "tempting": "Direct function-to-function calls keep everything in Python.",
+          "why": "Lambda-calling-Lambda double-bills idle wait time, caps out at 15 minutes, and cannot pause for a 24-hour warehouse callback."
+        },
+        {
+          "text": "SNS topic chained directly to four Lambdas with no state tracker",
+          "tempting": "Choreography avoids configuring a state machine.",
+          "why": "Pure choreography makes multi-step failure compensation, timeouts, and 24-hour callback correlation brittle and hard to audit."
+        }
+      ],
+      "takeaway": "Pick Standard workflows for long waits, callbacks, sagas, and auditability; reserve Express workflows for high-volume, sub-5-minute streaming transforms."
+    },
+    {
+      "id": "dynamodb-design",
+      "situation": "Your orders table stores orders in one table and line items in a second table, requiring two sequential round trips per checkout view plus a Scan to list a customer's recent orders.",
+      "prompt": "How should you model this in DynamoDB for single-digit-millisecond reads?",
+      "options": [
+        {
+          "text": "Add a DynamoDB Accelerator (DAX) cluster in front of the Scan queries",
+          "tempting": "Caching makes slow queries look fast.",
+          "why": "DAX does not fix an O(N) table Scan as data grows, adds fixed cluster cost, and forces Lambdas into a VPC.",
+          "trap": true
+        },
+        {
+          "text": "Co-locate Order and Items under PK=ORDER#<id> with SK prefixes, plus a GSI on customerId",
+          "correct": true,
+          "why": "One Query on PK=ORDER#<id> fetches the order and all items in one call, while a GSI keyed by PK=CUST#<id> and SK=CREATED#<ts> eliminates the Scan."
+        },
+        {
+          "text": "Turn on Provisioned Capacity with 50,000 RCUs so Scans finish quickly",
+          "tempting": "More throughput hides inefficient access patterns.",
+          "why": "Paying for massive RCUs to scan the entire table on every user visit scales linearly in cost with total historical orders."
+        },
+        {
+          "text": "Store every customer's entire order history inside a single 400 KB DynamoDB item",
+          "tempting": "One GetItem is the fastest possible read.",
+          "why": "Active customers eventually exceed DynamoDB's hard 400 KB item limit and cause hot-item write contention."
+        }
+      ],
+      "takeaway": "Design DynamoDB keys around known access patterns: use item collections for 1:N joins and targeted GSIs instead of Scans."
+    },
+    {
+      "id": "vpc-nat-bill",
+      "situation": "Finance flags a $4,200 monthly NAT Gateway data-processing charge. All 18 Lambdas were attached to private VPC subnets 'for security', even though 16 of them only call DynamoDB, S3, SQS, and EventBridge.",
+      "prompt": "What is the cleanest architectural fix?",
+      "options": [
+        {
+          "text": "Remove the 16 AWS-API-only Lambdas from the VPC and add S3/DynamoDB Gateway Endpoints for the rest",
+          "correct": true,
+          "why": "Lambda outside your VPC already runs in an isolated AWS-managed VPC with TLS to AWS APIs at zero NAT cost; the 2 Lambdas needing private RDS use free Gateway Endpoints for S3/DynamoDB."
+        },
+        {
+          "text": "Move all 18 Lambdas into public VPC subnets so they bypass the NAT Gateway",
+          "tempting": "Public subnets have direct Internet Gateway routes.",
+          "why": "Lambda ENIs never receive public IPv4 addresses, so placing a Lambda in a public subnet completely breaks outbound internet and AWS API access.",
+          "trap": true
+        },
+        {
+          "text": "Replace the single NAT Gateway with three NAT Gateways across Availability Zones",
+          "tempting": "Multi-AZ NAT removes cross-AZ transfer fees.",
+          "why": "Adding two more NAT Gateways triples the hourly NAT charge while still billing $0.045/GB for every gigabyte sent to DynamoDB and S3."
+        },
+        {
+          "text": "Switch all Lambdas from Python to Go so JSON payloads are smaller over NAT",
+          "tempting": "Faster runtimes feel more efficient.",
+          "why": "The runtime language does not shrink DynamoDB/S3 payload volume or remove unnecessary NAT Gateway traversal."
+        }
+      ],
+      "takeaway": "Only attach Lambda to a VPC when accessing private VPC resources (RDS, ElastiCache); use Gateway Endpoints to keep S3 and DynamoDB off NAT."
+    },
+    {
+      "id": "iam-scope",
+      "situation": "All 18 microservices currently share one IAM execution role with dynamodb:* and sqs:* on Resource: '*'. A security review blocks your upcoming enterprise launch.",
+      "prompt": "How do you remediate IAM without slowing down feature teams?",
+      "options": [
+        {
+          "text": "Keep one shared role, but add an inline Deny policy for DeleteTable and DeleteQueue",
+          "tempting": "Denying destructive actions is quick and won't break reads.",
+          "why": "A compromised read-only catalog Lambda can still read or tamper with payment records and enqueue fake fulfillment messages.",
+          "trap": true
+        },
+        {
+          "text": "Give each Lambda its own execution role in CDK/SAM scoped to exact actions, table, and index ARNs",
+          "correct": true,
+          "why": "Per-function roles with CDK grant helpers (e.g. table.grantReadData(fn)) enforce least privilege automatically and explicitly include both table and table/index/* ARNs."
+        },
+        {
+          "text": "Embed long-lived IAM user access keys inside each Lambda's environment variables",
+          "tempting": "Separate IAM users isolate each function cleanly.",
+          "why": "Static access keys violate AWS security best practices, never rotate automatically, and leak easily through config dumps."
+        },
+        {
+          "text": "Switch from IAM policies to checking an API_SECRET environment variable inside Lambda",
+          "tempting": "Application checks are easy for developers to read.",
+          "why": "Application secrets do not restrict what AWS SDK calls a compromised Lambda execution role can make."
+        }
+      ],
+      "takeaway": "Grant one least-privilege IAM execution role per Lambda function via IaC, scoped to exact actions and resource ARNs."
+    },
+    {
+      "id": "safe-deploy",
+      "situation": "Last Friday a developer pushed a broken Lambda zip directly to $LATEST via the AWS Console. Every live checkout request failed with 500s for 14 minutes until someone manually re-uploaded the previous zip.",
+      "prompt": "What deployment workflow prevents a repeat outage?",
+      "options": [
+        {
+          "text": "Require two engineers to watch the AWS Console screen during manual uploads",
+          "tempting": "Peer review catches obvious mistakes.",
+          "why": "Manual console uploads still cause configuration drift, replace 100% of traffic immediately, and lack automated rollback.",
+          "trap": true
+        },
+        {
+          "text": "Deploy immutable versions via SAM/CDK with a prod alias, canary traffic shift, and CloudWatch alarm rollback",
+          "correct": true,
+          "why": "Pointing API Gateway at a versioned alias with CodeDeploy Canary10Percent5Minutes limits blast radius to 10% and auto-rolls back if error alarms trip."
+        },
+        {
+          "text": "Disable Lambda concurrency limits so old and new code run side by side forever",
+          "tempting": "Higher concurrency keeps errors from throttling.",
+          "why": "Concurrency limits do not control version routing; traffic still goes 100% to $LATEST unless aliases are used."
+        },
+        {
+          "text": "Copy all production Lambdas into a second AWS account and update both manually",
+          "tempting": "Redundancy sounds safer.",
+          "why": "Manual multi-account updates double drift and still break traffic immediately without automated canary alarms."
+        }
+      ],
+      "takeaway": "Never point production triggers at $LATEST; deploy immutable versions via SAM/CDK with alias canary shifting and alarm-driven rollback."
+    }
+  ],
+  "summary": {
+    "heading": "A flash-sale-ready AWS serverless platform in eight decisions",
+    "closing": [
+      "You cut cold starts with SnapStart and right-sized memory, chose HTTP API for lower latency and cost, isolated SQS poison pills with ReportBatchItemFailures, picked Step Functions Standard for auditable 24-hour sagas, modeled single-table DynamoDB collections, eliminated unnecessary VPC/NAT spend, enforced per-function least-privilege IAM in IaC, and guarded releases with versioned alias canaries.",
+      "Every trap looked fast on paper—ping warmers, batch size 1, Express for long sagas, DAX over Scans, public subnets for Lambdas, shared IAM roles, and $LATEST deploys—and every one breaks predictably under real production traffic."
+    ],
+    "takeaways": [
+      "Use SnapStart or scheduled Provisioned Concurrency and right-sized memory (vCPU scales linearly with RAM) instead of warming pings.",
+      "Default to API Gateway HTTP API for JWT auth and cost savings; pick REST API when you specifically need WAF, usage plans, or private APIs.",
+      "Configure SQS ReportBatchItemFailures, visibility timeout >= 6x Lambda timeout, a DLQ, and idempotent handlers on every consumer.",
+      "Choose Step Functions Standard workflows for long waits, callbacks, and audit trails; reserve Express for high-throughput sub-5-minute flows.",
+      "Model DynamoDB single-table PK/SK collections and GSIs to match access patterns rather than caching Scans.",
+      "Keep AWS-API-only Lambdas outside your VPC and use Gateway Endpoints for S3/DynamoDB to avoid NAT Gateway data charges.",
+      "Enforce per-function least-privilege IAM roles and alias canary rollouts with alarm-based rollback via SAM or CDK."
+    ]
+  }
+}

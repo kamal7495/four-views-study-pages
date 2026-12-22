@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One bug fix through a hardened coding-agent harness",
+  "subtitle": "How a harness mediates between a frontier model and a sandboxed repository: injecting rules, validating a tool schema, checking sandbox policy, applying a patch, running verification, compacting verbose logs, and terminating cleanly.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "control", "name": "Control Plane" },
+    { "id": "execution", "name": "Sandboxed Workspace" }
+  ],
+  "participants": [
+    { "id": "harness", "name": "Agent harness", "role": "loop, context, budgets", "kind": "app", "zone": "control" },
+    { "id": "llm", "name": "Frontier LLM", "role": "plans, emits tool calls", "kind": "service", "zone": "control" },
+    { "id": "policy", "name": "Policy & sandbox", "role": "path & command guard", "kind": "service", "zone": "execution" },
+    { "id": "editor", "name": "Patch engine", "role": "search-replace & AST", "kind": "server", "zone": "execution" },
+    { "id": "runner", "name": "Verify runner", "role": "lint, mypy, pytest", "kind": "service", "zone": "execution" }
+  ],
+  "channels": [
+    { "id": "plan", "name": "Model turn", "color": "blue" },
+    { "id": "tool", "name": "Tool dispatch", "color": "amber" },
+    { "id": "obs", "name": "Observation", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "harness", "to": "llm", "channel": "plan",
+      "payload": "prompt + rules + tools",
+      "title": "Assemble the turn with pinned repo rules and tool schemas",
+      "wire": "system: [base_prompt, AGENTS.md]\ntools: [read_file, replace_in_file, run_verify]\nuser: \"Fix off-by-one tax rounding in billing/tax.py\"",
+      "why": "The harness keeps the static system prompt and ((tool schema)) definitions at the exact prefix of every turn so prompt caching hits across turns, while injecting only relevant repository rules."
+    },
+    {
+      "from": "llm", "to": "harness", "channel": "plan",
+      "payload": "call replace_in_file",
+      "title": "The model emits a structured edit call after reading the target",
+      "wire": "tool_call id=tc_04 name=\"replace_in_file\"\nargs: {\"path\": \"billing/tax.py\", \"old\": \"round(amt * rate)\", \"new\": \"round(amt * rate, 2)\"}",
+      "why": "Strict JSON schema validation checks required fields, types, and no unexpected keys before the harness dispatches anything to disk.",
+      "check": {
+        "type": "choice",
+        "prompt": "What should the harness do if the model passes an extra unknown argument like force=true?",
+        "options": [
+          { "text": "Return a structured tool error naming the invalid parameter", "correct": true, "why": "Returning a clear validation observation lets the model correct its call on the next turn without aborting the session." },
+          { "text": "Crash the agent process immediately with a KeyError", "why": "Uncaught exceptions throw away the trajectory when a one-line schema error message would let the model recover." },
+          { "text": "Silently strip unknown fields and hope the intent matches", "why": "Silent stripping hides hallucinations and can apply an edit with different semantics than the model expected." }
+        ]
+      }
+    },
+    {
+      "from": "harness", "to": "policy", "channel": "tool",
+      "payload": "check path & scope",
+      "title": "Policy guard verifies workspace confinement and permissions",
+      "wire": "resolve(\"/workspace/billing/tax.py\") -> inside /workspace\npath not in protected_globs (\".git/**\", \".env*\") -> ALLOW",
+      "why": "Every file and shell tool passes through a deterministic boundary outside the model's control. Canonical path resolution blocks symlink and dot-dot escapes before the editor opens a descriptor."
+    },
+    {
+      "from": "policy", "to": "editor", "channel": "tool",
+      "payload": "apply search-replace",
+      "title": "Patch engine verifies a unique match and syntax preflight",
+      "wire": "matches(old) == 1 in billing/tax.py\nast.parse(updated) -> OK\nwrite atomic temp -> rename; diff: -1/+1 line",
+      "why": "Search-replace avoids brittle line-number offsets, refuses ambiguous multi-match edits, and parses the AST before committing so malformed syntax never corrupts the worktree."
+    },
+    {
+      "from": "harness", "to": "runner", "channel": "tool",
+      "payload": "run lint + mypy + test",
+      "title": "Run the tiered verification pipeline inside the sandbox",
+      "wire": "sandbox(net=none, ro=/cache, rw=/workspace)\n1) ruff check billing/tax.py -> 0\n2) mypy billing/tax.py -> 0\n3) pytest tests/test_tax.py -> 1 failed",
+      "why": "A deterministic ((verification loop)) turns compiler, linter, and test outputs into grounded feedback. Fast static checks run first so cheap failures return in milliseconds.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why run ruff and mypy before the full pytest suite inside the verification loop?",
+        "options": [
+          { "text": "Fast checks catch syntax and type errors in milliseconds", "correct": true, "why": "Tiered feedback fails fast and saves wall-clock time, sandbox compute, and noisy test tracebacks." },
+          { "text": "Because pytest cannot run when ruff has warnings", "why": "Pytest can still execute, but running slow suites on broken types wastes time and tokens." },
+          { "text": "To reduce the model's temperature automatically", "why": "Verification ordering affects latency and signal quality, not model sampling parameters." }
+        ]
+      }
+    },
+    {
+      "from": "runner", "to": "harness", "channel": "obs",
+      "payload": "FAIL (truncated log)",
+      "title": "Truncate verbose logs and compact stale context if near budget",
+      "wire": "raw output: 31,400 chars -> saved to .agent/logs/tc_05.log\nreturned slice: 1,400 chars (head + AssertionError on Decimal)\ncontext_usage: 78% -> compact turns 1..2 into summary",
+      "why": "Raw logs flood the context window and degrade attention. Truncation keeps the failure head and tail plus a file pointer, while ((context compaction)) summarizes old read-only turns while pinning the task goal and current diff."
+    },
+    {
+      "from": "harness", "to": "llm", "channel": "obs",
+      "payload": "AssertionError obs",
+      "title": "Feed grounded failure back; model switches to Decimal quantize",
+      "wire": "tool_result tc_05: \"Expected Decimal('1.05'), got 1.05 (float)\"\nnext tool_call: replace_in_file -> Decimal.quantize(ROUND_HALF_UP)\nre-verify: ruff 0, mypy 0, pytest 14 passed",
+      "why": "With the concrete assertion in context, the model corrects float rounding to banker-safe Decimal quantization and re-runs verification until every check is green.",
+      "check": {
+        "type": "choice",
+        "prompt": "If the same AssertionError hash repeated 3 turns in a row on billing/tax.py, what should the harness do?",
+        "options": [
+          { "text": "Trigger the loop guard to pause, re-plan, or escalate", "correct": true, "why": "Repeated identical error hashes signal edit thrashing; stopping early protects the token budget and avoids mangling the file." },
+          { "text": "Raise max_steps to 100 so the model keeps trying", "why": "More turns rarely fix a stuck loop and burn cost and latency exponentially." },
+          { "text": "Delete the failing test so verification turns green", "why": "Weakening tests creates silent regressions and invalidates verification." }
+        ]
+      }
+    },
+    {
+      "from": "llm", "to": "harness", "channel": "plan",
+      "payload": "end_turn + summary",
+      "title": "Clean termination with diff, verification proof, and cost ledger",
+      "wire": "stop_reason: end_turn | steps: 5/20 | cost: $0.09\ngit diff --stat: billing/tax.py | 4 ++--\nverified: ruff=0, mypy=0, pytest=14/14",
+      "why": "The loop exits only when the model stops emitting tool calls and the harness records the exact git diff, passing checks, and token spend for review."
+    }
+  ],
+  "glossary": [
+    { "term": "tool schema", "definition": "The strict JSON contract defining a tool's name, parameters, types, and constraints so model calls can be validated deterministically before execution." },
+    { "term": "verification loop", "definition": "An automated feedback cycle running fast static checks (lint, typecheck) and targeted tests after edits so the agent grounds fixes in real execution." },
+    { "term": "context compaction", "definition": "Summarizing or pruning older tool outputs and trajectories while pinning the user goal, rules, and active diff so context stays sharp under window limits." }
+  ],
+  "closing": [
+    "Reliable coding agents are built less by clever prompts and more by disciplined harness engineering: strict schemas, deterministic sandboxes, syntax-checked edits, fast tiered verification, and bounded loops.",
+    "Every boundary in this trace turns a stochastic failure—bad paths, ambiguous patches, flooded logs, or infinite retries—into a cheap, inspectable recovery."
+  ]
+}

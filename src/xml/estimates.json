@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: in <Batch xmlns=\"urn:pay:v1\" schemaVer=\"1.0\"><Tx id=\"T1\"><Amt ccy=\"EUR\">100.00</Amt></Tx></Batch>, which namespace URI do Batch, Tx, and the ccy attribute belong to?",
+  "a": "Batch and Tx belong to \"urn:pay:v1\" because the default namespace applies to unprefixed elements. The ccy and id attributes have NO namespace (empty URI), because unprefixed attributes never inherit the default namespace."
+ },
+ "1": {
+  "q": "Predict: payment-batch.xsd sets elementFormDefault=\"qualified\" and imports common-types.xsd from urn:common:v1. What happens if an instance sends <amt>12.345</amt> (3 decimals) or omits a required xs:choice branch?",
+  "a": "XSD rejects both: 12.345 violates xs:fractionDigits value=\"2\" on MoneyType, and omitting both iban and bic violates the xs:choice compositor (minOccurs defaults to 1)."
+ },
+ "2": {
+  "q": "Predict: why does resolving urn:pay:v1 through an OASIS catalog.xml matter in production, and what extra bug does an XSD 1.1 xs:assert catch that XSD 1.0 cannot?",
+  "a": "The catalog maps schema URIs to local files so validation never stalls on outbound HTTP calls or breaks in air-gapped networks. XSD 1.1 xs:assert checks cross-field invariants like CtrlSum = sum(Tx/Amt), which XSD 1.0 grammar rules cannot express."
+ },
+ "3": {
+  "q": "Predict: back of the envelope, a 500 MB XML trade dump is parsed with DOM vs StAX chunked unmarshalling. Roughly how much JVM heap does each need?",
+  "a": "DOM expands XML trees roughly 4x to 5x raw size, needing 2 to 2.5 GB of heap before GC overhead (often OOM). StAX holds only the current <Tx> subtree (~2 KB), keeping heap flat at a few megabytes regardless of file size."
+ },
+ "4": {
+  "q": "Predict: on a document with xmlns=\"urn:pay:v1\", why does the XPath expression //Tx[Amt > 1000] return 0 nodes, while //p:Tx[p:Amt > 1000] with NamespaceContext p -> urn:pay:v1 returns 2 nodes?",
+  "a": "In XPath 1.0, unprefixed element names always match the null (empty) namespace, never the document's default namespace. Binding a prefix in NamespaceContext is mandatory even when the XML uses a default xmlns."
+ },
+ "5": {
+  "q": "Predict: an XSLT stylesheet defines a template for p:Tx in mode=\"summary\" and mode=\"detail\", plus an identity rule. What happens if an element has no matching template in default mode?",
+  "a": "XSLT's built-in template rule fires: it descends into child elements and copies all descendant text nodes to the output, producing garbled raw text unless you explicitly suppress or handle unmatched elements."
+ },
+ "6": {
+  "q": "Predict: a batch has 50,000 transactions across 8 currencies. Roughly how many node visits does a naive //p:Tx[p:Amt/@ccy = $c] loop perform compared with Muenchian grouping via xsl:key?",
+  "a": "Naive grouping scans all 50,000 nodes per row or distinct check (up to 2.5 billion comparisons, O(N^2)). An xsl:key builds one hash index in O(N) and serves each key('tx-by-ccy', ccy) lookup in O(1), cutting runtime from minutes to under a second."
+ },
+ "7": {
+  "q": "Predict: why should JAXBContext be created once as a static singleton while Marshaller and Unmarshaller must be created per thread or per call?",
+  "a": "JAXBContext scans annotations and compiles binding metadata (expensive, but thread-safe). Marshaller and Unmarshaller hold mutable per-document state and are NOT thread-safe, so sharing one across threads causes silent corruption or crashes."
+ },
+ "8": {
+  "q": "Predict: a signed <Batch> element is wrapped inside a <soap:Envelope xmlns:soap=\"...\"> and its attributes are reordered. Does Exclusive C14N (exc-c14n) verification still pass, and what if <Amt> changes from 100.00 to 100.01?",
+  "a": "Exclusive C14N normalizes attribute order and ignores unused ancestor namespaces like xmlns:soap, so wrapping and formatting changes still verify. Changing 100.00 to 100.01 alters the SHA-256 Reference digest and fails verification immediately."
+ },
+ "9": {
+  "q": "Predict: an attacker sends a 1 KB Billion Laughs payload with 9 nested entity levels (10x expansion each), and a partner sends a v1.1 XML with a new trailing <ext:RiskScore> element. What does the hardened pipeline do for each?",
+  "a": "With disallow-doctype-decl enabled, the parser rejects the Billion Laughs DOCTYPE immediately before expanding a single byte (preventing 10^9 expansion). The v1.1 XML passes v1 validation cleanly because <xs:any namespace=\"##other\" processContents=\"lax\"/> accepts unknown foreign extensions without UPA ambiguity."
+ }
+}

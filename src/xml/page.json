@@ -1,0 +1,107 @@
+{
+  "name": "XML, XSD and XSLT",
+  "slug": "xml-xsd-xslt",
+  "sub": "Enterprise XML engineering from wire syntax to signed financial feeds: well-formed vs valid documents, namespaces and elementFormDefault, DOM vs SAX vs StAX streaming parsers, XSD 1.0/1.1 schemas and facets, XPath axes and predicates, XSLT templates, modes and Muenchian grouping, JAXB and Jackson XML binding, Exclusive C14N and XMLDSig, XXE and Billion Laughs hardening, and schema evolution for ISO 20022 and FpML. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a settlement-pipeline trace, a scenario quiz, 20 quiz questions and ten production debug cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#8A5A1A; --on-accent:#FFFFFF; --tint:#F7EFE0; --tag:#6D4512;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#E5B468; --on-accent:#261704; --tint:#382811; --tag:#EFC98E;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts covering the full XML stack: well-formed syntax versus schema validity, namespaces and qualification rules, DOM/SAX/StAX parsers, XSD 1.0/1.1 compositors, facets and modular schemas, XPath axes and namespace contexts, XSLT templates, modes and keys, JAXB/Jackson binding, Canonical XML and XMLDSig, XXE/Billion Laughs defense and enterprise schema versioning. Each pairs a clear mental model with an Instead-of and Try comparison.",
+    "build": "Walk through a realistic ten-step XML settlement pipeline with representative code and illustrative terminal outputs: author a namespaced payment batch, compose modular XSD 1.0/1.1 schemas with offline XML Catalogs, stream gigabyte feeds with StAX, query with namespace-aware XPath, transform and group with XSLT templates and keys, bind safely with JAXB, sign with Exclusive C14N and XMLDSig, and harden against XXE and breaking schema changes.",
+    "quiz": "Twenty questions on well-formedness, namespaces, streaming parsers, XSD 1.0/1.1, XPath, XSLT grouping, JAXB binding, C14N/XMLDSig, XXE defense and schema evolution. Pick an answer to check your reasoning.",
+    "debug": "Ten production incidents from enterprise XML pipelines: zero-match XPath queries, DOM out-of-memory crashes, unqualified child schema errors, include-vs-import failures, runaway XSLT text dumps, quadratic stylesheet joins, XXE file disclosure, broken XMLDSig digests after SOAP wrapping, JAXB Metaspace leaks and Unique Particle Attribution schema errors."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug the incidents",
+  "verdicts": [
+    "Ready to architect, secure and debug enterprise XML pipelines.",
+    "Solid grasp. Review the concepts behind the items you missed.",
+    "Revisit Learn and Build, then take another pass."
+  ],
+  "ranks": [
+    "XML architect",
+    "Senior engineer",
+    "Integration engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One ISO 20022-style payment batch from originating bank to clearing ledger: XXE-hardened ingress, offline XML Catalog resolution, Exclusive C14N signature verification, XSD validation, StAX chunked streaming, XSLT reconciliation and JAXB persistence. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architecture decisions as Principal Integration Engineer for a clearing house ingesting ISO 20022 and FpML XML from 140 banks: XXE defense, streaming parsers, offline catalogs, namespace-aware XPath, XSLT grouping, Exclusive C14N, JAXB concurrency and schema evolution. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "W3C XML 1.0 (Fifth Edition)",
+      "url": "https://www.w3.org/TR/xml/",
+      "note": "well-formedness grammar, entities and character rules"
+    },
+    {
+      "label": "W3C XML Schema (XSD) 1.1 Part 1: Structures",
+      "url": "https://www.w3.org/TR/xmlschema11-1/",
+      "note": "complex types, compositors, assertions and UPA rules"
+    },
+    {
+      "label": "W3C XSLT 3.0 Recommendation",
+      "url": "https://www.w3.org/TR/xslt-30/",
+      "note": "templates, modes, keys, grouping and streaming transforms"
+    },
+    {
+      "label": "W3C XML Signature Syntax and Processing 1.1",
+      "url": "https://www.w3.org/TR/xmldsig-core1/",
+      "note": "XMLDSig structure, transforms and Exclusive C14N"
+    },
+    {
+      "label": "OWASP XXE Prevention Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+      "note": "hardening Java, .NET and Python XML parsers against XXE"
+    }
+  ]
+}

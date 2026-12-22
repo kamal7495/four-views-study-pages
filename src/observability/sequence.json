@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "title": "One failing checkout through a correlated observability stack",
+  "subtitle": "A client request enters the gateway, propagates W3C ((traceparent)) across services, emits correlated JSON logs and a histogram ((exemplar)), and passes through an OpenTelemetry Collector that redacts PII and applies ((tail-based sampling)) to keep the error trace.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "edge", "name": "Request Path" },
+    { "id": "telemetry", "name": "Telemetry Pipeline" }
+  ],
+  "participants": [
+    { "id": "gw", "name": "API Gateway", "role": "root span, traceparent", "kind": "service", "zone": "edge" },
+    { "id": "checkout", "name": "Checkout API", "role": "child spans, logs, RED", "kind": "server", "zone": "edge" },
+    { "id": "payments", "name": "Payments API", "role": "downstream call, 504", "kind": "server", "zone": "edge" },
+    { "id": "collector", "name": "OTel Collector", "role": "redact, tail-sample", "kind": "service", "zone": "telemetry" },
+    { "id": "backends", "name": "Observability Store", "role": "metrics, logs, traces", "kind": "database", "zone": "telemetry" }
+  ],
+  "channels": [
+    { "id": "rpc", "name": "App Traffic", "color": "blue" },
+    { "id": "otlp", "name": "OTLP Export", "color": "violet" },
+    { "id": "query", "name": "Correlation", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "gw",
+      "to": "checkout",
+      "channel": "rpc",
+      "payload": "POST + traceparent",
+      "title": "Gateway starts the root span and injects W3C traceparent",
+      "wire": "POST /v1/checkout\ntraceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\ntracestate: vendor=edge-us-east",
+      "why": "At the edge, the gateway generates a 16-byte trace_id and an 8-byte root span_id, then forwards both in the W3C ((traceparent)) header. Every downstream service extracts this header so its spans attach to the same distributed trace tree.",
+      "check": {
+        "type": "choice",
+        "prompt": "In traceparent 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01, what does the trailing 01 indicate?",
+        "options": [
+          { "text": "The trace-flags byte marks this trace as sampled by the caller", "correct": true, "why": "Right. Bit 0 of trace-flags (01) records the caller's sampling hint; 00 means not sampled at head." },
+          { "text": "The trace protocol version number is 1", "why": "The version is the leading 00; the trailing byte holds trace-flags." },
+          { "text": "The request has crossed exactly one service hop so far", "why": "traceparent does not carry a hop counter; hop depth is reconstructed from parent_span_id links." }
+        ]
+      }
+    },
+    {
+      "from": "checkout",
+      "to": "payments",
+      "channel": "rpc",
+      "payload": "charge + child span",
+      "title": "Checkout creates a child span and calls Payments",
+      "wire": "POST /v1/charges\ntraceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-7b21c4e98a10f302-01\n{\"order_id\": \"ord_8841\", \"amount_cents\": 4900}",
+      "why": "Checkout keeps the exact same trace_id (4bf9...4736), creates a new span_id (7b21...f302) whose parent is the gateway span, and injects the updated traceparent into the outbound HTTP request to Payments."
+    },
+    {
+      "from": "payments",
+      "to": "checkout",
+      "channel": "rpc",
+      "payload": "504 Gateway Timeout",
+      "title": "Payments times out after 2.1 s and records an error span",
+      "wire": "HTTP/1.1 504 Gateway Timeout   (2104 ms)\nspan.status = ERROR\nspan.event  = exception(TimeoutError: card-network read timeout)",
+      "why": "When the upstream card network stalls, Payments marks its span status as ERROR, attaches a structured exception event, and returns 504. Checkout logs one structured JSON error line carrying the exact trace_id and span_id."
+    },
+    {
+      "from": "checkout",
+      "to": "collector",
+      "channel": "otlp",
+      "payload": "spans + JSON logs",
+      "title": "Services export OTLP spans and correlated JSON logs to the Collector",
+      "wire": "OTLP/gRPC :4317 -> traces + logs\n{\"ts\":\"2026-12-22T15:04:05Z\",\"level\":\"ERROR\",\"msg\":\"charge_failed\",\n \"trace_id\":\"4bf9...4736\",\"span_id\":\"7b21...f302\",\"route\":\"/v1/checkout\"}",
+      "why": "Applications stay decoupled from vendor backends by shipping spans and structured logs over OTLP to the OpenTelemetry Collector. Because every log line includes trace_id and span_id, logs and traces link deterministically without timestamp guesswork."
+    },
+    {
+      "from": "checkout",
+      "to": "collector",
+      "channel": "otlp",
+      "payload": "RED histogram + traceID",
+      "title": "Checkout emits a RED duration histogram with a trace exemplar",
+      "wire": "http_server_duration_seconds_bucket{route=\"/v1/checkout\",status=\"504\",le=\"2.5\"} +1\n# {trace_id=\"4bf92f3577b34da6a3ce929d0e0e4736\"} 2.104 1766415845",
+      "why": "Metrics keep low-cardinality labels (route template and status class, never order_id or user_id) so Prometheus memory stays bounded. Attaching an ((exemplar)) embeds a sample trace_id on the slow bucket without adding any new time series.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why attach trace_id as an exemplar instead of as a normal Prometheus metric label?",
+        "options": [
+          { "text": "A trace_id label creates a new time series per request and causes a cardinality explosion", "correct": true, "why": "Right. Exemplars are stored out-of-band in a fixed ring buffer, linking a bucket spike to a trace without multiplying series." },
+          { "text": "Prometheus labels only accept numeric values, not hexadecimal strings", "why": "Prometheus labels are UTF-8 strings; the problem is unbounded cardinality, not data type." },
+          { "text": "Exemplars encrypt the trace_id so unauthorized engineers cannot read it", "why": "Exemplars are plain metadata references for jumping from graphs to traces, not a security feature." }
+        ]
+      }
+    },
+    {
+      "from": "collector",
+      "to": "backends",
+      "channel": "otlp",
+      "payload": "scrubbed + sampled",
+      "title": "Collector enforces memory limits, scrubs PII, and tail-samples the trace",
+      "wire": "processors: [memory_limiter, transform/redact_pii, tail_sampling, batch]\ndecision: KEEP trace 4bf9...4736 (policy: status_code == ERROR)",
+      "why": "All spans for trace 4bf9...4736 were routed by traceID to the same Collector replica. After waiting the decision window, ((tail-based sampling)) sees the ERROR span from Payments and keeps 100% of the trace while dropping 99% of fast 200 OK traces.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why must every span of trace 4bf9...4736 land on the same tail-sampling Collector replica?",
+        "options": [
+          { "text": "The sampler needs the full trace in one replica's memory to see the error before deciding", "correct": true, "why": "Right. If spans split across replicas, replicas that only see healthy spans drop them and leave fragmented traces." },
+          { "text": "OTLP/gRPC connections fail if two services talk to different Collector pods", "why": "Services can talk to any gateway Collector; consistent hashing by traceID routes spans to the right sampler replica." },
+          { "text": "Tail sampling strips the trace_id from spans unless they arrive on one TCP socket", "why": "Spans retain their trace_id across hops; grouping is needed so the policy evaluates the whole trace together." }
+        ]
+      }
+    },
+    {
+      "from": "backends",
+      "to": "gw",
+      "channel": "query",
+      "payload": "burn-rate alert -> p99",
+      "title": "Multi-window SLO burn-rate alert fires and links to the RED dashboard",
+      "wire": "ALERT CheckoutHighBurnRate (14.4x over 5m and 1h)\nGrafana p99 spike at 15:04 -> click exemplar dot -> trace_id=4bf9...4736",
+      "why": "Instead of paging on noisy CPU usage, a multi-window burn-rate alert wakes the on-call only when the 99.9% SLO error budget is burning fast. Clicking the exemplar dot on the latency spike opens the exact slow trace."
+    },
+    {
+      "from": "backends",
+      "to": "checkout",
+      "channel": "query",
+      "payload": "trace -> correlated logs",
+      "title": "On-call pivots from the failing span directly to scrubbed JSON logs",
+      "wire": "trace 4bf9...4736 -> span 7b21...f302 (Payments 504, 2104 ms)\nlogs{trace_id=\"4bf9...4736\"} -> \"card-network timeout, retry_attempt=2, card=[REDACTED]\"",
+      "why": "From the flame graph, the engineer sees Payments spent 2.1 s waiting on the card network and pivots straight to the correlated JSON logs—with zero PII exposure and seconds from alert to root cause."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "traceparent",
+      "definition": "The W3C Trace Context HTTP header (version-trace_id-parent_id-trace_flags) that propagates distributed trace identity across service boundaries."
+    },
+    {
+      "term": "exemplar",
+      "definition": "A concrete trace_id reference attached to a metric observation (such as a histogram bucket) that links aggregate charts to individual traces without adding label cardinality."
+    },
+    {
+      "term": "tail-based sampling",
+      "definition": "A trace sampling strategy that buffers spans at the collector until a trace finishes, keeping 100% of errors and high-latency outliers while downsampling routine healthy traffic."
+    }
+  ],
+  "closing": [
+    "Logs, metrics and traces only become true observability when they share a common thread: low-cardinality metrics detect the symptom, exemplars jump straight to the offending trace, and trace_id links the exact structured log lines.",
+    "Putting an OpenTelemetry Collector in the middle keeps application code vendor-neutral while enforcing PII scrubbing, memory protection and tail-based sampling at fleet scale."
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "From AG Grid SSRM to GraphQL, DataLoader and live ticks",
+  "subtitle": "Trace one trading blotter session: an SSRM viewport block request flows through Apollo Client and GraphQL cost validation, batches SQL with DataLoader, hydrates the normalized cache, commits an optimistic cancel and streams live updates without React stalls.",
+  "theme": "slate",
+  "zones": [
+    { "id": "browser", "name": "Browser (React + Apollo + AG Grid)" },
+    { "id": "backend", "name": "GraphQL & Data Layer" }
+  ],
+  "participants": [
+    { "id": "grid", "name": "AG Grid", "role": "SSRM & async blotter", "kind": "app", "zone": "browser" },
+    { "id": "apollo", "name": "Apollo Client", "role": "InMemoryCache & links", "kind": "browser", "zone": "browser" },
+    { "id": "gql", "name": "GraphQL Server", "role": "SDL, cost check, resolvers", "kind": "server", "zone": "backend" },
+    { "id": "loader", "name": "DataLoader", "role": "per-request batch & cache", "kind": "service", "zone": "backend" },
+    { "id": "db", "name": "Postgres", "role": "keyset queries & writes", "kind": "database", "zone": "backend" }
+  ],
+  "channels": [
+    { "id": "cache", "name": "Cache & Grid API", "color": "teal" },
+    { "id": "gql", "name": "GraphQL HTTP / WS", "color": "blue" },
+    { "id": "data", "name": "Batch & SQL", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "grid", "to": "apollo", "channel": "cache",
+      "payload": "SSRM getRows(0..99)",
+      "title": "AG Grid requests the first 100-row viewport block with sort and filter",
+      "wire": "getRows({ startRow: 0, endRow: 100,\n  sortModel: [{ colId: \"notional\", sort: \"desc\" }],\n  filterModel: { status: { values: [\"OPEN\", \"PARTIAL\"] } } })",
+      "why": "With the Server-Side Row Model (SSRM), AG Grid never loads all 400,000 rows into memory. Instead, it asks the datasource for one 100-row block at a time and passes the active sortModel and filterModel directly into the GraphQL query variables."
+    },
+    {
+      "from": "apollo", "to": "gql", "channel": "gql",
+      "payload": "POST /graphql (query)",
+      "title": "Apollo sends the typed GraphQL query and the server validates cost",
+      "wire": "POST /graphql\n{\"operationName\":\"BlotterBlock\",\"variables\":{\"first\":100,\"sort\":[{\"field\":\"NOTIONAL\",\"dir\":\"DESC\"}]}}\n-> depth=3 (<=5), cost=240 (<=1000): ALLOWED",
+      "why": "Before executing a single resolver, the GraphQL server parses the query against the SDL and runs depth and ((query complexity)) validation. Rejecting abusive nested queries at validation time protects Postgres from accidental or malicious fan-out."
+    },
+    {
+      "from": "gql", "to": "loader", "channel": "data",
+      "payload": "100x deskLoader.load()",
+      "title": "Order resolvers enqueue 100 desk lookups into a per-request DataLoader",
+      "wire": "Order.desk(order) => ctx.loaders.deskById.load(order.deskId)\n// Enqueued in same event-loop tick: [\"d-1\",\"d-2\",\"d-1\",\"d-4\",...]",
+      "why": "After fetching 100 orders, GraphQL invokes the Order.desk field resolver 100 times in parallel. Rather than firing 100 SQL queries (the N+1 problem), each call queues its key into a per-request ((DataLoader)) instance created inside GraphQL context.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why must DataLoader be instantiated per GraphQL request instead of once at module startup?",
+        "options": [
+          { "text": "Per-request scoping prevents stale reads and cross-user authorization leaks", "correct": true, "why": "Right. DataLoader memoizes keys in memory for its lifetime; sharing one instance across HTTP requests leaks private rows and stale data between callers." },
+          { "text": "DataLoader only batches keys when fewer than ten requests share it", "why": "Batching happens per event-loop tick regardless of request count; the reason for per-request instances is cache isolation and freshness." },
+          { "text": "GraphQL forbids storing objects outside resolver arguments", "why": "GraphQL has no such restriction; developers accidentally create module-scoped loaders all the time, causing subtle security bugs." }
+        ]
+      }
+    },
+    {
+      "from": "loader", "to": "db", "channel": "data",
+      "payload": "1x SELECT ANY($1)",
+      "title": "DataLoader deduplicates keys and executes one batched SQL query",
+      "wire": "SELECT id, code, region FROM desks WHERE id = ANY($1)\n-- $1 = ['d-1', 'd-2', 'd-3', 'd-4'] (4 unique IDs from 100 orders)\n-- Results re-ordered to match keys.length exactly",
+      "why": "At the end of the microtask tick, DataLoader deduplicates the 100 calls down to 4 unique desk IDs, executes a single SQL query, and returns an array aligned strictly with the input keys (returning null for any missing key)."
+    },
+    {
+      "from": "gql", "to": "apollo", "channel": "gql",
+      "payload": "200 JSON (edges+nodes)",
+      "title": "Apollo normalizes every entity into InMemoryCache by typename and key",
+      "wire": "{\n  \"Order:ord-42\": { \"__typename\":\"Order\", \"id\":\"ord-42\", \"status\":\"OPEN\", \"desk\":{\"__ref\":\"Desk:d-1\"} },\n  \"Desk:d-1\": { \"__typename\":\"Desk\", \"id\":\"d-1\", \"code\":\"EQ-LDN\" }\n}",
+      "why": "Apollo's ((InMemoryCache)) flattens the nested tree into a normalized table keyed by __typename plus id (or custom keyFields). Storing Desk:d-1 once means any future mutation that updates that desk automatically propagates to every order referencing it.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens in InMemoryCache if a query omits id (or keyFields) on a normalized type?",
+        "options": [
+          { "text": "The server rejects the query during SDL validation", "why": "The GraphQL server has no requirement that clients select id unless a custom lint rule enforces it." },
+          { "text": "Apollo cannot normalize the object by ID and falls back to embedding it under its parent field", "correct": true, "why": "Right. Without the key fields, Apollo cannot produce Order:ord-42, so mutations returning Order:ord-42 will not automatically update that un-normalized copy." },
+          { "text": "Apollo throws a fatal network error and retries the request", "why": "Apollo still returns the data, but silently loses cross-query normalization for that object." }
+        ]
+      }
+    },
+    {
+      "from": "apollo", "to": "grid", "channel": "cache",
+      "payload": "params.success(block)",
+      "title": "The SSRM datasource hands 100 rows and rowCount to AG Grid",
+      "wire": "params.success({\n  rowData: data.orders.edges.map(e => e.node),\n  rowCount: data.orders.totalCount\n});",
+      "why": "AG Grid populates its block cache with the 100 rows, sizes the virtual scrollbar using rowCount, and renders only the ~25 rows visible in the viewport. Stable row identity via getRowId ensures selection and cell focus survive refreshes."
+    },
+    {
+      "from": "apollo", "to": "gql", "channel": "gql",
+      "payload": "Mutation + optimistic",
+      "title": "A trader cancels an order with an optimistic UI write",
+      "wire": "mutate({ variables: { id: \"ord-42\" },\n  optimisticResponse: { cancelOrder: { __typename:\"Order\", id:\"ord-42\", status:\"CANCELLED\" } } })",
+      "why": "Apollo writes the predicted status into a temporary optimistic cache layer immediately (0 ms perceived latency) while the mutation travels to the server. When the server responds, Apollo replaces the optimistic layer with authoritative server data—or discards it on error.",
+      "check": {
+        "type": "choice",
+        "prompt": "The server rejects cancelOrder because ord-42 already filled. What does Apollo do to the optimistic cache write?",
+        "options": [
+          { "text": "Leaves status as CANCELLED until the user reloads the page", "why": "Optimistic responses live in a separate rollback layer, not permanently in the root cache." },
+          { "text": "Discards the optimistic layer so the UI automatically rolls back to the last confirmed state", "correct": true, "why": "Right. Apollo drops the failed optimistic layer and re-emits the authoritative cached value so the grid reflects reality." },
+          { "text": "Evicts the entire InMemoryCache and refetches every active query", "why": "Only the failed mutation's optimistic layer is rolled back; unrelated cache entries remain untouched." }
+        ]
+      }
+    },
+    {
+      "from": "gql", "to": "grid", "channel": "gql",
+      "payload": "WS tick -> AsyncTx",
+      "title": "Live subscription ticks batch directly into AG Grid via applyTransactionAsync",
+      "wire": "// WebSocket subscription onData:\ngridRef.current.api.applyTransactionAsync({ update: [tick] });\n// asyncTransactionWaitMillis: 50 -> batched DOM cell flash, 0 React re-renders",
+      "why": "Instead of pushing 120 ticks per second into React state (which would re-render the component tree and stall scrolling), the subscription callback calls applyTransactionAsync. AG Grid matches the row by getRowId, coalesces updates every 50 ms, and flashes only the changed price cells."
+    }
+  ],
+  "glossary": [
+    { "term": "query complexity", "definition": "A static score computed before execution from selected fields and list multipliers (like first: 100) to reject overly expensive GraphQL queries early." },
+    { "term": "DataLoader", "definition": "A per-request batching and memoization utility that collects keys requested within one event-loop tick and fetches them in a single backend call." },
+    { "term": "InMemoryCache", "definition": "Apollo Client's normalized client-side store that keys entities by __typename and keyFields so mutations update every subscribed view automatically." }
+  ],
+  "closing": [
+    "Fast data-intensive UIs align every layer: GraphQL shapes exact payloads and bounds query cost, DataLoader collapses N+1 fan-out into batched SQL, and Apollo normalizes entity state across components.",
+    "At the presentation edge, AG Grid SSRM keeps memory constant across hundreds of thousands of rows while applyTransactionAsync absorbs high-frequency subscription ticks without waking React's reconciler."
+  ]
+}

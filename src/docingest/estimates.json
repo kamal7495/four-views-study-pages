@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: a corpus has 5 files on disk and 5 in the previous manifest. One PDF is unchanged, one Markdown file was edited, one new HTML guide appeared, one old DOCX was deleted, and one unchanged PDF now runs under a bumped pipeline_version. How many files must be re-ingested, skipped, and tombstoned?",
+    "a": "Three files are queued for ingestion (the edited Markdown, the new HTML guide, and the unchanged PDF whose pipeline_version changed), one unchanged file with the same pipeline_version is skipped, and one deleted DOCX is marked for tombstone deletion."
+  },
+  "1": {
+    "q": "Predict: a 4-page PDF has two native two-column pages (900 chars each), one native page with a 15-char scanned-stamp header and a full-page raster image, and one blank separator page. How many pages go to layout extraction, how many to OCR, and how many are dropped?",
+    "a": "Two pages go to native column-sorted layout extraction, one image-dominated page (15 chars < 50 threshold and image coverage > 70%) routes to OCR, and one empty page is logged and dropped so zero-text artifacts do not pollute downstream metrics."
+  },
+  "2": {
+    "q": "Predict: an exported Confluence HTML page has a 240-token sidebar nav, a cookie banner, 3 headings with paragraphs, and a footer, while a 12-page PDF repeats 'Confidential — Page N of 12' on every page. What happens to embedding recall if those boilerplate blocks stay in the stream?",
+    "a": "Boilerplate nav links and repeating footers inflate token counts, create false lexical matches on words like 'Confidential' or 'Home', and dilute chunk embeddings. Stripping semantic nav/footer tags and recurring edge-band lines cuts roughly 20-35% of noise tokens before chunking."
+  },
+  "3": {
+    "q": "Predict: a 22-row SLA pricing table is serialized to Markdown and exceeds a 300-token chunk limit. If you split it into 3 row-groups of 8, 8, and 6 rows while repeating the 2-line header row on every group, how many table chunks and how many summary chunks are emitted?",
+    "a": "Three self-contained Markdown table chunks (each retaining the column headers so every cell stays interpretable) plus one natural-language table summary chunk linked to the same table_id—four indexed units total instead of headless fragments."
+  },
+  "4": {
+    "q": "Predict: a 1,100-token section contains an H2 heading, a 180-token code block, and 900 tokens of prose. With a 350-token max chunk budget, 50-token overlap on prose splits, and atomic code blocks, roughly how many chunks are produced and will the code block ever be cut in half?",
+    "a": "Four chunks total: the 180-token code block stays intact in its own atomic block, and the 900 tokens of prose split into three ~330-token overlapping chunks—each prefixed with the H2 breadcrumb so no chunk loses its section context."
+  },
+  "5": {
+    "q": "Predict: a 900-token parent section is split into four 225-token child chunks, each prefixed with a 25-token contextual header '[Handbook | Leave Policy > Parental | 2026-01]'. How many vectors are stored in the vector index, and how many tokens are returned to the LLM when two sibling children hit top-k?",
+    "a": "Four 250-token child vectors are stored in the vector index, but because both retrieved children share the same parent_id, the retriever deduplicates by parent_id and returns the single 900-token parent section once—giving full context without doubling prompt tokens."
+  },
+  "6": {
+    "q": "Predict: 100 discovered files contain 12 exact SHA-256 mirrors, 8 near-duplicate drafts with 0.91 shingle Jaccard similarity to newer canonical files, and 14 remaining files containing customer emails or SSNs. How many unique documents reach the embedder, and can raw SSNs appear in either embeddings or stored payloads?",
+    "a": "80 canonical documents reach the embedder (12 exact and 8 near-duplicates dropped), and zero raw SSNs or emails appear anywhere downstream because PII redaction runs on the canonical text before both parent storage and child embedding."
+  },
+  "7": {
+    "q": "Predict: an HR policy has tenant_id='acme', allowed_groups=['hr-fulltime', 'exec'], and effective_from='2026-01-01'. A contractor in group ['contractors'] asks about severance. When must the ACL filter execute so top-k recall is not silently collapsed to zero results?",
+    "a": "The ACL filter must run inside the vector search as a pre-filter (not post-filtering top-k after retrieval). Post-filtering could return 5 restricted HR chunks, drop all 5, and hand the LLM zero context even when public contractor docs existed at ranks 6-10."
+  },
+  "8": {
+    "q": "Predict: doc 'policy-42' previously had 14 chunks indexed (indices 0..13). After a legal edit shortens the policy, the new parse produces 9 chunks (indices 0..8) with new deterministic IDs. If you only upsert the 9 new chunks without reconciling old IDs, how many chunks for 'policy-42' now live in the vector store?",
+    "a": "All 23 chunks (or 14 if indices 0..8 collided and 9..13 survived) remain live—leaving 5 to 14 stale zombie chunks from the deleted clauses. Reconciling previous chunk_ids for doc_id and deleting the diff removes every stale chunk cleanly."
+  },
+  "9": {
+    "q": "Predict: after upgrading a PDF parser, a nightly batch shows 0 exceptions, but mean OCR confidence drops from 0.94 to 0.71, empty-page rate jumps from 1% to 14%, and golden-set Recall@5 falls from 0.88 to 0.64. Should the pipeline promote the new index alias?",
+    "a": "No—fail the quality gate and keep serving the previous alias. Silent extraction regressions rarely throw Python exceptions; automated ingestion metrics plus golden retrieval recall are what catch broken layouts before users see bad answers."
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Lead engineer, Oracle settlement platform",
+  "subtitle": "Eight production decisions that keep a Java and Oracle Database platform fast, atomic, and outage-free.",
+  "theme": "ember",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the lead backend engineer for a Java settlement platform backed by Oracle Database. Peak traffic processes 4,000 ledger entries per second alongside nightly reconciliation exports and legacy PL/SQL reporting packages.",
+      "Recent incidents include Shared Pool CPU spikes during market open, ORA-01000 cursor exhaustion, 45-second report downloads, ORA-01555 failures overnight, and sudden execution plan regressions."
+    ],
+    "role": {
+      "title": "Lead Java & Oracle Engineer",
+      "description": "You own JDBC standards, connection pooling, SQL performance reviews, and production incident fixes across five microservices."
+    },
+    "goal": "Eliminate parsing storms, cursor leaks, network chattiness, and plan regressions using idiomatic JDBC and Oracle SQL practices."
+  },
+  "questions": [
+    {
+      "id": "shared-pool",
+      "situation": "At market open, Oracle CPU hits 95% with heavy 'library cache: mutex X' waits. V$SQL shows 180,000 nearly identical SELECT statements differing only in the literal account_id value.",
+      "prompt": "What is the right permanent fix?",
+      "options": [
+        {
+          "text": "Double the Oracle SHARED_POOL_SIZE parameter so all 180,000 cursors fit in memory",
+          "tempting": "More memory feels like an easy DBA fix for a pool pressure alert.",
+          "why": "A larger Shared Pool actually worsens latch/mutex scan times and still burns CPU hard-parsing every new literal.",
+          "trap": true
+        },
+        {
+          "text": "Rewrite the Java queries to use PreparedStatement bind variables (?) so one cursor is reused",
+          "correct": true,
+          "why": "Bind variables collapse 180,000 distinct SQL_IDs into one shared cursor, replacing hard parses with soft parses and closing SQL injection holes."
+        },
+        {
+          "text": "Add a /*+ NO_MERGE */ hint to each query so Oracle skips Shared Pool caching",
+          "tempting": "Bypassing the cache sounds like it removes mutex contention.",
+          "why": "NO_MERGE controls view merging, not cursor caching; every SQL statement still parses through the Shared Pool."
+        },
+        {
+          "text": "Increase HikariCP maximumPoolSize from 20 to 200 so queries do not queue in Java",
+          "tempting": "More connections seem to ease latency spikes.",
+          "why": "Opening 10x more concurrent sessions amplifies Shared Pool mutex contention and makes the CPU thrash even harder."
+        }
+      ],
+      "takeaway": "Always use PreparedStatement bind variables; never solve a hard-parse storm by enlarging the Shared Pool or connection pool."
+    },
+    {
+      "id": "cursor-leak",
+      "situation": "Six hours after deployment, the payment service throws ORA-01000: maximum open cursors exceeded. Code review finds a helper that creates a PreparedStatement and ResultSet inside a for-loop and closes only the Connection at the end.",
+      "prompt": "How do you fix the service?",
+      "options": [
+        {
+          "text": "Raise Oracle's OPEN_CURSORS parameter from 300 to 10,000 to give the loop headroom",
+          "tempting": "It clears the error quickly without touching Java code.",
+          "why": "Raising the limit only delays exhaustion and wastes PGA memory per session; a leak will eventually breach 10,000 too.",
+          "trap": true
+        },
+        {
+          "text": "Prepare the statement once outside the loop and wrap Statement and ResultSet in try-with-resources",
+          "correct": true,
+          "why": "Closing each ResultSet immediately frees its server cursor, and reusing one PreparedStatement inside try-with-resources eliminates both the leak and repeated statement setup."
+        },
+        {
+          "text": "Call System.gc() after every 100 iterations so finalizers close unused ResultSets",
+          "tempting": "Garbage collection cleans up unreferenced Java objects.",
+          "why": "JVM finalizers are non-deterministic and deprecated; relying on GC leaves Oracle cursors open and causes stop-the-world pauses."
+        },
+        {
+          "text": "Disable connection pooling and open a fresh DriverManager connection per loop iteration",
+          "tempting": "Closing a physical session destroys all its cursors.",
+          "why": "Creating a fresh Oracle session per query destroys throughput and hammers the listener with connection storms."
+        }
+      ],
+      "takeaway": "Wrap Connection, PreparedStatement, and ResultSet in try-with-resources; raising OPEN_CURSORS only hides a leak."
+    },
+    {
+      "id": "fetch-size",
+      "situation": "A regulatory export reads 120,000 rows from a single indexed query. Oracle reports 180 ms of DB CPU time, yet the Java service takes 38 seconds to finish iterating the ResultSet over a 3 ms RTT network.",
+      "prompt": "What change cuts the export time to under two seconds?",
+      "options": [
+        {
+          "text": "Split the query across 16 parallel Java threads so they fetch rows concurrently",
+          "tempting": "Parallelism is a reflex when a single-threaded job is slow.",
+          "why": "Each thread still pays 10-row round-trips, adding database contention and complexity without fixing the root cause.",
+          "trap": true
+        },
+        {
+          "text": "Call ps.setFetchSize(1000) so ojdbc transfers 1,000 rows per SQL*Net round-trip instead of 10",
+          "correct": true,
+          "why": "At Oracle's default fetchSize of 10, 120,000 rows need 12,000 round-trips (12,000 x 3 ms = 36 s). At 1,000 rows, round-trips drop to 120 (~0.36 s)."
+        },
+        {
+          "text": "Set ResultSet.TYPE_SCROLL_INSENSITIVE so the driver caches the entire result set on first call",
+          "tempting": "Scrollable cursors sound like client-side bulk caching.",
+          "why": "Scrollable insensitive result sets still fetch in fetchSize chunks and consume huge client heap buffering every row."
+        },
+        {
+          "text": "Add a /*+ PARALLEL(8) */ hint to the SELECT statement",
+          "tempting": "Parallel query speeds up large scans.",
+          "why": "Oracle only spent 180 ms executing the query; 99% of the 38 seconds is SQL*Net latency between Oracle and Java."
+        }
+      ],
+      "takeaway": "Always override Oracle JDBC's default fetchSize of 10 on multi-row reads (typically 200 to 1,000 rows)."
+    },
+    {
+      "id": "batch-writes",
+      "situation": "The settlement importer inserts 25,000 rows per file using executeUpdate() inside a loop with default autoCommit=true. Each file takes 42 seconds and causes heavy 'log file sync' waits in Oracle.",
+      "prompt": "How should you redesign the importer?",
+      "options": [
+        {
+          "text": "Set autoCommit=false, use addBatch()/executeBatch() in chunks of 500–1,000 rows, and commit per chunk or file",
+          "correct": true,
+          "why": "Chunked array DML shrinks 25,000 round-trips and 25,000 LGWR redo flushes down to 25–50 round-trips and one (or a few) commits, cutting runtime by orders of magnitude."
+        },
+        {
+          "text": "Add all 25,000 rows to a single batch and call executeBatch() once with autoCommit=true",
+          "tempting": "One giant batch means only one network call.",
+          "why": "Unbounded batches spike JVM heap and driver bind buffers, and leaving autoCommit=true gives you no rollback control across multi-table work.",
+          "trap": true
+        },
+        {
+          "text": "Keep executeUpdate() per row but increase HikariCP pool size to 100 and insert from 100 threads",
+          "tempting": "Concurrency hides per-row latency.",
+          "why": "100 concurrent single-row auto-committing sessions saturate LGWR with log file sync waits and index block contention."
+        },
+        {
+          "text": "Concatenate 25,000 INSERT statements into a single anonymous PL/SQL BEGIN...END block string",
+          "tempting": "Sending one big string avoids multiple JDBC calls.",
+          "why": "A huge dynamic PL/SQL string triggers a massive hard parse on every file and blows out Shared Pool memory."
+        }
+      ],
+      "takeaway": "Disable autoCommit and flush PreparedStatement batches in bounded chunks (500–1,000 rows) to harness Oracle array DML."
+    },
+    {
+      "id": "mvcc-snapshot",
+      "situation": "A nightly 35-minute reconciliation query aborts at minute 30 with ORA-01555: snapshot too old. Meanwhile, a separate settlement job updates the same table and commits every 100 rows; UNDO_RETENTION is 900 seconds.",
+      "prompt": "What is the best engineering response?",
+      "options": [
+        {
+          "text": "Wrap the reconciliation query in LOCK TABLE ledger IN EXCLUSIVE MODE so no updates run during it",
+          "tempting": "Stopping writers guarantees the snapshot never changes.",
+          "why": "An exclusive table lock halts live settlement writes for 35 minutes, turning an overnight batch issue into a production outage.",
+          "trap": true
+        },
+        {
+          "text": "Switch the reconciliation session to TRANSACTION_SERIALIZABLE isolation",
+          "tempting": "Stricter isolation sounds like stronger snapshot protection.",
+          "why": "SERIALIZABLE still relies on the exact same undo segments—and actually extends snapshot age across the whole transaction, making ORA-01555 even more likely."
+        },
+        {
+          "text": "Tune the reconciliation query (indexes/partition pruning) so it finishes quickly and align UNDO_RETENTION with max query time",
+          "correct": true,
+          "why": "ORA-01555 happens when undo needed for MVCC read consistency is overwritten before a long query finishes. Making the query fast and ensuring sufficient undo retention solves it without blocking writers."
+        },
+        {
+          "text": "Add a commit() inside the reconciliation ResultSet loop every 1,000 rows",
+          "tempting": "Frequent commits feel like freeing resources.",
+          "why": "Committing inside a cursor loop (fetch across commit) releases undo early and is itself one of the classic causes of ORA-01555."
+        }
+      ],
+      "takeaway": "Solve ORA-01555 by shortening long queries, avoiding fetch-across-commit, and sizing undo retention—never by locking tables."
+    },
+    {
+      "id": "pagination",
+      "situation": "An ops dashboard lets analysts browse 8 million settlement records sorted by (settled_at DESC, id DESC). Deep pages like OFFSET 500000 ROWS FETCH NEXT 50 ROWS ONLY now take 9 seconds each.",
+      "prompt": "How do you fix deep pagination?",
+      "options": [
+        {
+          "text": "Replace OFFSET...FETCH with the older nested ROWNUM <= 500050 / rnum > 500000 query",
+          "tempting": "Old Oracle blogs claim ROWNUM is faster than ANSI syntax.",
+          "why": "Oracle rewrites OFFSET...FETCH into a window/ROWNUM filter anyway; both still scan and discard 500,000 rows on every page.",
+          "trap": true
+        },
+        {
+          "text": "Switch to keyset pagination using WHERE (settled_at < :last_ts OR (settled_at = :last_ts AND id < :last_id)) with a matching index",
+          "correct": true,
+          "why": "Keyset (seek) pagination jumps directly into the composite B-tree index and reads only 50 entries regardless of page depth, staying O(log N) and stable under concurrent inserts."
+        },
+        {
+          "text": "Use WHERE ROWNUM <= 50 ORDER BY settled_at DESC to cap the sort work at 50 rows",
+          "tempting": "Filtering ROWNUM early looks fast.",
+          "why": "ROWNUM runs before ORDER BY, so that query returns 50 arbitrary rows rather than the latest 50."
+        },
+        {
+          "text": "Remove the ORDER BY clause so Oracle skips sorting altogether",
+          "tempting": "No sort means instant pages.",
+          "why": "Without deterministic ordering, rows shift randomly between pages, producing duplicates and missing records."
+        }
+      ],
+      "takeaway": "For deep or live-updating tables, replace OFFSET pagination with indexed keyset (seek) pagination."
+    },
+    {
+      "id": "plan-regression",
+      "situation": "A query filtering on WHERE external_ref = :1 (indexed VARCHAR2(32)) suddenly jumped from 4 ms to 6 seconds after a refactor. EXPLAIN PLAN FOR looks fine, but production is still slow.",
+      "prompt": "How do you diagnose and fix it?",
+      "options": [
+        {
+          "text": "Inspect the actual runtime cursor via DBMS_XPLAN.DISPLAY_CURSOR('ALLSTATS LAST') to check predicates, bind types, and A-Rows vs E-Rows",
+          "correct": true,
+          "why": "EXPLAIN PLAN treats all binds as VARCHAR2 and ignores bind peeking. DISPLAY_CURSOR reveals the real runtime plan—such as an implicit TO_NUMBER(external_ref) from a numeric bind or a skewed bind-peeked plan."
+        },
+        {
+          "text": "Add /*+ INDEX(trades idx_trades_ext_ref) */ immediately to force the index back",
+          "tempting": "A hint forces the index without digging into data dictionary views.",
+          "why": "If a numeric bind forced TO_NUMBER(external_ref), Oracle cannot use an index range scan on external_ref anyway—it will do a slow Index Full Scan instead of fixing the bug.",
+          "trap": true
+        },
+        {
+          "text": "Rebuild the B-tree index every night to remove fragmentation",
+          "tempting": "Rebuilding indexes is a common folklore fix for slow queries.",
+          "why": "Oracle B-tree indexes rarely benefit from routine rebuilds, and rebuilding cannot fix an implicit type cast or stale optimizer statistics."
+        },
+        {
+          "text": "Flush the entire Shared Pool with ALTER SYSTEM FLUSH SHARED_POOL every hour",
+          "tempting": "Flushing evicts bad plans.",
+          "why": "Flushing the Shared Pool triggers a global hard-parse storm across every application on the database and does not fix the underlying cause."
+        }
+      ],
+      "takeaway": "Trust DBMS_XPLAN.DISPLAY_CURSOR over EXPLAIN PLAN; check actual predicate conversions and E-Rows vs A-Rows before hinting."
+    },
+    {
+      "id": "plsql-clob",
+      "situation": "A new microservice must call a legacy PL/SQL package that returns an OUT SYS_REFCURSOR containing rows with 15 MB XML CLOB payloads. Under load, the service suffers JVM OutOfMemoryErrors and ORA-01000.",
+      "prompt": "What is the proper JDBC pattern here?",
+      "options": [
+        {
+          "text": "Increase the JVM heap to 32 GB and call rs.getString(\"payload\") so XML parsing is simpler",
+          "tempting": "Bigger heaps let simple String code keep running.",
+          "why": "Materializing 15 MB CLOBs as Strings under concurrency still causes huge GC pauses and does nothing to fix the ORA-01000 cursor leak.",
+          "trap": true
+        },
+        {
+          "text": "Register Types.REF_CURSOR, close both the ResultSet and CallableStatement in try-with-resources, and stream each CLOB via getCharacterStream()",
+          "correct": true,
+          "why": "Closing the returned ResultSet releases the Oracle server cursor immediately, and streaming the CLOB character-by-character keeps JVM heap usage tiny and flat."
+        },
+        {
+          "text": "Cast the CLOB to VARCHAR2 inside the PL/SQL query using TO_CHAR(payload)",
+          "tempting": "VARCHAR2 avoids LOB locators completely.",
+          "why": "Oracle SQL VARCHAR2 tops out at 4,000 bytes (or 32,767 with extended strings), so TO_CHAR on a 15 MB CLOB fails with ORA-22835."
+        },
+        {
+          "text": "Leave the CallableStatement open in a static field so the REF CURSOR never has to be re-parsed",
+          "tempting": "Reusing a single static statement sounds fast.",
+          "why": "JDBC Statements and Connections are not thread-safe; sharing one across threads corrupts state and leaks server cursors."
+        }
+      ],
+      "takeaway": "Close REF CURSOR ResultSets explicitly in try-with-resources and stream large CLOBs/BLOBs instead of materializing Strings."
+    }
+  ],
+  "summary": {
+    "heading": "Production-grade Java on Oracle, in eight decisions",
+    "closing": [
+      "You eliminated Shared Pool hard-parse storms with bind variables, stopped ORA-01000 leaks with try-with-resources, cut export round-trips 100x via fetchSize, batched writes with chunked array DML, resolved ORA-01555 without locking tables, replaced deep OFFSET scans with keyset pagination, diagnosed real plans with DBMS_XPLAN.DISPLAY_CURSOR, and streamed REF CURSOR CLOBs safely.",
+      "Every trap—enlarging pools, bumping OPEN_CURSORS, throwing threads at a fetchSize=10 bottleneck, locking tables, or blindly hinting—masks a symptom while making Oracle work harder."
+    ],
+    "takeaways": [
+      "Bind variables (?) keep SQL_IDs stable in the Shared Pool and stop SQL injection.",
+      "Always close Connection, PreparedStatement, and ResultSet in try-with-resources.",
+      "Override Oracle JDBC's default fetchSize (10) to 200–1,000 on multi-row reads.",
+      "Use autoCommit=false with 500–1,000 row addBatch()/executeBatch() chunks for bulk writes.",
+      "Respect MVCC: tune slow readers and UNDO_RETENTION instead of locking tables or fetching across commits.",
+      "Diagnose real runtime plans with DBMS_XPLAN.DISPLAY_CURSOR('ALLSTATS LAST'), not EXPLAIN PLAN alone."
+    ]
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Platform CI lead: Gerrit, Jenkins and GitLab CI",
+  "subtitle": "Eight release-engineering decisions that keep reviews atomic, runners isolated, builds fast and deployments verifiable.",
+  "theme": "ember",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You lead the CI/CD platform for a 60-engineer payments company. Developers review commits in Gerrit, run hardware-in-the-loop and integration tests on Jenkins, and build containers and deploy services to Kubernetes through GitLab CI.",
+      "Recent pain points: 32-minute merge waits, intermittent missing-binary deploy failures, a Jenkins controller freeze during afternoon peaks, a leaked secret in a build log, and a production drift incident where staging and prod ran different image bytes."
+    ],
+    "role": {
+      "title": "You are the CI/CD platform lead",
+      "description": "You set pipeline architecture, runner isolation, review submit rules and supply-chain controls across Gerrit, Jenkins and GitLab CI."
+    },
+    "goal": "Cut pipeline latency in half while eliminating controller outages, credential leaks, broken pre-merge checks and unverified production deployments."
+  },
+  "questions": [
+    {
+      "id": "dag-vs-stages",
+      "situation": "Your GitLab CI monorepo pipeline takes 32 minutes because frontend lint and Jest tests (stage: test) sit idle waiting for a 14-minute C++ build in stage: build, and every MR push spawns two duplicate pipelines.",
+      "prompt": "How do you restructure .gitlab-ci.yml?",
+      "options": [
+        {
+          "text": "Put every job into a single stage with no ordering so all build, test and deploy jobs launch simultaneously",
+          "tempting": "Maximum concurrency looks fastest.",
+          "why": "Removing all dependencies makes tests and deploys run before their required binaries exist, causing race failures.",
+          "trap": true
+        },
+        {
+          "text": "Connect jobs with needs: DAG dependencies and add workflow:rules to run MR pipelines cleanly without branch duplicates",
+          "correct": true,
+          "why": "needs: lets test-ui start as soon as build-ui finishes instead of waiting on unrelated build jobs, while workflow:rules stops duplicate branch+MR runs."
+        },
+        {
+          "text": "Double the CPU allocation on every runner without touching the YAML stages or rules",
+          "tempting": "Throwing hardware at slow builds avoids YAML edits.",
+          "why": "Bigger runners still leave frontend jobs sitting idle behind the unrelated C++ barrier and keep burning double capacity on duplicate pipelines."
+        },
+        {
+          "text": "Move slow integration tests to a manual nightly job and stop gating merges on them",
+          "tempting": "Skipping tests cuts merge time immediately.",
+          "why": "Deferring verification lets broken commits pile up on main and turns fast merges into broken releases."
+        }
+      ],
+      "takeaway": "Use needs: DAG edges to cut critical-path waits and workflow:rules to eliminate duplicate MR/branch pipelines."
+    },
+    {
+      "id": "artifacts-vs-cache",
+      "situation": "The GitLab CI deploy job fails twice a week with 'bin/checkout: No such file or directory' after you enabled autoscaling runners. The build job currently stores bin/checkout inside cache: alongside Go module downloads.",
+      "prompt": "What is the right fix?",
+      "options": [
+        {
+          "text": "Pass bin/checkout via artifacts: with expire_in and keep cache: strictly for lockfile-keyed dependency downloads",
+          "correct": true,
+          "why": "Artifacts are guaranteed handoffs between jobs across runners, whereas cache is best-effort acceleration that may be cold or evicted."
+        },
+        {
+          "text": "Set cache policy to pull-push on every job and increase the S3 cache retention to 90 days",
+          "tempting": "Longer cache retention feels more reliable.",
+          "why": "Caches remain non-deterministic and can be cleared, mismatched by key, or unavailable on cold runners; build outputs never belong in cache."
+        },
+        {
+          "text": "Pin the entire pipeline to one static runner VM so all jobs share the same local disk directory",
+          "tempting": "One shared disk avoids transfer problems.",
+          "why": "A single runner becomes a bottleneck, loses autoscaling, and creates cross-build workspace contamination.",
+          "trap": true
+        },
+        {
+          "text": "Recompile the Go binary inside the deploy job right before running kubectl apply",
+          "tempting": "Rebuilding guarantees the file exists.",
+          "why": "Rebuilding in deploy breaks build-once-deploy-many, slows rollouts, and risks deploying different bytes than were tested."
+        }
+      ],
+      "takeaway": "Use artifacts for required downstream outputs and cache solely for best-effort dependency speedup."
+    },
+    {
+      "id": "rootless-builds",
+      "situation": "A security audit flags your shared GitLab Kubernetes runners because container-build jobs require privileged: true to run docker:dind. A compromised PR could escape to the node.",
+      "prompt": "How do you harden container image builds?",
+      "options": [
+        {
+          "text": "Mount the host node's /var/run/docker.sock into build pods so you can delete the dind sidecar",
+          "tempting": "Dropping dind looks simpler and faster.",
+          "why": "Exposing the host Docker socket gives every CI job root-equivalent control over the entire host node—worse than dind.",
+          "trap": true
+        },
+        {
+          "text": "Keep privileged: true on shared runners but add a regex check in .gitlab-ci.yml that blocks suspicious shell commands",
+          "tempting": "A linter check requires zero runner changes.",
+          "why": "A contributor can edit .gitlab-ci.yml or bypass regex filters trivially in a feature branch; isolation must be enforced at the runner layer."
+        },
+        {
+          "text": "Switch container builds to rootless Kaniko (or rootless BuildKit) on unprivileged pods with pinned base-image digests",
+          "correct": true,
+          "why": "Kaniko builds images entirely in userspace without a privileged daemon or host socket while digest-pinned base images prevent upstream tampering."
+        },
+        {
+          "text": "Have developers build and push production container images from their laptops and skip CI builds",
+          "tempting": "Developer laptops already have Docker installed.",
+          "why": "Laptop builds destroy reproducibility, auditability, and provenance while expanding the credential blast radius."
+        }
+      ],
+      "takeaway": "Eliminate privileged DinD and host socket mounts by running rootless Kaniko or BuildKit builders."
+    },
+    {
+      "id": "jenkins-controller",
+      "situation": "Every afternoon at 3 PM, the Jenkins web UI freezes for 10 minutes and Gerrit webhooks time out. Thread dumps show 6 Maven builds and 2 integration suites executing directly on the built-in controller node.",
+      "prompt": "How do you stabilize Jenkins?",
+      "options": [
+        {
+          "text": "Set built-in controller executors to 0, require labeled ephemeral agents in every Jenkinsfile, and add a concurrency cap",
+          "correct": true,
+          "why": "Keeping the controller strictly for orchestration and UI while offloading all builds to ephemeral labeled agents prevents CPU/heap starvation and protects controller secrets."
+        },
+        {
+          "text": "Double the JVM heap on the Jenkins controller and raise the built-in executor count to 16",
+          "tempting": "More RAM and executors seem to clear the queue.",
+          "why": "Running more builds on the controller worsens GC pauses, risks OOM kills, and exposes controller credentials to untrusted build scripts.",
+          "trap": true
+        },
+        {
+          "text": "Schedule a cron job to restart the Jenkins controller every day at 2:45 PM before peak traffic",
+          "tempting": "Fresh memory before peak hours masks the hang.",
+          "why": "Scheduled restarts abort in-flight builds and never fix the root architectural flaw of running workloads on the controller."
+        },
+        {
+          "text": "Convert every Declarative Jenkinsfile to Scripted Groovy so the controller parses less syntax",
+          "tempting": "Scripted pipelines look lighter.",
+          "why": "The bottleneck is executing heavy compilation/test processes on the controller JVM host, not Declarative syntax parsing."
+        }
+      ],
+      "takeaway": "Never run build workloads on the Jenkins built-in controller; set its executors to 0 and scale with ephemeral agents."
+    },
+    {
+      "id": "secret-leak",
+      "situation": "A security scanner alerts that a cloud token appeared in a Jenkins build log even though it was bound with withCredentials. The Jenkinsfile ran sh \"curl -H 'Authorization: Bearer ${TOKEN}' https://api.internal\".",
+      "prompt": "What two fixes prevent this leak and reduce static secret risk?",
+      "options": [
+        {
+          "text": "Base64-encode the token inside the Groovy string so scanners do not recognize the plaintext prefix",
+          "tempting": "Encoding hides the raw string from simple regex alerts.",
+          "why": "Base64 is trivial to decode from build logs and still leaks the live credential.",
+          "trap": true
+        },
+        {
+          "text": "Use single-quoted shell strings ('... $TOKEN ...') so Groovy never interpolates the secret, and migrate static tokens to short-lived OIDC federation",
+          "correct": true,
+          "why": "Single quotes let the shell read the masked environment variable directly without Groovy expanding it into the command line, and OIDC removes long-lived static secrets altogether."
+        },
+        {
+          "text": "Delete build console logs automatically 5 minutes after every Jenkins run completes",
+          "tempting": "Short log retention shrinks the exposure window.",
+          "why": "Logs are still visible live and in log aggregators, and deleting logs breaks debugging without stopping secret interpolation."
+        },
+        {
+          "text": "Store the token in a plaintext Jenkinsfile variable marked private so only the script can read it",
+          "tempting": "Keeping it in the script avoids withCredentials quirks.",
+          "why": "Hardcoding secrets in Git exposes them permanently in repository history to anyone with clone access."
+        }
+      ],
+      "takeaway": "Always use single-quoted shell blocks with withCredentials to avoid Groovy GString interpolation, and prefer short-lived OIDC tokens over static keys."
+    },
+    {
+      "id": "gerrit-submit",
+      "situation": "In Gerrit, your repo uses Fast Forward Only so every time any commit lands on main, ten other approved changes fail to submit and require manual developer rebases. Meanwhile, stale Verified +1 votes from Patch Set 1 are still allowing broken Patch Set 2 uploads to merge.",
+      "prompt": "Which Gerrit project.config policy fixes both issues cleanly?",
+      "options": [
+        {
+          "text": "Switch submitType to REBASE_IF_NECESSARY and configure Verified with copyCondition that drops votes on code changes (preserving only no-code-change/trivial rebases)",
+          "correct": true,
+          "why": "Rebase If Necessary keeps history linear without manual rebases on non-conflicting changes, while resetting Verified on code changes ensures CI re-validates every modified patch set."
+        },
+        {
+          "text": "Allow developers to push directly to refs/heads/main whenever their local tests pass",
+          "tempting": "Direct pushes remove all Gerrit submit friction.",
+          "why": "Bypassing refs/for/main eliminates peer review, CI gating, and audit trails."
+        },
+        {
+          "text": "Switch submitType to CHERRY_PICK and set Verified copyCondition to is:ANY so votes always stick across patch sets",
+          "tempting": "Sticky votes mean fewer waiting cycles.",
+          "why": "Keeping Verified +1 sticky across code edits lets unverified broken code merge immediately after a failing push.",
+          "trap": true
+        },
+        {
+          "text": "Remove the Verified label requirement and rely solely on human Code-Review +2 reviewers to run tests locally",
+          "tempting": "Humans already approve the code anyway.",
+          "why": "Reviewers do not run full integration suites on every patch set; automated Verified gating is essential."
+        }
+      ],
+      "takeaway": "Pair Rebase If Necessary with non-sticky Verified votes on code changes so merges stay smooth without bypassing CI."
+    },
+    {
+      "id": "gerrit-refspec",
+      "situation": "Twice this month, a Gerrit change broke main immediately after Jenkins voted Verified +1. Inspecting the Jenkins console shows 'git checkout -f origin/main' right before running pytest.",
+      "prompt": "How do you fix the Jenkins-Gerrit verification pipeline?",
+      "options": [
+        {
+          "text": "Add a post-merge Jenkins job on main that reverts broken commits after they land",
+          "tempting": "Auto-revert cleans up main automatically.",
+          "why": "Testing only after merge still breaks main for everyone; pre-merge verification must test the candidate patch set.",
+          "trap": true
+        },
+        {
+          "text": "Fetch $GERRIT_REFSPEC (refs/changes/XX/YYYY/Z) onto FETCH_HEAD, abort superseded patch-set builds, and vote Verified only on the tested patch set",
+          "correct": true,
+          "why": "Checking out $GERRIT_REFSPEC tests the exact unmerged patch set, and tying the Verified vote to its change/patchset pair prevents false greens."
+        },
+        {
+          "text": "Ask developers to push their feature branches to GitLab first and trigger Jenkins from GitLab branch names",
+          "tempting": "Branch names are easier to check out than refs/changes.",
+          "why": "Duplicating workflows across parallel branches breaks Gerrit's single-change patch-set model and desynchronizes votes."
+        },
+        {
+          "text": "Run pytest twice inside the Jenkinsfile to rule out flaky test results on origin/main",
+          "tempting": "Retries catch flaky suites.",
+          "why": "Running tests twice on origin/main still never executes a single line of the unmerged Gerrit patch set."
+        }
+      ],
+      "takeaway": "Gerrit CI must always fetch $GERRIT_REFSPEC (refs/changes/...) and tie its Verified vote to that exact patch set."
+    },
+    {
+      "id": "supply-chain-deploy",
+      "situation": "Staging passed smoke tests on checkout:main, but by the time the manual production deploy ran 20 minutes later, a newer merge had overwritten checkout:main and production received untested code with no signature verification.",
+      "prompt": "How do you guarantee staging and production run the exact same verified artifact?",
+      "options": [
+        {
+          "text": "Pass the immutable @sha256 image digest via dotenv artifact, sign it with keyless OIDC Cosign, verify before rollout, and guard prod with resource_group",
+          "correct": true,
+          "why": "Pinning by content-addressed digest prevents tag drift, Cosign + OIDC proves provenance from trusted CI, and resource_group prevents concurrent deploys from racing."
+        },
+        {
+          "text": "Tag images with the Git branch name plus the date (checkout:main-2026-12-22) so tags change daily",
+          "tempting": "Dated tags look more specific than :main.",
+          "why": "Multiple commits on the same day still overwrite the same mutable tag and leave no cryptographic proof of build provenance.",
+          "trap": true
+        },
+        {
+          "text": "Freeze all merges to main whenever a staging-to-production deployment is waiting for approval",
+          "tempting": "Stopping merges stops tag overwrites.",
+          "why": "Merge freezes stall the entire engineering org to work around a mutable-tag antipattern that digest pinning solves cleanly."
+        },
+        {
+          "text": "Disable image caching on Kubernetes nodes with imagePullPolicy: Always so nodes always fetch the freshest build",
+          "tempting": "Always pulling sounds consistent.",
+          "why": "imagePullPolicy: Always with a mutable tag actually worsens drift—pod restarts can silently pull a different image later."
+        }
+      ],
+      "takeaway": "Promote immutable @sha256 digests verified with Cosign signatures and serialize production rollouts with resource_group."
+    }
+  ],
+  "summary": {
+    "heading": "A fast, verifiable delivery pipeline in eight decisions",
+    "closing": [
+      "You cut critical-path latency with GitLab CI needs: DAGs and workflow:rules, separated guaranteed artifacts from best-effort caches, replaced privileged DinD with rootless Kaniko, cleared workloads off the Jenkins built-in controller, eliminated Groovy secret interpolation in favor of single-quoted shell blocks and OIDC, paired Gerrit Rebase If Necessary with non-sticky Verified votes, fixed Jenkins to test $GERRIT_REFSPEC, and locked production to Cosign-signed @sha256 digests under resource_group.",
+      "Every tempting shortcut—putting outputs in cache, mounting docker.sock, adding controller heap, sticky Verified votes, or deploying mutable tags—trades a few minutes today for silent corruption, leaks, or outages tomorrow."
+    ],
+    "takeaways": [
+      "Use needs: DAG edges and workflow:rules to eliminate stage-barrier idle time and duplicate MR pipelines.",
+      "Never store required build outputs in cache:; pass them downstream with artifacts: and expire_in.",
+      "Build container images rootlessly (Kaniko or BuildKit) with digest-pinned base images instead of privileged DinD.",
+      "Keep Jenkins built-in controller executors at 0 and run all workloads on ephemeral labeled agents.",
+      "Always fetch $GERRIT_REFSPEC (refs/changes/...) in pre-merge CI and drop Verified +1 on code-changing patch sets.",
+      "Replace static deploy keys with short-lived OIDC tokens, sign immutable @sha256 digests with Cosign, and serialize deploys via resource_group."
+    ]
+  }
+}

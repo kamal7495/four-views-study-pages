@@ -1,0 +1,107 @@
+{
+  "name": "Document Ingestion for RAG",
+  "slug": "document-ingestion-for-rag",
+  "sub": "Production document ingestion for Retrieval-Augmented Generation: end-to-end pipelines from source discovery to incremental sync, parsing born-digital PDFs and scanned OCR layouts, preserving tables and figures, fixed-token to parent-child and late chunking, contextual enrichment, metadata and ACL filtering, content hashing with tombstone deletes, deduplication, PII redaction and ingestion quality evaluation. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a pipeline sequence trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#9A5B13; --on-accent:#FFFFFF; --tint:#FAF0DF; --tag:#78450B;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#F0B665; --on-accent:#291603; --tint:#3B260D; --tag:#F5CB8F;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts covering every stage before a query ever hits the vector index: pipeline architecture, born-digital PDFs vs OCR, cleaning DOCX/HTML/Markdown, table and figure preservation, fixed and recursive chunking, structure-aware chunking, parent-child and late chunking, contextual enrichment, metadata and ACLs, content hashing with tombstone deletes, deduplication and PII redaction, and ingestion quality evaluation. Each pairs a clear mental model with an Instead-of and Try comparison and an interview rule of thumb.",
+    "build": "Walk through building a production-shaped RAG ingestion pipeline in ten progressive steps, predicting the output before inspecting each stage: content-hash discovery, PDF layout and OCR routing, boilerplate stripping, atomic table extraction, heading-aware token chunking, parent-child enrichment, deduplication and PII redaction, ACL metadata and deterministic IDs, idempotent upserts with tombstone cleanup, and quality gates. The code and terminal transcripts are a worked walkthrough with representative outputs rather than a live local run.",
+    "quiz": "Twenty questions on PDF parsing, OCR routing, table serialization, chunking trade-offs, contextual enrichment, ACL filtering, idempotent sync, deduplication, PII redaction and ingestion evaluation. Pick an answer to see why.",
+    "debug": "Ten production ingestion failures: interleaved two-column PDF text, silent empty scanned pages, headless table rows, zombie chunks from a shortened policy, duplicate mirrors crowding top-k, leaked restricted memos, orphaned pronoun chunks, skipped re-indexes after a chunker change, unredacted parent payloads and silent embedding truncation."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Engineering analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk through the pipeline",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug the failures",
+  "verdicts": [
+    "Ready to design, operate and debug production RAG ingestion pipelines.",
+    "Solid grasp. Revisit the concepts behind the questions you missed.",
+    "Walk through Learn and Build again, then retake the quiz."
+  ],
+  "ranks": [
+    "Ingestion architect",
+    "Senior RAG engineer",
+    "Pipeline engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One updated policy PDF moving through an incremental RAG ingestion pipeline: content-hash change detection, layout and OCR extraction, deduplication and PII redaction, parent-child embedding, ACL-stamped upsert, tombstone cleanup of stale chunks and the quality gate. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural decisions as the ingestion lead for an enterprise RAG platform: mixed PDFs, pricing tables, chunk granularity, missing section context, ACL enforcement, stale-chunk sync, duplicate mirrors with PII and silent parser regressions. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "Anthropic: Introducing Contextual Retrieval",
+      "url": "https://www.anthropic.com/news/contextual-retrieval",
+      "note": "prepending document and section context before embedding and BM25"
+    },
+    {
+      "label": "Docling Technical Report (IBM Research)",
+      "url": "https://arxiv.org/abs/2408.09869",
+      "note": "PDF layout analysis, reading order and table structure recovery"
+    },
+    {
+      "label": "Late Chunking: Contextual Chunk Embeddings",
+      "url": "https://arxiv.org/abs/2409.04701",
+      "note": "long-context token encoding prior to chunk-level mean pooling"
+    },
+    {
+      "label": "Microsoft Presidio Documentation",
+      "url": "https://microsoft.github.io/presidio/",
+      "note": "PII detection and anonymization before data enters external models or indexes"
+    },
+    {
+      "label": "OWASP Top 10 for LLM Applications",
+      "url": "https://genai.owasp.org/llm-top-10/",
+      "note": "sensitive information disclosure and authorization pitfalls in RAG"
+    }
+  ]
+}

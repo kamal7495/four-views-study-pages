@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "title": "Daily Bilateral VM and Segregated IM Margin Call",
+  "subtitle": "End-to-end daily collateral lifecycle under UMR: EOD exposure and ((SIMM)) valuation, separate VM and gross IM call issuance, handling a partial agree and dispute, settling bilateral VM cash, and sending an ((RQV)) update to a tri-party custodian.",
+  "theme": "paper",
+  "zones": [
+    { "id": "internal", "name": "Dealer (Collateral Desk)" },
+    { "id": "external", "name": "Counterparty & Custodian" }
+  ],
+  "participants": [
+    { "id": "risk-engine", "name": "Risk & SIMM Engine", "role": "MtM exposure, SIMM IM", "kind": "service", "zone": "internal" },
+    { "id": "collat-mgr", "name": "Collateral Engine", "role": "CSA rules, calls, booking", "kind": "app", "zone": "internal" },
+    { "id": "msg-hub", "name": "Margin Messaging Hub", "role": "Acadia-style workflow", "kind": "service", "zone": "external" },
+    { "id": "cpty-ops", "name": "Counterparty Ops", "role": "agree, dispute, recon", "kind": "person", "zone": "external" },
+    { "id": "triparty", "name": "Tri-Party Custodian", "role": "IM seg, RQV, eligibility", "kind": "server", "zone": "external" }
+  ],
+  "channels": [
+    { "id": "calc", "name": "Risk & Valuation", "color": "blue" },
+    { "id": "margin", "name": "Margin Messaging", "color": "amber" },
+    { "id": "settle", "name": "Settlement & Custody", "color": "green" }
+  ],
+  "glossary": [
+    {
+      "term": "MTA",
+      "definition": "Minimum Transfer Amount: the smallest margin call allowed under a CSA so minor daily valuation noise does not trigger costly transfers."
+    },
+    {
+      "term": "SIMM",
+      "definition": "ISDA Standard Initial Margin Model: a standardized sensitivity-based model estimating 10-day, 99% confidence potential future exposure for bilateral Initial Margin."
+    },
+    {
+      "term": "RQV",
+      "definition": "Required Value: a single target collateral value sent to a tri-party agent, which automatically selects, haircuts, and segregates eligible securities."
+    }
+  ],
+  "steps": [
+    {
+      "from": "risk-engine",
+      "to": "collat-mgr",
+      "channel": "calc",
+      "payload": "EOD MtM + SIMM batch",
+      "title": "Publish EOD netting-set MtM exposure and gross SIMM IM",
+      "wire": "NettingSet: NS-ALPHA-IRS-USD   AsOf: T+0 17:00 NY\nNetMtM: +$18,642,000   PostedVM: $6,642,000\nSIMM_IM_Collect: $58,400,000 (GroupThreshold: $50,000,000 -> Call: $8,400,000)",
+      "why": "Every morning starts with an immutable valuation snapshot per netting set. Mark-to-market exposure drives Variation Margin (VM), while ((SIMM)) sensitivities produce gross two-way Initial Margin (IM) numbers that are never netted against each other."
+    },
+    {
+      "from": "collat-mgr",
+      "to": "msg-hub",
+      "channel": "margin",
+      "payload": "Issue VM & IM calls",
+      "title": "Apply CSA Threshold, MTA, and rounding; issue separate calls",
+      "wire": "CALL-VM-20261222: Deliver $12,000,000 USD (Threshold $0, MTA $250k, RoundUp $10k)\nCALL-IM-20261222: Pledge  $8,400,000 USD to Tri-Party Segregated Account\nCutoff: 10:00 NY (Notification Time)",
+      "why": "The engine checks the ((MTA)) and rounds delivery calls up and return calls down per the CSA. Regulatory VM and Regulatory IM are governed by separate annexes (VM CSA vs IM CSD) and must always be issued as distinct margin calls.",
+      "check": {
+        "type": "choice",
+        "prompt": "Suppose raw VM shortfall is $190,000 under a CSA with Threshold $0 and MTA $250,000. What should the engine issue?",
+        "options": [
+          {
+            "text": "No VM call ($0), because the shortfall is strictly below the MTA",
+            "correct": true,
+            "why": "Right. A Minimum Transfer Amount suppresses transfers smaller than the MTA; once exposure reaches or exceeds $250,000, the full shortfall (rounded per CSA) is called."
+          },
+          {
+            "text": "A VM call rounded up to $250,000 to satisfy the MTA",
+            "why": "MTA is a trigger gate, not a minimum rounding increment; you do not inflate a $190k shortfall up to $250k."
+          },
+          {
+            "text": "Combine the $190,000 VM shortfall with the $8.4M IM call into one transfer",
+            "why": "Regulatory IM must be segregated in a bankruptcy-remote third-party account and cannot be commingled with bilateral VM transfers."
+          }
+        ]
+      }
+    },
+    {
+      "from": "msg-hub",
+      "to": "cpty-ops",
+      "channel": "margin",
+      "payload": "Deliver call notices",
+      "title": "Deliver structured margin call notices before CSA cutoff",
+      "wire": "POST /margin-calls/batch   Protocol: Acadia-JSON\nVM Call: $12,000,000 (Collect)   IM Call: $8,400,000 (Collect)\nTimestamp: 09:12 NY (before 10:00 NY Notification Time)",
+      "why": "Issuing calls before the CSA Notification Time ensures T+0/T+1 settlement obligations bind for today's cycle. Late notices roll the valuation and transfer deadline to the next local business day."
+    },
+    {
+      "from": "cpty-ops",
+      "to": "msg-hub",
+      "channel": "margin",
+      "payload": "Partial agree + dispute",
+      "title": "Counterparty agrees IM in full, partially agrees VM and disputes $800k",
+      "wire": "CALL-IM-20261222: AGREED ($8,400,000)\nCALL-VM-20261222: PARTIALLY_AGREED (Agreed: $11,200,000 | Disputed: $800,000)\nReason: Cpty MtM is $17,842,000 (tolerance $500k exceeded)",
+      "why": "Counterparty valuation differs by $800k, breaching the $500k dispute tolerance. Under ISDA dispute mechanics and UMR rules, disputing $800k does not freeze the entire $12.0M call: the undisputed $11.2M must still settle on time.",
+      "check": {
+        "type": "choice",
+        "prompt": "When a $12.0M VM call has an $800k valuation dispute, what happens to the $11.2M undisputed portion?",
+        "options": [
+          {
+            "text": "Settle $11.2M today and send the $800k gap to UTI portfolio reconciliation",
+            "correct": true,
+            "why": "Right. Settling the undisputed amount prevents $11.2M of unnecessary credit exposure while ops resolves the missing trade or curve difference."
+          },
+          {
+            "text": "Hold the entire $12.0M call until both sides agree to the exact dollar",
+            "why": "Freezing the whole call leaves $11.2M uncollateralized and violates standard ISDA CSA and UMR T+1 settlement expectations."
+          },
+          {
+            "text": "Deduct $800k from the agreed $8.4M IM call to balance the difference",
+            "why": "VM and IM are legally separate obligations and can never be cross-offset to absorb a valuation dispute."
+          }
+        ]
+      }
+    },
+    {
+      "from": "msg-hub",
+      "to": "collat-mgr",
+      "channel": "margin",
+      "payload": "Route undisputed + recon",
+      "title": "Book undisputed VM cash and trigger automated UTI reconciliation",
+      "wire": "Booking: VM_RECEIVE $11,200,000 USD Cash (Settle T+0)\nReconJob: compare 42 trades by UTI -> Flagged T-104 (+$620k missing) & T-105 (+$180k curve)",
+      "why": "The collateral engine transitions the VM call to PARTIALLY_AGREED, creates a settlement booking for the agreed $11.2M, and dispatches a portfolio reconciliation job joining trades by Unique Transaction Identifier (UTI)."
+    },
+    {
+      "from": "collat-mgr",
+      "to": "triparty",
+      "channel": "settle",
+      "payload": "Send IM RQV update",
+      "title": "Transmit updated IM Required Value to the tri-party custodian",
+      "wire": "ISO 20022 colr.016 / MT527   Account: SEG-IM-ALPHA-001\nRequiredValue (RQV): $8,400,000 USD   Rehypothecation: FORBIDDEN\nEligibilityProfile: UMR-GOVT-AAA-AA-FX8",
+      "why": "For Regulatory IM, neither party picks individual CUSIPs manually. Both parties send matching ((RQV)) instructions to the tri-party custodian, which runs the eligibility schedule, haircuts, concentration caps, and wrong-way risk checks automatically.",
+      "check": {
+        "type": "choice",
+        "prompt": "Can the dealer's repo desk rehypothecate the US Treasuries held in SEG-IM-ALPHA-001 as Regulatory IM?",
+        "options": [
+          {
+            "text": "No — Regulatory IM must stay segregated at a third-party custodian with zero re-use",
+            "correct": true,
+            "why": "Right. UMR, EMIR, and Dodd-Frank strictly prohibit rehypothecation of Regulatory IM so it remains bankruptcy-remote if either party defaults."
+          },
+          {
+            "text": "Yes, as long as the repo desk replaces them before the 17:00 EOD snapshot",
+            "why": "Even intraday re-use violates IM segregation rules and the Account Control Agreement (ACA)."
+          },
+          {
+            "text": "Yes, if the securities are sovereign bonds rated AA or higher",
+            "why": "Asset quality does not waive segregation; zero rehypothecation applies to all Regulatory IM collateral."
+          }
+        ]
+      }
+    },
+    {
+      "from": "cpty-ops",
+      "to": "collat-mgr",
+      "channel": "settle",
+      "payload": "Bilateral VM cash wire",
+      "title": "Settle undisputed bilateral VM cash via Fedwire/TARGET2",
+      "wire": "pacs.009 / Fedwire   Amount: $11,200,000.00 USD\nValueDate: T+0   CSA: VM-CSA-2016   Re-use: PERMITTED (Title Transfer / Pledge)",
+      "why": "Undisputed VM cash settles directly between bilateral settlement accounts on T+0 (or T+1 for cross-time-zone currencies). Unlike Regulatory IM, collected VM cash or securities can generally be re-used unless restricted by the CSA."
+    },
+    {
+      "from": "triparty",
+      "to": "collat-mgr",
+      "channel": "settle",
+      "payload": "IM seg pledge confirmed",
+      "title": "Tri-party confirms post-haircut segregated IM allocation",
+      "wire": "ISO 20022 colr.010 / MT569   Account: SEG-IM-ALPHA-001\nAllocated: $8,571,500 5Y UST (Haircut 2%) -> Post-Haircut Value: $8,400,070\nStatus: MATCHED & PLEDGED (Zero WWR / Concentration Pass)",
+      "why": "Once both parties' ((RQV)) messages match, the tri-party custodian locks post-haircut eligible securities in the bankruptcy-remote pledged account and sends a holdings confirmation (MT569 / colr.010) updating the dealer's collateral ledger."
+    }
+  ],
+  "closing": [
+    "Separating Variation Margin (bilateral, nettable, re-usable) from Regulatory Initial Margin (gross two-way, tri-party segregated, zero rehypothecation) is the core architectural divide in modern collateral systems.",
+    "Automation pays off most at the edges: enforcing MTA and rounding rules cleanly, settling undisputed balances while UTI reconciliation isolates disputes, and delegating IM asset selection and eligibility enforcement to a tri-party ((RQV)) workflow."
+  ]
+}

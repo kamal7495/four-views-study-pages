@@ -1,0 +1,102 @@
+{
+  "name": "Neo4j and Cypher",
+  "slug": "neo4j-and-cypher",
+  "sub": "Graph modeling, Cypher querying and production Neo4j engineering: the labeled property graph and index-free adjacency, reading patterns and variable-length paths, safe CREATE and MERGE semantics, WITH pipelines, UNWIND batching, constraints and indexes (including VECTOR), EXPLAIN and PROFILE query tuning, supernode refactoring, clustered drivers with causal bookmarks, and fraud/lineage/GraphRAG architectures. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a cluster query trace, a scenario quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#0E6B8A; --on-accent:#FFFFFF; --tint:#DFF1F7; --tag:#09526B;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#5CC4E6; --on-accent:#04212B; --tint:#0E2E3A; --tag:#8AD6EE;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts from the labeled property graph to production memory sizing: index-free adjacency, MATCH and path patterns, safe MERGE writes, WITH pipelines, UNWIND batching, constraints and indexes, EXPLAIN and PROFILE tuning, supernodes, clustered drivers and bookmarks, parameterization, graph use cases and safe bulk operations. Each pairs an explanation and analogy with an Instead-of / Try comparison and an interview rule of thumb.",
+    "build": "Work through ten progressive steps designing, querying, tuning and operating a Neo4j payment-fraud and service-lineage graph: schema constraints and indexes, UNWIND batch ingestion, multi-hop reads, WITH ring detection, PROFILE tuning, supernode refactoring, GraphRAG vector-plus-graph retrieval, Python driver routing, causal bookmarks and batched deletes. Every command shows representative, illustrative output so you can predict the behavior before checking.",
+    "quiz": "Twenty questions covering property graph internals, Cypher semantics, MERGE traps, WITH scoping, indexes, PROFILE operators, supernodes, driver routing, causal bookmarks and graph patterns. Pick an answer to see why.",
+    "debug": "Ten production Neo4j incidents: duplicate nodes from MERGE, Cartesian product explosions, Eager operator heap exhaustion, broken OPTIONAL MATCH filters, ignored RANGE indexes on CONTAINS, stale cluster reads, concurrent MERGE races, supernode stalls, per-request driver creation and Cypher plan-cache thrashing."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Graph analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the graph",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug the incidents",
+  "verdicts": [
+    "Ready to model, tune and operate Neo4j graphs in production.",
+    "Solid foundation. Re-read the concepts behind the questions you missed.",
+    "Review Learn and the Build walkthrough, then try again."
+  ],
+  "ranks": [
+    "Graph architect",
+    "Senior graph engineer",
+    "Cypher developer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One payment write and immediate fraud-ring read across a Neo4j cluster: routing table lookup, parameterized Bolt execution, Raft replication, causal bookmark capture and index-free adjacency traversal on a follower. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural and operational decisions as staff engineer for a real-time payment fraud graph: MERGE safety, supernodes, query plans, text indexes, causal consistency, bulk deletes, batching and GraphRAG. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "Neo4j Cypher Manual",
+      "url": "https://neo4j.com/docs/cypher-manual/current/",
+      "note": "clauses, patterns, constraints, indexes and query tuning"
+    },
+    {
+      "label": "Neo4j Operations Manual",
+      "url": "https://neo4j.com/docs/operations-manual/current/",
+      "note": "clustering, causal consistency, memory sizing and backups"
+    },
+    {
+      "label": "Neo4j Python Driver Manual",
+      "url": "https://neo4j.com/docs/python-manual/current/",
+      "note": "neo4j:// routing, managed transactions and bookmark managers"
+    },
+    {
+      "label": "ISO/IEC 39075 GQL & openCypher",
+      "url": "https://opencypher.org/",
+      "note": "open Cypher specification and graph query language heritage"
+    }
+  ]
+}

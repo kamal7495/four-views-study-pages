@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: what happens when you pipe ChatPromptTemplate | ChatOpenAI | StrOutputParser and call .batch(items, config={'max_concurrency': 2}) on 4 tickets?",
+    "a": "All 4 tickets run through the same composed RunnableSequence with at most 2 in-flight model calls at once, returning a list of 4 plain strings in the original input order."
+  },
+  "1": {
+    "q": "Predict: if you call model.with_structured_output(TicketTriage, include_raw=True), what keys does the returned dict contain, and where do token counts live?",
+    "a": "It returns {'raw': AIMessage(...), 'parsed': TicketTriage(...), 'parsing_error': None}. Token counts live on result['raw'].usage_metadata while result['parsed'] holds the validated Pydantic model."
+  },
+  "2": {
+    "q": "Predict: inside RunnableParallel(context=retriever | format_docs, question=RunnablePassthrough()), which branches run concurrently and what does the downstream prompt receive?",
+    "a": "The context branch and the passthrough branch run in parallel via RunnableParallel, producing a single dict {'context': '...', 'question': '...'} whose keys match the prompt template placeholders."
+  },
+  "3": {
+    "q": "Predict: you index 2 tenants' runbooks into one vector store and query with search_type='mmr' and filter={'tenant_id': 'acme'}. Why does MMR matter alongside the filter?",
+    "a": "The metadata filter restricts candidates strictly to tenant 'acme' before similarity scoring (preventing cross-tenant leaks), while MMR balances relevance with diversity so near-duplicate chunks do not crowd out distinct facts."
+  },
+  "4": {
+    "q": "Predict: after calling model.bind_tools([lookup_order]).invoke(messages), what is in ai_msg.content and ai_msg.tool_calls, and what must you send back to the model next?",
+    "a": "ai_msg.content is usually empty while ai_msg.tool_calls lists the requested function name, args, and id. Your code executes the tool and appends a ToolMessage carrying the exact matching tool_call_id before invoking the model again."
+  },
+  "5": {
+    "q": "Predict: when iterating astream_events(payload, version='v2') over a RAG chain, which event fires first—retriever results or model tokens—and why is that useful in a UI?",
+    "a": "on_retriever_start and on_retriever_end fire before on_chat_model_stream emits the first token chunk, letting the frontend display a 'Searching docs...' indicator and source citations while tokens stream."
+  },
+  "6": {
+    "q": "Predict: a session has 14 turns totaling 4,800 tokens and trim_messages is configured with max_tokens=1500, include_system=True, strategy='last', start_on='human'. What survives?",
+    "a": "The SystemMessage is preserved, older turns are dropped from the front until the tail fits within 1,500 tokens, and the remaining slice begins cleanly on a HumanMessage rather than an orphaned AI or Tool message."
+  },
+  "7": {
+    "q": "Predict: primary_model.with_retry(stop_after_attempt=2).with_fallbacks([backup_model]) hits three consecutive 503 errors on primary_model. How many primary calls and backup calls execute?",
+    "a": "Primary runs twice (initial attempt plus one retry under stop_after_attempt=2), raises the final error, and then with_fallbacks triggers 1 call to backup_model, returning the backup's response."
+  },
+  "8": {
+    "q": "Predict: you pass config={'callbacks': [AuditHandler()], 'tags': ['tier1'], 'metadata': {'tenant_id': 'acme'}} to the outer chain. What happens if a RunnableLambda inside invokes a sub-chain without forwarding config?",
+    "a": "The outer chain logs the tag and metadata, but the inner sub-chain call loses the parent run context and spawns an unlinked root trace without AuditHandler or tenant metadata."
+  },
+  "9": {
+    "q": "Predict: your offline eval compares prompt v1 vs v2 across 5 golden tickets on schema validity, citation grounding, and p95 latency. If v2 raises grounding from 60% to 100% but adds 120 ms, what does the dataset run protect against?",
+    "a": "It turns prompt and retriever edits into measurable regression checks—catching silent schema breaks or hallucinated citations before deploy instead of discovering them in customer tickets."
+  }
+}

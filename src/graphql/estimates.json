@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: in Order, desk is Desk! (non-null) and liveQuote is Quote (nullable). If the quote service throws on one row in a 50-row list, what happens vs if the desk resolver throws?",
+    "a": "When liveQuote throws, only that row's liveQuote becomes null and all 50 orders still render. When desk (non-null) throws, null bubbles up to the enclosing Order; if Order is non-null inside [Order!]!, the entire list becomes null."
+  },
+  "1": {
+    "q": "Predict: a query returns 50 orders spread across 4 desks. How many SQL queries run without DataLoader, and how many run with a per-request deskLoader?",
+    "a": "51 queries without DataLoader (1 for orders + 50 per-row desk lookups). With a per-request DataLoader, 2 queries total: 1 for the 50 orders and 1 batched SELECT WHERE id = ANY($1) for the 4 unique desk IDs."
+  },
+  "2": {
+    "q": "Predict: you request first: 25 after a cursor, and the database has 60 matching rows. How many rows should the SQL query fetch to compute hasNextPage accurately without a separate COUNT(*)?",
+    "a": "Fetch limit + 1 (26 rows). If 26 rows come back, set hasNextPage: true and slice off the 26th row before building edges; otherwise hasNextPage is false."
+  },
+  "3": {
+    "q": "Predict: a client sends a 7-level nested query desk { orders { desk { orders { ... } } } } with first: 100 at two levels. Which guard stops it before any resolver touches Postgres?",
+    "a": "Both the depth-limit rule (maxDepth: 5) and the query complexity analyzer (100 * 100 = 10,000+ > maxCost: 1,000) reject the query during GraphQL validation before execution starts."
+  },
+  "4": {
+    "q": "Predict: the backend renames Order.limitPx to Order.limitPrice and removes the old field. When does GraphQL Codegen catch the breakage compared to hand-written interfaces?",
+    "a": "Codegen regenerates typed documents from the schema in CI and fails TypeScript compilation immediately at build time, rather than letting undefined values appear silently at runtime in the browser."
+  },
+  "5": {
+    "q": "Predict: a query fetches an Order with id: 'ord-42' and status: 'NEW', then a mutation returns { __typename: 'Order', id: 'ord-42', status: 'FILLED' }. How many extra network queries are needed to update every component showing ord-42?",
+    "a": "Zero extra queries. Because InMemoryCache normalizes the object under Order:ord-42, writing the mutation response automatically updates that normalized entry and notifies every subscribed query."
+  },
+  "6": {
+    "q": "Predict: an optimistic mutation immediately paints status: 'CANCELLED', then the server rejects it with a validation error. What happens to the cached Order:ord-42?",
+    "a": "Apollo holds optimistic writes in a separate optimistic layer and discards that layer when the mutation rejects, automatically rolling Order:ord-42 back to its last server-confirmed state."
+  },
+  "7": {
+    "q": "Predict: you format price as $142.50 inside a valueGetter instead of a valueFormatter. What breaks when the user clicks the Price column header to sort?",
+    "a": "Sorting compares formatted strings lexicographically ('$99.00' sorts after '$142.50') instead of numbers. Keep raw numbers in field/valueGetter and put currency formatting in valueFormatter."
+  },
+  "8": {
+    "q": "Predict: a blotter has 400,000 rows in Postgres, cacheBlockSize is 100, and the user scrolls to row 25,000 and sorts by notional descending. How many rows does the browser fetch?",
+    "a": "Only the 100-row block covering the visible viewport (rows 25,000 to 25,099) ordered by the GraphQL sort argument, keeping browser memory and initial load constant regardless of table size."
+  },
+  "9": {
+    "q": "Predict: a WebSocket subscription delivers 120 price updates per second. Compare calling setRowData([...rows]) in React state vs api.applyTransactionAsync({ update: [tick] }) with asyncTransactionWaitMillis: 50.",
+    "a": "Calling setRowData triggers up to 120 full React reconciliations and grid diffs per second, stalling frames. applyTransactionAsync batches incoming updates into at most 20 targeted DOM cell patches per second (every 50 ms) with zero React re-renders."
+  }
+}

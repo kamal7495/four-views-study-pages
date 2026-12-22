@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: two documents differ only in their prefix ('passage: ' vs 'query: ') and padding length. If you average all token states including [PAD] tokens instead of applying the attention mask, what happens to the final vector?",
+    "a": "Including [PAD] tokens dilutes the pooled mean toward the padding embedding, shrinking short documents differently from long ones and distorting similarity scores even after L2 normalization."
+  },
+  "1": {
+    "q": "Predict: vector A has norm 1.0 and vector B has norm 4.0, pointing in the exact same direction. How do cosine similarity, dot product, and L2 distance rank them against unit query Q before and after L2 normalization?",
+    "a": "Before normalization, dot product scores B 4x higher than A and L2 penalizes B for being far from the origin, while cosine scores both identically. After L2 normalization, all three metrics produce the exact same ranking."
+  },
+  "2": {
+    "q": "Predict: you slice a unit-normalized 1536d Matryoshka embedding down to its first 256 dimensions. Is the 256d slice still unit-norm, and roughly how much raw vector memory do you save?",
+    "a": "No—slicing drops the remaining 1280 squared components, so the 256d prefix norm drops below 1.0 (often ~0.4–0.6) and must be re-normalized. Raw vector memory drops by 6x (from 6144 bytes to 1024 bytes per FP32 vector)."
+  },
+  "3": {
+    "q": "Predict: compressing 1024d FP32 vectors to 1-bit binary cuts memory by 32x, but Recall@10 drops sharply on direct Hamming search. How does 4x oversampling with FP32 rescoring change both recall and latency?",
+    "a": "Binary search fetches top-40 candidates using fast XOR+popcount Hamming distance, then rescores only those 40 against full-precision vectors on disk/RAM—recovering most of the lost Recall@10 (e.g., from ~0.62 back to ~0.94) at a tiny fraction of full-scan latency."
+  },
+  "4": {
+    "q": "Predict: on an HNSW index with M=16, you raise efSearch from 16 to 128 at query time without rebuilding the index. What happens to Recall@10, p95 latency, and index RAM?",
+    "a": "Recall@10 climbs (e.g., from ~0.82 to ~0.97) and p95 latency rises proportionally because the beam explores more graph neighbors; index RAM stays completely unchanged because efSearch is a query-time parameter."
+  },
+  "5": {
+    "q": "Predict: an IVF-PQ index partitions 1M 768d vectors into nlist=1024 Voronoi cells with m=32 subquantizers (8 bits each). What is the compressed vector size in bytes, and what happens if nprobe stays at 1?",
+    "a": "Each vector shrinks from 3072 bytes (FP32) to 32 bytes (96x compression). With nprobe=1, queries only inspect the single nearest centroid and miss true neighbors sitting just across a cell boundary, tanking Recall@10 until nprobe is raised (e.g., 16–32)."
+  },
+  "6": {
+    "q": "Predict: a user searches for exact error code 'ERR_4092 timeout'. Dense search ranks a generic timeout doc #1 and misses the exact code; BM25 ranks the exact doc #1. Why does Reciprocal Rank Fusion (k=60) beat adding raw BM25 and cosine scores?",
+    "a": "BM25 scores are unbounded (e.g., 0–40) while cosine is bounded in [-1, 1], so raw addition lets BM25 drown out dense signals. RRF combines rank positions via 1/(60 + rank), letting documents strong in either or both lists surface cleanly without scale tuning."
+  },
+  "7": {
+    "q": "Predict: a collection has 1M vectors and tenant 'acme_small' owns 1% (10,000 docs). If you run HNSW top_k=10 and then post-filter by tenant_id='acme_small', roughly how many results come back?",
+    "a": "On average 0 or 1 result instead of 10, because 99% of global top-10 candidates belong to other tenants. Pre-filtering or single-stage filtered HNSW guarantees 10 valid matches from acme_small."
+  },
+  "8": {
+    "q": "Predict: you upgrade from embed-v2 (768d) to embed-v3 (1024d). What happens if you embed new queries with v3 against the existing v2 index, and how do you cut over with zero downtime?",
+    "a": "Cross-model queries either fail on dimension mismatch or return meaningless noise even if dimensions match because the vector spaces are incompatible. Zero-downtime migration creates a v3 shadow collection, dual-writes live mutations, backfills historical docs, validates Recall@10 on a canary slice, and atomically flips the read alias."
+  },
+  "9": {
+    "q": "Back of the envelope: 50M vectors at 1536 dimensions in FP32 with HNSW (M=16) vs 512d Matryoshka INT8 with HNSW (M=16). Roughly how much RAM does each require?",
+    "a": "50M x 1536 x 4B is ~307 GB raw plus ~7 GB HNSW graph links (~314 GB+ with overhead). Slicing to 512d and quantizing to INT8 drops raw vectors to 50M x 512 x 1B = ~25.6 GB plus ~7 GB graph (~33 GB total)—nearly a 10x RAM reduction."
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: two components subscribe to a cold HTTP Observable, then both subscribe to the same Observable piped through shareReplay({ bufferSize: 1, refCount: true }). How many HTTP calls run in each case, and what happens when both unsubscribe?",
+    "a": "Two separate HTTP calls run for the cold Observable (one per subscriber). With shareReplay({ bufferSize: 1, refCount: true }), only one HTTP call runs, the second subscriber gets the cached value immediately, and when the last subscriber unsubscribes the source tears down."
+  },
+  "1": {
+    "q": "Predict: a late subscriber joins after emissions 'a', 'b', 'c' and complete() on Subject, BehaviorSubject('init'), ReplaySubject(2) and AsyncSubject. What does each late subscriber receive?",
+    "a": "Subject emits nothing (just completes); BehaviorSubject emits nothing after completion (before completion it would replay 'c'); ReplaySubject(2) replays 'b' and 'c' then completes; AsyncSubject emits only the final value 'c' upon completion."
+  },
+  "2": {
+    "q": "Predict: two events arrive 50 ms apart while each inner HTTP call takes 200 ms. Which requests complete under switchMap, exhaustMap, concatMap and mergeMap?",
+    "a": "switchMap cancels #1 and completes only #2; exhaustMap ignores #2 and completes only #1; concatMap completes #1 then starts and completes #2 (400 ms total); mergeMap runs both in parallel and completes both in roughly 250 ms."
+  },
+  "3": {
+    "q": "Predict: combineLatest([status$, search$]) receives status='open' first and search='inv' 40 ms later. When does it first emit, and what happens if forkJoin([httpA$, storeUser$]) includes a store selector that never completes?",
+    "a": "combineLatest emits its first tuple ['open', 'inv'] only after both sources have emitted at least once. forkJoin waits for every input to complete, so a store selector without first() or take(1) makes forkJoin hang indefinitely."
+  },
+  "4": {
+    "q": "Predict: a search stream hits a 503 error on query 'bad', then the user types 'good'. What happens if catchError is on the outer pipe versus inside switchMap, and how long does retry({ count: 3 }) with 200 ms exponential backoff wait?",
+    "a": "Outer catchError emits the fallback and completes the whole search stream, so 'good' is ignored forever. Inner catchError catches the failed request and keeps the outer stream alive for 'good'. Exponential delays wait 200 ms, 400 ms and 800 ms (1,400 ms total plus jitter)."
+  },
+  "5": {
+    "q": "Predict: a component opens a 1-second interval stream and is destroyed after 3.5 seconds. How many emissions occur after destroy with a raw subscribe() versus takeUntilDestroyed(), and why does calling takeUntilDestroyed() inside ngOnInit fail without DestroyRef?",
+    "a": "A raw subscribe() keeps firing forever after destroy (leaking memory and handlers). takeUntilDestroyed() stops immediately on destroy after 3 emissions. Calling it inside ngOnInit without passing an injected DestroyRef throws NG0203 because ngOnInit runs outside the injection context."
+  },
+  "6": {
+    "q": "Predict: OrdersPageActions.loadRequested and OrdersApiActions.loadSucceeded run through the pure reducer. How many new state objects are created, and is the previous state reference mutated?",
+    "a": "Each handled action returns one shallow-copied new state object (loading: true, then loading: false with orders). The previous state reference is never mutated, so OnPush change detection and time-travel debugging both work reliably."
+  },
+  "7": {
+    "q": "Predict: an unrelated Auth action updates the root store while the orders slice is untouched. How many times does the memoized selectFilteredOrders projector re-run, and what is the lookup cost of selectEntities[id]?",
+    "a": "Zero times: createSelector compares input references with === and returns the cached result immediately. Looking up an order in the NgRx Entity dictionary costs O(1) instead of an O(n) array scan."
+  },
+  "8": {
+    "q": "Predict: a SignalStore updates its query signal from '' to 'a', 'ab', 'abc' synchronously inside one click handler. How many emissions does toObservable(store.query) deliver, and what does rxMethod do on rapid calls?",
+    "a": "toObservable uses Angular's effect scheduling and coalesces synchronous updates, emitting only the settled value 'abc'. Inside rxMethod, piping through switchMap cancels any in-flight request when a newer value arrives."
+  },
+  "9": {
+    "q": "Predict: in TestScheduler marble syntax, 'a 299ms b 300ms |' feeds debounceTime(300). At which virtual frame does 'b' emit, and how much real wall-clock time does the test consume?",
+    "a": "Frame 'a' is dropped because 'b' arrives 300 ms later (at frame 300); 'b' is emitted 300 ms after that at frame 600 (300ms + 300ms) right when the stream completes. Virtual time runs synchronously in a few milliseconds of real wall-clock time."
+  }
+}

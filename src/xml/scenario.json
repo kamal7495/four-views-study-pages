@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "title": "Principal Integration Engineer, ISO 20022 clearing house",
+  "subtitle": "Eight architecture decisions for an enterprise XML clearing pipeline serving 140 banks.",
+  "theme": "sunrise",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the Principal Integration Engineer for a clearing house that exchanges ISO 20022 payment batches and FpML trade confirmations with 140 counterparty banks. Daily settlement windows are strict, and single end-of-day files exceed 500 MB.",
+      "Recent audits flagged four risks: a parser that accepts external entities, OOM kills on large feeds, signature verification failures after gateway wrapping, and brittle schema upgrades that broke twelve partner banks."
+    ],
+    "role": {
+      "title": "You are the Principal Integration Engineer",
+      "description": "You set the XML parsing, validation, transformation, signing and schema-evolution standards across every clearing service."
+    },
+    "goal": "Keep the clearing pipeline secure against XML attacks, constant-memory on huge files, deterministic across gateways, and safely evolvable without breaking counterparty banks."
+  },
+  "questions": [
+    {
+      "id": "xxe-hardening",
+      "situation": "A security assessment sends a crafted payment XML containing <!DOCTYPE foo [<!ENTITY xxe SYSTEM \"file:///etc/hosts\">]> and a 2 KB nested entity bomb to your public ingress service. Validation rejects the message, but the parser already read the file and pegged CPU.",
+      "prompt": "What is the primary defense you mandate across every XML parser factory?",
+      "options": [
+        {
+          "text": "Reject any payload whose raw text contains the substring SYSTEM or ENTITY with a regex",
+          "tempting": "A quick edge filter needs no parser changes.",
+          "why": "Regex filters miss UTF-16 encodings, parameter entities (%), CDATA tricks, and valid business text containing the word SYSTEM.",
+          "trap": true
+        },
+        {
+          "text": "Validate incoming XML against strict XSD schemas before passing it to business code",
+          "tempting": "Strict schemas feel like complete input validation.",
+          "why": "DTD entity expansion happens inside the XML parser before XSD validation ever inspects an element."
+        },
+        {
+          "text": "Disable DOCTYPE declarations (disallow-doctype-decl) and external entities on every parser factory",
+          "correct": true,
+          "why": "Blocking DOCTYPE at the parser layer eliminates both XXE file/SSRF reads and Billion Laughs expansion before a single entity is resolved."
+        },
+        {
+          "text": "Run the parser inside a larger JVM heap with a 30-second request timeout",
+          "tempting": "More headroom absorbs spikes.",
+          "why": "A 1 KB Billion Laughs payload expands to gigabytes in milliseconds and still leaks local files via XXE."
+        }
+      ],
+      "takeaway": "Harden every XML parser factory with disallow-doctype-decl and secure processing; never rely on regexes or XSD alone."
+    },
+    {
+      "id": "streaming-parser",
+      "situation": "End-of-day FpML trade confirmation files grew from 40 MB to 550 MB. The reconciliation worker uses DocumentBuilderFactory (DOM) and now crashes with OutOfMemoryError on a 2 GB container.",
+      "prompt": "How do you redesign the parser so memory stays flat as file sizes grow?",
+      "options": [
+        {
+          "text": "Increase the container memory limit from 2 GB to 8 GB and keep DOM",
+          "tempting": "Zero code changes gets tonight's batch through.",
+          "why": "DOM expands XML roughly 4x to 5x raw size plus GC overhead; the next 1.5 GB quarter-end file will crash 8 GB too.",
+          "trap": true
+        },
+        {
+          "text": "Use StAX (XMLStreamReader) to pull one <trade> element at a time and unmarshal each chunk with JAXB",
+          "correct": true,
+          "why": "StAX reads forward in O(1) memory while giving clean imperative control to hand each small subtree to JAXB."
+        },
+        {
+          "text": "Load the whole file into a String and split it on \"</trade>\" with regex",
+          "tempting": "String splitting avoids XML libraries.",
+          "why": "Loading the string still holds 550 MB+ in memory, and regex breaks on namespaces, prefixes, comments and CDATA."
+        },
+        {
+          "text": "Compress the XML with gzip on disk before passing the stream to DocumentBuilder.parse()",
+          "tempting": "Smaller files seem lighter.",
+          "why": "DOM still decompresses and builds the exact same 2.5 GB in-memory node tree."
+        }
+      ],
+      "takeaway": "Pair StAX pull streaming with chunked JAXB unmarshalling for constant memory on multi-hundred-megabyte feeds."
+    },
+    {
+      "id": "schema-catalog",
+      "situation": "A network policy update blocks outbound internet access from the clearing cluster. Immediately, every service fails at startup trying to compile XSDs that import http://www.w3.org/2000/09/xmldsig#.",
+      "prompt": "How do you make schema resolution deterministic and offline-safe?",
+      "options": [
+        {
+          "text": "Open an outbound firewall exception to w3.org and iso20022.org from production pods",
+          "tempting": "Restores the previous behavior quickly.",
+          "why": "Production clearing should never depend on external third-party web uptime or risk remote schema tampering.",
+          "trap": true
+        },
+        {
+          "text": "Bundle all imported XSDs in the artifact and map URIs locally with an OASIS XML Catalog / LSResourceResolver",
+          "correct": true,
+          "why": "An XML Catalog resolves every namespace URI and schemaLocation to pinned local files with zero network calls."
+        },
+        {
+          "text": "Disable XSD validation in production and validate only in staging",
+          "tempting": "Removes schema compilation from production.",
+          "why": "Malformed partner messages would reach settlement logic unchecked."
+        },
+        {
+          "text": "Copy-paste every imported W3C and ISO type into one giant monolithic XSD file",
+          "tempting": "One file has no imports.",
+          "why": "A single targetNamespace cannot merge types from distinct namespaces without breaking wire compatibility."
+        }
+      ],
+      "takeaway": "Pin every external XSD in source control and resolve imports offline via an OASIS XML Catalog or LSResourceResolver."
+    },
+    {
+      "id": "namespace-xpath",
+      "situation": "An anti-money-laundering rule runs XPath //CdtTrfTxInf[IntrBkSttlmAmt > 10000] on incoming ISO 20022 pacs.008 XML (which uses a default xmlns=\"urn:iso:std:iso:20022:tech:xsd:pacs.008.001.10\"). In staging it silently matches zero payments.",
+      "prompt": "What is the cleanest, safest fix?",
+      "options": [
+        {
+          "text": "Strip the xmlns attribute from incoming XML before running XPath",
+          "tempting": "Removing namespaces makes XPath expressions shorter.",
+          "why": "Mutating the XML breaks XMLDSig signatures, loses version identity, and risks name collisions.",
+          "trap": true
+        },
+        {
+          "text": "Replace every element test with *[local-name()='CdtTrfTxInf'] across all rules",
+          "tempting": "Matches regardless of namespace.",
+          "why": "Wildcard local-name() checks defeat namespace isolation and can accidentally match foreign extension elements."
+        },
+        {
+          "text": "Register a NamespaceContext binding prefix p to the pacs.008 URI and query //p:CdtTrfTxInf[p:IntrBkSttlmAmt > 10000]",
+          "correct": true,
+          "why": "XPath 1.0 treats unprefixed names as no-namespace; binding a prefix in NamespaceContext matches the exact namespace cleanly."
+        },
+        {
+          "text": "Switch from // to /Document/CdtTrfTxInf without a namespace prefix",
+          "tempting": "Absolute paths seem more reliable.",
+          "why": "Unprefixed steps in an absolute XPath still look for no-namespace elements and return zero nodes."
+        }
+      ],
+      "takeaway": "Always bind prefixes via NamespaceContext for namespaced XPath queries—even when the XML uses a default namespace."
+    },
+    {
+      "id": "xslt-grouping",
+      "situation": "Your XSLT 1.0 reconciliation stylesheet groups 80,000 transactions by settlement currency using nested loops and //p:Tx[p:Amt/@ccy = $c]. Runtime just crossed 40 minutes, breaching the clearing SLA.",
+      "prompt": "How do you bring runtime down to seconds without abandoning XSLT?",
+      "options": [
+        {
+          "text": "Declare <xsl:key name=\"by-ccy\" match=\"p:Tx\" use=\"p:Amt/@ccy\"/> and use Muenchian grouping (or xsl:for-each-group in XSLT 2.0+)",
+          "correct": true,
+          "why": "xsl:key builds a hash index once in O(N) so each group lookup is O(1), turning 6.4 billion scans into a single linear pass."
+        },
+        {
+          "text": "Replace xsl:for-each with recursive xsl:call-template loops over the same XPath",
+          "tempting": "Recursive templates look more idiomatic.",
+          "why": "Calling the same unindexed //p:Tx[p:Amt/@ccy = $c] predicate inside recursion is still O(N^2) and risks stack overflow.",
+          "trap": true
+        },
+        {
+          "text": "Pre-sort the XML by currency with an external tool and keep the //p:Tx[...] predicate",
+          "tempting": "Sorted data feels faster to scan.",
+          "why": "Without a key index or preceding-sibling grouping, //p:Tx[...] still traverses all 80,000 nodes on every iteration."
+        },
+        {
+          "text": "Increase JVM thread count for a single Transformer instance",
+          "tempting": "Parallelism usually helps CPU work.",
+          "why": "A single XSLT Transformer is not thread-safe and cannot parallelize an O(N^2) XPath scan inside one document."
+        }
+      ],
+      "takeaway": "Index repeated lookups and grouping with xsl:key (Muenchian grouping in 1.0, xsl:for-each-group in 2.0+) to stay O(N)."
+    },
+    {
+      "id": "dsig-c14n",
+      "situation": "Banks sign their <Batch> element with an enveloped XMLDSig signature. When your API gateway wraps the batch inside a <soap:Envelope xmlns:soap=\"...\" xmlns:env=\"...\"> for internal routing, signature verification fails downstream even though <Batch> bytes were untouched.",
+      "prompt": "Which canonicalization change fixes this without weakening security?",
+      "options": [
+        {
+          "text": "Verify the signature only at the outer gateway and strip <ds:Signature> before internal routing",
+          "tempting": "Avoids the SOAP wrapper problem.",
+          "why": "Dropping the bank's signature destroys end-to-end non-repudiation required by clearing audits.",
+          "trap": true
+        },
+        {
+          "text": "Switch the XMLDSig canonicalization transform from Inclusive C14N to Exclusive C14N (xml-exc-c14n#)",
+          "correct": true,
+          "why": "Exclusive C14N excludes unused ancestor namespace declarations like xmlns:soap from the canonical bytes, so envelope wrapping preserves the exact digest."
+        },
+        {
+          "text": "Base64-encode the raw XML bytes and compute an MD5 hash in an HTTP header instead",
+          "tempting": "Raw byte hashing avoids XML canonicalization.",
+          "why": "MD5 is cryptographically broken, and HTTP headers are lost when messages move to MQ/file archival."
+        },
+        {
+          "text": "Tell the API gateway to re-sign the batch with the clearing house's own key after wrapping",
+          "tempting": "Produces a valid signature downstream.",
+          "why": "Re-signing overwrites the originating bank's proof of authorship."
+        }
+      ],
+      "takeaway": "Use Exclusive C14N (exc-c14n) whenever signed XML subtrees travel inside outer envelopes like SOAP or SAML."
+    },
+    {
+      "id": "jaxb-concurrency",
+      "situation": "Under peak settlement traffic, your Java JAXB microservice spikes CPU to 100%, Metaspace climbs steadily, and occasional requests fail with mysterious NullPointerException inside XML parsing.",
+      "prompt": "You inspect the service and see JAXBContext.newInstance() called per request in one endpoint, and a static shared Unmarshaller field in another. How do you fix both?",
+      "options": [
+        {
+          "text": "Make both JAXBContext and Unmarshaller static singletons so nothing is allocated per request",
+          "tempting": "Reusing everything minimizes GC.",
+          "why": "Unmarshaller is NOT thread-safe; sharing it across threads causes the exact race-condition crashes you are seeing.",
+          "trap": true
+        },
+        {
+          "text": "Create both a fresh JAXBContext and Unmarshaller on every request so nothing is ever shared",
+          "tempting": "No shared state guarantees thread safety.",
+          "why": "JAXBContext reflection and class generation per request drives the CPU and Metaspace spikes."
+        },
+        {
+          "text": "Cache one thread-safe JAXBContext singleton and create a fresh Unmarshaller/Marshaller per request (or ThreadLocal)",
+          "correct": true,
+          "why": "JAXBContext is expensive to build and thread-safe; Unmarshaller and Marshaller are cheap and stateful, so per-call creation fixes both Metaspace and races."
+        },
+        {
+          "text": "Synchronize the entire HTTP controller method on the static Unmarshaller",
+          "tempting": "One keyword removes the race.",
+          "why": "Serializing all XML requests behind one lock destroys throughput during clearing peaks."
+        }
+      ],
+      "takeaway": "Cache JAXBContext as a singleton, and create Unmarshaller/Marshaller per call or ThreadLocal."
+    },
+    {
+      "id": "schema-evolution",
+      "situation": "Twelve banks want to send an optional regulatory field <LeiCode> inside <Debtor>. Last year, adding a field in the middle of an xs:sequence broke older banks, and adding an <xs:any> wildcard right after an optional element triggered a schema compile error (cos-nonambig).",
+      "prompt": "What schema-evolution rule prevents both partner breakage and UPA errors?",
+      "options": [
+        {
+          "text": "Append optional elements inside a dedicated <Extension><xs:any namespace=\"##other\" processContents=\"lax\"/></Extension> wrapper, and bump the namespace URI for breaking changes",
+          "correct": true,
+          "why": "Wrapping xs:any inside a named container element avoids Unique Particle Attribution (cos-nonambig) ambiguity, lets existing v1 validators ignore foreign extensions, and reserves new targetNamespace URNs for breaking changes."
+        },
+        {
+          "text": "Put <xs:any namespace=\"##any\" minOccurs=\"0\" maxOccurs=\"unbounded\"/> right after every optional element in the sequence",
+          "tempting": "Maximum flexibility at every position.",
+          "why": "An optional element followed by ##any violates XSD 1.0 Unique Particle Attribution (cos-nonambig) because the validator cannot deterministically pick which particle matches.",
+          "trap": true
+        },
+        {
+          "text": "Switch every complexType from xs:sequence to xs:all and require all 140 banks to upgrade on the same weekend",
+          "tempting": "Unordered elements feel simpler.",
+          "why": "Big-bang upgrades across 140 banks fail operationally, and xs:all in XSD 1.0 restricts maxOccurs to 1."
+        },
+        {
+          "text": "Tighten the existing <DebtorId> pattern facet to embed the LEI code separated by a pipe character",
+          "tempting": "No new element needed.",
+          "why": "Tightening a facet in place breaks existing payloads and overloads one typed field with composite semantics."
+        }
+      ],
+      "takeaway": "Isolate wildcards inside a wrapper element with namespace=\"##other\" to avoid UPA ambiguity, and version the targetNamespace for breaking changes."
+    }
+  ],
+  "summary": {
+    "heading": "Pipeline design review",
+    "closing": [
+      "Enterprise XML systems fail predictably when defaults are left unchecked: parsers allow DOCTYPE, DOM loads whole files, XSDs fetch remote URLs, XPath ignores default namespaces, and Inclusive C14N breaks under wrappers.",
+      "With hardened parser factories, offline XML Catalogs, StAX streaming, O(N) XSLT keys, Exclusive C14N, singleton JAXBContexts, and UPA-safe extension wrappers, an XML clearing pipeline handles hundreds of megabytes cleanly and evolves without breaking partners."
+    ],
+    "takeaways": [
+      "Block DOCTYPE (disallow-doctype-decl) on every XML parser factory to stop XXE and Billion Laughs before validation.",
+      "Use StAX pull streaming plus chunked JAXB unmarshalling for O(1) memory on multi-hundred-megabyte XML feeds.",
+      "Pin external XSDs locally and resolve them offline via OASIS XML Catalogs or LSResourceResolver.",
+      "Always register a NamespaceContext for namespaced XPath queries—unprefixed names in XPath 1.0 mean no namespace.",
+      "Use xsl:key (Muenchian grouping in XSLT 1.0 or xsl:for-each-group in 2.0+) to keep grouping and joins O(N).",
+      "Choose Exclusive C14N (exc-c14n) for XMLDSig subtrees wrapped in SOAP or gateway envelopes.",
+      "Cache JAXBContext as a singleton, never share Marshaller or Unmarshaller across threads.",
+      "Wrap xs:any namespace=\"##other\" inside a dedicated extension element to avoid UPA (cos-nonambig) errors, and bump targetNamespace for breaking changes."
+    ]
+  }
+}

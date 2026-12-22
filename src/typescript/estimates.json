@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: enabling strict: true plus noUncheckedIndexedAccess: true on an existing Angular service that indexes invoices[0].total — what error does tsc report?",
+    "a": "TS2532 (Object is possibly 'undefined') because noUncheckedIndexedAccess types invoices[0] as Invoice | undefined instead of Invoice, even when strict: true was already enabled."
+  },
+  "1": {
+    "q": "Predict: if both InvoiceId and CustomerId are plain string aliases, does payInvoice(customerId, invoiceId) fail to compile? What changes when you brand them?",
+    "a": "With plain string aliases it compiles silently because TypeScript is structurally typed. Adding a unique readonly brand symbol makes the two types incompatible, triggering TS2345 at compile time with zero runtime overhead."
+  },
+  "2": {
+    "q": "Predict: you add a 'retrying' member to LoadState<T> and forget to handle it in a switch statement whose default branch assigns state to never. What happens at build time?",
+    "a": "tsc immediately fails with TS2322 (Type '{ status: \"retrying\"; ... }' is not assignable to type 'never'), turning a forgotten UI state into a compile-time error."
+  },
+  "3": {
+    "q": "Predict: you declare an HttpClient response as unknown and pass it into an isInvoice(v): v is Invoice type guard. What happens if the backend sends totalCents as a string \"4900\"?",
+    "a": "The runtime check typeof v.totalCents === 'number' returns false, so the service throws a typed SchemaError at the boundary instead of letting \"4900\" + 100 silently concatenate to \"4900100\" inside a component."
+  },
+  "4": {
+    "q": "Predict: in a generic ColumnDef<T, K extends keyof T> table definition, what does tsc do when a template passes key: 'ammount' (typo) or a formatter expecting Date on a string column?",
+    "a": "key: 'ammount' fails with TS2322 because it is not assignable to keyof Invoice, and the formatter fails because T[K] resolves to string rather than Date."
+  },
+  "5": {
+    "q": "Predict: you derive CreateInvoiceDto with Omit<Invoice, 'id' | 'createdAt'> and Readonly<...> for component inputs. What does tsc say if a component mutates invoice.status = 'paid'?",
+    "a": "TS2540 (Cannot assign to 'status' because it is a read-only property). Meanwhile Omit strips server-generated fields so callers cannot accidentally forge an id when creating."
+  },
+  "6": {
+    "q": "Predict: you create a form with fb.group({ email: [''], seats: [1] }) using FormBuilder vs NonNullableFormBuilder, then call form.reset(). What is the type of form.getRawValue().seats in each case?",
+    "a": "With regular FormBuilder it is number | null because reset() sets controls to null. With NonNullableFormBuilder it stays number because reset() restores the initial value (1)."
+  },
+  "7": {
+    "q": "Predict: a component defines invoice = input.required<Invoice>() and paid = output<InvoiceId>(). What happens if a parent template omits [invoice] or tries to call this.invoice.set(...)?",
+    "a": "Omitting [invoice] triggers Angular NG8008/TS error in strictTemplates because the input is required; calling .set() fails with TS2339 because input() returns an InputSignal (read-only), not a WritableSignal."
+  },
+  "8": {
+    "q": "Predict: you call inject(BILLING_CONFIG) inside a button click handler instead of a field initializer or constructor. Does TypeScript catch it, or does Angular fail at runtime?",
+    "a": "TypeScript sees valid types and compiles, but Angular throws NG0203 at runtime because inject() must execute inside an injection context (constructor, field initializer, factory, or runInInjectionContext)."
+  },
+  "9": {
+    "q": "Predict: in an Angular template with strictTemplates: true, you write @if (state(); as s) and read s.data.totalCents before checking s.status === 'ready'. What error does ng build report?",
+    "a": "Angular's template type checker reports TS2339 because Property 'data' does not exist on the full LoadState<Invoice> union until narrowed with @switch (s.status) or @if (s.status === 'ready')."
+  }
+}

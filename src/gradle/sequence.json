@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One incremental multi-module build through Gradle",
+  "subtitle": "Trace ./gradlew :ledger-app:test --build-cache --configuration-cache --scan from the CLI through the Daemon, Configuration Cache, ABI compile avoidance, Remote Build Cache, Java Toolchain worker and Build Scan upload.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "local", "name": "Developer Workstation" },
+    { "id": "shared", "name": "Shared Build Infra" }
+  ],
+  "participants": [
+    { "id": "dev", "name": "Developer CLI", "role": "runs ./gradlew", "kind": "person", "zone": "local" },
+    { "id": "daemon", "name": "Gradle Daemon", "role": "lifecycle, caches", "kind": "app", "zone": "local" },
+    { "id": "worker", "name": "JDK 21 Worker", "role": "javac, JUnit forks", "kind": "service", "zone": "local" },
+    { "id": "cache", "name": "Remote Build Cache", "role": "HTTP output store", "kind": "database", "zone": "shared" },
+    { "id": "scan", "name": "Build Scan Server", "role": "timeline, metrics", "kind": "server", "zone": "shared" }
+  ],
+  "channels": [
+    { "id": "lifecycle", "name": "Lifecycle", "color": "blue" },
+    { "id": "cache", "name": "Cache & Artifacts", "color": "teal" },
+    { "id": "telemetry", "name": "Diagnostics", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "dev", "to": "daemon", "channel": "lifecycle",
+      "payload": "./gradlew :app:test",
+      "title": "Wrapper launches the pinned Gradle Daemon and checks Configuration Cache",
+      "wire": "$ ./gradlew :ledger-app:test --build-cache --configuration-cache --scan\nWrapper -> Gradle 8.10.2 (SHA-256 verified)\nConfig cache key: hash(settings.gradle.kts, libs.versions.toml, gradle.properties)",
+      "why": "The Gradle Wrapper guarantees the exact Gradle binary across laptops and CI. Before evaluating any build scripts, the daemon hashes configuration inputs to see if a serialized task graph already exists.",
+      "check": {
+        "type": "choice",
+        "prompt": "Which change invalidates the Configuration Cache entry?",
+        "options": [
+          { "text": "Editing a dependency version in gradle/libs.versions.toml", "correct": true, "why": "Right. Version catalog edits alter build configuration inputs, so Gradle must re-run Configuration and store a fresh task graph." },
+          { "text": "Editing a method body inside LedgerService.java", "why": "Java source changes only affect task execution, not the task graph; the Configuration Cache is reused." },
+          { "text": "Running ./gradlew clean before the build", "why": "clean deletes project build/ directories, not .gradle/configuration-cache." }
+        ]
+      }
+    },
+    {
+      "from": "daemon", "to": "daemon", "channel": "lifecycle",
+      "payload": "Reuse task graph",
+      "title": "Configuration Cache hit skips Initialization and Configuration",
+      "wire": "Reusing configuration cache.\nGraph: :ledger-api:compileJava -> :ledger-domain:compileJava -> :ledger-app:compileJava -> :ledger-app:test\nConfiguration time: 0.14 s (was 4.8 s cold)",
+      "why": "Because no build scripts or properties changed, Gradle restores the exact task DAG directly from disk. None of the 40 subprojects' build.gradle.kts files need to be re-evaluated."
+    },
+    {
+      "from": "daemon", "to": "worker", "channel": "lifecycle",
+      "payload": "Check ABI & inputs",
+      "title": "Compile avoidance fingerprints upstream classes before invoking javac",
+      "wire": ":ledger-api:compileJava -> executed (private helper method edited)\nABI hash of ledger-api.jar: 9a4c1e... (unchanged)\n:ledger-domain:compileJava -> UP-TO-DATE (compile avoidance)",
+      "why": "Gradle extracts an ((ABI fingerprint)) from compiled bytecode (public/protected signatures, annotations, constants) while ignoring method bodies and private members. Downstream modules skip javac completely when the ABI stays identical.",
+      "check": {
+        "type": "choice",
+        "prompt": "When does Gradle compile avoidance force downstream modules to recompile?",
+        "options": [
+          { "text": "When a public method signature or compile-time constant changes", "correct": true, "why": "Right. Changing a public method signature alters the ABI fingerprint, so downstream callers must recompile." },
+          { "text": "When a private helper method body inside the class is refactored", "why": "Private methods and method bodies are excluded from the ABI hash, so downstream tasks remain UP-TO-DATE." },
+          { "text": "When a Javadoc comment is added above a public class", "why": "Comments are stripped from bytecode and never change the ABI fingerprint." }
+        ]
+      }
+    },
+    {
+      "from": "daemon", "to": "cache", "channel": "cache",
+      "payload": "GET /cache/<key>",
+      "title": "Daemon queries the Remote Build Cache for an uncached compilation task",
+      "wire": "HEAD/GET https://cache.acme.internal/cache/e7f1b4c2...\nKey inputs: relative source paths + JDK 21 vendor/version + compileClasspath ABI",
+      "why": "After switching branches, :ledger-app:compileJava is not in the local build/ directory. Gradle hashes normalized inputs into a ((build cache key)) and asks the shared HTTP cache whether CI already built this exact output."
+    },
+    {
+      "from": "cache", "to": "daemon", "channel": "cache",
+      "payload": "200 OK (outputs.tgz)",
+      "title": "Remote Build Cache returns compiled bytecode in milliseconds",
+      "wire": "HTTP/2 200 OK (142 KB, 38 ms)\nUnpacked -> ledger-app/build/classes/java/main\n> Task :ledger-app:compileJava FROM-CACHE",
+      "why": "Instead of running javac locally, Gradle unpacks the tar archive straight into build/classes and records the task as FROM-CACHE. Input normalization with relative paths ensures CI Linux keys match macOS laptops."
+    },
+    {
+      "from": "daemon", "to": "worker", "channel": "lifecycle",
+      "payload": "Fork JUnit (JDK 21)",
+      "title": "Test worker executes modified tests on the pinned Java Toolchain",
+      "wire": "> Task :ledger-app:test (cache miss: LedgerAppTest.java changed)\nWorker JVM: ~/.gradle/jdks/temurin-21.0.5/bin/java\nmaxParallelForks = 4   |   48 tests passed in 1.9 s",
+      "why": "Because a test file changed, :ledger-app:test misses the cache and runs in forked worker JVMs launched from the declared ((Java toolchain)), even if the developer's PATH points to a different JDK.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why should developer workstations pull from the Remote Build Cache read-only (isPush = false) while CI pushes?",
+        "options": [
+          { "text": "Developer machines have slower uploads and unreviewed local state that could pollute shared entries", "correct": true, "why": "Right. Letting only clean, reproducible CI runners push keeps the remote cache trusted, fast, and free of workstation noise." },
+          { "text": "Gradle does not support HTTP PUT from macOS or Windows laptops", "why": "Gradle supports pushing from any OS; restricting push to CI is a deliberate security and performance best practice." },
+          { "text": "Local builds never produce cacheable task outputs", "why": "Local builds populate the local build cache (~/.gradle/caches/build-cache-1) for fast branch switching." }
+        ]
+      }
+    },
+    {
+      "from": "worker", "to": "daemon", "channel": "cache",
+      "payload": "Store local outputs",
+      "title": "Daemon writes verified test results to the local Build Cache",
+      "wire": "Stored :ledger-app:test -> ~/.gradle/caches/build-cache-1/4d8a...\nRemote push skipped (isPush = false on workstation)",
+      "why": "Storing outputs locally means switching to another git branch and back will restore :ledger-app:test as FROM-CACHE without re-running the suite, while CI remains the single writer to the remote cache."
+    },
+    {
+      "from": "daemon", "to": "scan", "channel": "telemetry",
+      "payload": "Upload Build Scan",
+      "title": "Build Scan publishes timeline, avoidance savings and cache hit rate",
+      "wire": "Publishing build scan...\nhttps://scans.gradle.com/s/k9x2m7p4q1\nTotal: 2.6 s | 1 UP-TO-DATE, 1 FROM-CACHE, 2 executed | Config cache: hit",
+      "why": "The scan records exact task durations, why any task missed the cache, dependency resolution time, and JVM GC pauses—giving engineers hard evidence instead of guesswork when builds slow down."
+    }
+  ],
+  "glossary": [
+    { "term": "ABI fingerprint", "definition": "A hash of a compiled module's binary interface (public/protected signatures, annotations, constants) that ignores method bodies so downstream modules skip recompilation." },
+    { "term": "build cache key", "definition": "A deterministic hash derived from normalized task inputs, classpath ABIs, toolchain metadata and task implementation classloader used to store and retrieve cached outputs." },
+    { "term": "Java toolchain", "definition": "A declared JDK version and vendor used for compiling, testing and running project code, decoupled from the JVM running the Gradle Daemon." }
+  ],
+  "closing": [
+    "Fast multi-module Gradle builds come from doing less work, not throwing bigger machines at every commit: Configuration Cache skips script evaluation, ABI compile avoidance skips downstream javac, and the Build Cache reuses outputs across branches and CI.",
+    "When a build slows down, every stage leaves a measurable trace—check Configuration Cache hits, Build Cache avoidance savings, and the Build Scan timeline before tuning JVM flags."
+  ]
+}

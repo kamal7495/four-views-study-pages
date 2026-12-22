@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "title": "One support ticket through a production LangChain pipeline",
+  "subtitle": "A FastAPI request enters an ((LCEL)) pipeline with ((RunnableConfig)) metadata, runs tenant-filtered retrieval, executes a tool call with a ((ToolMessage)) reply, streams a structured answer, and records nested traces in LangSmith.",
+  "theme": "mint",
+  "zones": [
+    { "id": "app-tier", "name": "Application" },
+    { "id": "ai-tier", "name": "Model & Data" }
+  ],
+  "participants": [
+    { "id": "api", "name": "FastAPI service", "role": "sessions, auth, config", "kind": "app", "zone": "app-tier" },
+    { "id": "chain", "name": "LCEL Runnable", "role": "prompt, tools, retries", "kind": "service", "zone": "app-tier" },
+    { "id": "vstore", "name": "Vector store", "role": "MMR, tenant filter", "kind": "database", "zone": "ai-tier" },
+    { "id": "llm", "name": "ChatModel API", "role": "tools, structured JSON", "kind": "server", "zone": "ai-tier" },
+    { "id": "smith", "name": "LangSmith", "role": "traces, token usage", "kind": "service", "zone": "ai-tier" }
+  ],
+  "channels": [
+    { "id": "run", "name": "Runnable I/O", "color": "blue" },
+    { "id": "model", "name": "Model & Tool", "color": "green" },
+    { "id": "obs", "name": "Telemetry", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "api",
+      "to": "chain",
+      "channel": "run",
+      "payload": "astream + config",
+      "title": "FastAPI invokes the LCEL pipeline with per-request RunnableConfig",
+      "wire": "chain.astream_events(\n  {\"question\": \"Why was invoice #482 declined?\", \"history\": trimmed},\n  config={\"tags\": [\"prod\"], \"metadata\": {\"tenant_id\": \"acme\"}, \"configurable\": {\"tenant_id\": \"acme\"}},\n  version=\"v2\"\n)",
+      "why": "Every request passes its own history and ((RunnableConfig)) instead of mutating shared state on a global chain object. The ((LCEL)) pipeline forwards that config automatically to every child runnable so tenant filters and trace tags stay attached."
+    },
+    {
+      "from": "chain",
+      "to": "vstore",
+      "channel": "run",
+      "payload": "MMR search + filter",
+      "title": "The retriever queries only the caller's tenant namespace",
+      "wire": "retriever.ainvoke(\"Why was invoice #482 declined?\", config=config)\n-> filter={\"tenant_id\": \"acme\"}, search_type=\"mmr\", k=4\n<- [Document(source=\"billing-faq.md\", page=2), ...]",
+      "why": "Enforcing tenant_id in the vector store metadata filter guarantees documents from other tenants never enter the prompt. MMR reduces duplicate chunks so the context window carries distinct facts.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why enforce tenant_id inside the vector store filter instead of instructing the LLM to ignore other tenants?",
+        "options": [
+          {
+            "text": "Prompt instructions are not an access control; filtering prevents foreign chunks from ever reaching the model",
+            "correct": true,
+            "why": "Right. Once another customer's text enters the prompt, prompt injection or model mistakes can leak it."
+          },
+          {
+            "text": "Vector stores cannot return metadata fields unless a filter is present",
+            "why": "Vector stores return metadata with or without filters; filtering is for authorization and recall accuracy."
+          },
+          {
+            "text": "Filtering disables embeddings and performs exact SQL matching instead",
+            "why": "Metadata pre-filtering narrows the candidate set before or during vector similarity search."
+          }
+        ]
+      }
+    },
+    {
+      "from": "chain",
+      "to": "llm",
+      "channel": "model",
+      "payload": "messages + tools",
+      "title": "The formatted prompt and bound tool schemas go to the ChatModel",
+      "wire": "messages = [SystemMessage(...), *history, HumanMessage(\"Why was invoice #482 declined?\")]\ntools = [{\"name\": \"get_invoice_status\", \"parameters\": {\"invoice_id\": \"string\"}}]",
+      "why": "ChatPromptTemplate renders typed messages with the retrieved context and trimmed history. bind_tools attaches JSON schemas derived from each @tool function's signature and docstring."
+    },
+    {
+      "from": "llm",
+      "to": "chain",
+      "channel": "model",
+      "payload": "AIMessage tool_calls",
+      "title": "The model requests a tool call instead of guessing the invoice state",
+      "wire": "AIMessage(\n  content=\"\",\n  tool_calls=[{\"id\": \"call_9f1a\", \"name\": \"get_invoice_status\", \"args\": {\"invoice_id\": \"482\"}}]\n)",
+      "why": "bind_tools only tells the model which tools exist; the model returns structured tool_calls rather than executing code. Notice content is empty while tool_calls carries the invocation request."
+    },
+    {
+      "from": "chain",
+      "to": "llm",
+      "channel": "model",
+      "payload": "ToolMessage + id",
+      "title": "The runtime executes the tool and returns a matching ToolMessage",
+      "wire": "result = await get_invoice_status.ainvoke({\"invoice_id\": \"482\"})\nmessages.append(ToolMessage(content='{\"status\":\"declined\",\"code\":\"expired_card\"}', tool_call_id=\"call_9f1a\"))\n-> model.ainvoke(messages)",
+      "why": "Your application executes the tool with authorization checks and appends a ((ToolMessage)) carrying the exact tool_call_id from the prior AIMessage. The model now has both billing docs and live invoice state.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if you omit tool_call_id or skip one of two parallel tool calls before calling the model again?",
+        "options": [
+          {
+            "text": "The provider API rejects the request with a 400 error because every tool_call must have a matching ToolMessage",
+            "correct": true,
+            "why": "Right. Chat APIs strictly validate that every assistant tool_call id is paired with a ToolMessage response."
+          },
+          {
+            "text": "LangChain automatically fills in empty strings for missing tool outputs",
+            "why": "LangChain passes your message sequence to the provider; missing tool replies cause a validation error."
+          },
+          {
+            "text": "The model silently re-runs the skipped tool on the provider's server",
+            "why": "Providers never execute your local tools; your code owns tool execution and reply pairing."
+          }
+        ]
+      }
+    },
+    {
+      "from": "llm",
+      "to": "chain",
+      "channel": "model",
+      "payload": "streamed answer",
+      "title": "The model streams the final grounded response with usage metadata",
+      "wire": "AIMessageChunk(\"Invoice #482 was declined due to an expired card...\")\nusage_metadata={\"input_tokens\": 842, \"output_tokens\": 96, \"total_tokens\": 938}",
+      "why": "If the primary model hits a 429 or 503, with_retry handles transient jittered backoff and with_fallbacks routes to a secondary model without changing the caller's contract."
+    },
+    {
+      "from": "chain",
+      "to": "api",
+      "channel": "run",
+      "payload": "SSE tokens + cite",
+      "title": "FastAPI forwards token chunks and source citations over SSE",
+      "wire": "event: source  data: {\"file\": \"billing-faq.md\", \"page\": 2}\nevent: token   data: {\"delta\": \"Invoice #482 was declined...\"}\nevent: done    data: {\"run_id\": \"0193c8a1-...\"}",
+      "why": "Because every step in the chain supports streaming via LCEL and astream_events(version='v2'), the client renders tokens as they arrive instead of waiting for the full completion."
+    },
+    {
+      "from": "chain",
+      "to": "smith",
+      "channel": "obs",
+      "payload": "nested trace tree",
+      "title": "Callbacks emit the full nested span tree and token metrics to LangSmith",
+      "wire": "RunTree(name=\"support_rag\", tags=[\"prod\"], tenant_id=\"acme\")\n  ├─ Retriever(mmr, 42ms, 4 docs)\n  ├─ ChatModel#1(410ms, 1 tool_call)\n  ├─ Tool(get_invoice_status, 65ms)\n  └─ ChatModel#2(520ms, 938 tokens)",
+      "why": "Callbacks attached through ((RunnableConfig)) ship spans asynchronously without blocking the user response. Engineers inspect latency per step, debug bad retrievals, and promote real tickets into evaluation datasets.",
+      "check": {
+        "type": "choice",
+        "prompt": "A custom RunnableLambda calls a sub-chain internally, and its span appears as a separate root trace in LangSmith. What was missed?",
+        "options": [
+          {
+            "text": "The lambda did not accept config: RunnableConfig and forward it into the inner .ainvoke(..., config=config)",
+            "correct": true,
+            "why": "Right. Forwarding RunnableConfig keeps parent-child trace IDs, callbacks, and tags connected."
+          },
+          {
+            "text": "LangSmith only traces top-level PromptTemplates and ignores nested chains",
+            "why": "LangSmith builds full nested trees whenever RunnableConfig propagates down the call stack."
+          },
+          {
+            "text": "The sub-chain must use StrOutputParser or callbacks are disabled",
+            "why": "Output parsers do not control callback propagation; RunnableConfig does."
+          }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    {
+      "term": "LCEL",
+      "definition": "LangChain Expression Language: declarative composition of Runnable components with the pipe operator (|) that preserves streaming, batching, async execution, and tracing."
+    },
+    {
+      "term": "RunnableConfig",
+      "definition": "The per-call configuration dict (callbacks, tags, metadata, max_concurrency, configurable) propagated automatically through LCEL chains."
+    },
+    {
+      "term": "ToolMessage",
+      "definition": "A chat message carrying a tool's serialized output and the exact tool_call_id linking it back to the assistant's tool_calls request."
+    }
+  ],
+  "closing": [
+    "A well-structured LangChain request keeps state per-call: tenant filters live in retrieval metadata, tool execution stays explicit behind ToolMessage IDs, and RunnableConfig links every span in LangSmith.",
+    "When a pipeline stays linear or lightly branched, LCEL gives you streaming, retries, fallbacks, and tracing for free; once you need cycles, durable checkpoints, or human approvals, move the orchestration layer to LangGraph while reusing the same ChatModels, prompts, and tools."
+  ]
+}

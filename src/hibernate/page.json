@@ -1,0 +1,102 @@
+{
+  "name": "Hibernate and JPA",
+  "slug": "hibernate-and-jpa",
+  "sub": "Hibernate 6 and Jakarta Persistence (JPA) for backend engineers, structured as a realistic worked walkthrough with illustrative SQL and statistics output: entity lifecycle states, persistence context and dirty checking, LAZY vs EAGER and the N+1 problem, JOIN FETCH and EntityGraphs, DTO projections, bidirectional mapping and proxy pitfalls, LazyInitializationException and the OSIV anti-pattern, optimistic vs pessimistic locking, JDBC batching with SEQUENCE vs IDENTITY, second-level caching and SQL verification. Twelve concepts, a ten-step worked walkthrough, a persistence-context lifecycle trace, an eight-decision scenario quiz, twenty quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#7C4D1E; --on-accent:#FFFFFF; --tint:#F5ECE2; --tag:#5F3914;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#DDA874; --on-accent:#241406; --tint:#362413; --tag:#E8C099;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts covering how Hibernate and JPA actually talk to your database: entity lifecycle states, persistence context mechanics, LAZY vs EAGER fetching, JOIN FETCH and EntityGraphs, DTO projections, bidirectional mapping rules, proxy equals/hashCode traps, why Open Session in View hurts throughput, optimistic vs pessimistic locking, JDBC batching with SEQUENCE generators, second-level caching and SQL verification. Each includes an analogy, an Instead-of and Try pair and an interview takeaway.",
+    "build": "Work through ten progressive Spring Boot and Hibernate 6 steps on an order-fulfillment service and predict the SQL count and behavior before inspecting each illustrative output: safe entity mapping, lifecycle write-behind, reproducing N+1, fixing N+1 with two-step JOIN FETCH and EntityGraph, DTO projections in read-only transactions, disabling OSIV cleanly, @Version optimistic locking, FOR UPDATE pessimistic locking, SEQUENCE-backed JDBC batching and L2 cache verification. Terminal outputs are representative illustrations of Hibernate SQL logs and Statistics counters.",
+    "quiz": "Twenty questions spanning entity states, flush modes, fetching strategies, projections, bidirectional relationships, proxies, OSIV, concurrency control, ID generators, caching and SQL testing. Pick an answer to see the mechanics behind it.",
+    "debug": "Ten production JPA failures to diagnose from logs, SQL traces and stack traces: LazyInitializationException during JSON serialization, in-memory pagination warnings, silently disabled JDBC batching, MultipleBagFetchException, NULL foreign keys on inverse collections, lost merge() edits, disappearing HashSet items, HikariCP pool exhaustion under OSIV, accidental parent deletes from CascadeType.ALL and batch-job OutOfMemoryError."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk through Build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Diagnose the failures",
+  "verdicts": [
+    "Ready to design, tune and debug production Hibernate and JPA services.",
+    "Solid grasp. Review the concepts behind the subtle flush, proxy and locking misses.",
+    "Revisit Learn and the Build walkthrough, then try again."
+  ],
+  "ranks": [
+    "JPA architect",
+    "Senior backend engineer",
+    "Backend engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Diagnosed",
+    "done": "Diagnosed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One order update moving through a Spring MVC controller, a @Transactional service with OSIV disabled, the Hibernate Persistence Context, HikariCP and PostgreSQL: JOIN FETCH, L1 cache identity, dirty checking, @Version optimistic check, write-behind flush and DTO serialization. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architecture and incident decisions as principal engineer on an order-fulfillment service: N+1 under pagination, OSIV pool exhaustion, high-GC read paths, slow bulk imports, flash-sale lock contention, NULL foreign keys, proxy HashSet bugs and stale second-level caches. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "Hibernate ORM 6.6 User Guide",
+      "url": "https://docs.jboss.org/hibernate/orm/6.6/userguide/html_single/Hibernate_User_Guide.html",
+      "note": "persistence context, fetching, batching, locking, caching"
+    },
+    {
+      "label": "Jakarta Persistence 3.1 Specification",
+      "url": "https://jakarta.ee/specifications/persistence/3.1/",
+      "note": "entity lifecycle, EntityManager, JPQL, EntityGraph, flush modes"
+    },
+    {
+      "label": "Spring Data JPA Reference Documentation",
+      "url": "https://docs.spring.io/spring-data/jpa/reference/",
+      "note": "repositories, projections, @EntityGraph, locking, transactions"
+    },
+    {
+      "label": "Vlad Mihalcea: High-Performance Java Persistence",
+      "url": "https://vladmihalcea.com/tutorials/hibernate/",
+      "note": "deep dives on batching, OSIV, DTO projections and proxy equals/hashCode"
+    }
+  ]
+}

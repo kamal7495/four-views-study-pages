@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Frontend architect, live order-desk platform",
+  "subtitle": "Eight reactive design decisions that keep an Angular, RxJS and NgRx platform race-free, leak-free and fast.",
+  "theme": "lavender",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the frontend architect for an Angular order-desk application used by 400 support agents. The app streams live order updates over WebSockets, lets agents search and filter thousands of rows, and submits payment adjustments through REST APIs.",
+      "Recent production incidents include stale search results flashing over newer queries, duplicate payment submissions on double-click, a dead search bar after brief backend blips, growing browser memory during long shifts and slow, flaky CI tests."
+    ],
+    "role": {
+      "title": "You are the frontend architect",
+      "description": "You set the RxJS operator standards, NgRx store boundaries, Signal interop conventions and testing strategy across three frontend squads."
+    },
+    "goal": "Make every async flow cancel or queue explicitly, keep Effects resilient to errors, eliminate subscription leaks and verify timing deterministically."
+  },
+  "questions": [
+    {
+      "id": "typeahead-race",
+      "situation": "Agents type quickly into the order search box. When an earlier query ('inv') responds slower than a later query ('inv-902'), the older result list overwrites the table a second later.",
+      "prompt": "Which operator pipeline fixes the race condition in the search Effect?",
+      "options": [
+        {
+          "text": "debounceTime(250), distinctUntilChanged(), then switchMap to the HTTP search",
+          "correct": true,
+          "why": "debounceTime trims keystroke noise, distinctUntilChanged skips duplicate queries, and switchMap unsubscribes from any older in-flight HTTP call as soon as a newer query arrives."
+        },
+        {
+          "text": "Keep mergeMap and add a 500 ms delay before dispatching searchSucceeded",
+          "tempting": "Adding a short delay feels like it lets responses settle.",
+          "why": "A fixed delay does not cancel stale requests and slows down every fast query while still losing whenever latency exceeds 500 ms.",
+          "trap": true
+        },
+        {
+          "text": "Use concatMap so every keystroke completes in the exact order typed",
+          "tempting": "Ordering guarantees the last keystroke finishes last.",
+          "why": "concatMap still fires and waits for every obsolete intermediate request, queuing useless traffic and adding seconds of lag."
+        },
+        {
+          "text": "Use exhaustMap so only the first keystroke triggers a search request",
+          "tempting": "Ignoring extra calls reduces backend traffic.",
+          "why": "exhaustMap drops the user's latest characters while the first query is in flight, leaving the table stuck on stale input."
+        }
+      ],
+      "takeaway": "Use switchMap for read-only lookups where only the latest intent matters."
+    },
+    {
+      "id": "checkout-double-submit",
+      "situation": "Agents sometimes double-click 'Approve Refund' on a sluggish network. The Effect currently uses mergeMap, so both clicks send POST /refunds and trigger duplicate ledger entries.",
+      "prompt": "How should the refund submission Effect handle overlapping clicks?",
+      "options": [
+        {
+          "text": "Use switchMap so the second click cancels the first refund POST",
+          "tempting": "switchMap prevents two active requests at once.",
+          "why": "Aborting a POST client-side does not stop the server from finishing the first refund, so the second POST can still create a duplicate.",
+          "trap": true
+        },
+        {
+          "text": "Use exhaustMap to ignore new clicks until the active refund request settles",
+          "correct": true,
+          "why": "exhaustMap drops overlapping emissions while the first inner Observable is in flight, preventing duplicate submissions while preserving the original call (paired with an API idempotency key)."
+        },
+        {
+          "text": "Use concatMap so the second click runs right after the first refund finishes",
+          "tempting": "Serializing calls prevents race conditions.",
+          "why": "concatMap still executes the second click after the first succeeds, doubling the refund."
+        },
+        {
+          "text": "Use combineLatest on the button click stream and the current order",
+          "tempting": "combineLatest keeps state synchronized.",
+          "why": "combineLatest re-fires whenever the order updates even without a new click and does not guard concurrent POSTs."
+        }
+      ],
+      "takeaway": "Use exhaustMap for non-idempotent form submissions and login actions."
+    },
+    {
+      "id": "effect-dies-on-error",
+      "situation": "During a brief 503 outage, one order search fails. After the backend recovers, the search box does nothing until the agent refreshes the browser tab. catchError sits at the end of the Effect's outer pipe.",
+      "prompt": "How do you make the Effect recover from transient and permanent failures?",
+      "options": [
+        {
+          "text": "Move retry with backoff and catchError inside the switchMap inner Observable",
+          "correct": true,
+          "why": "Handling errors on the inner HTTP stream returns a failure action to the outer stream without erroring or completing actions$, so future searches keep working."
+        },
+        {
+          "text": "Add retry(3) at the very end of the outer actions$ pipe after catchError",
+          "tempting": "Putting retry at the bottom feels like a safety net.",
+          "why": "Once catchError catches an error on the outer pipe, the Observable completes normally so retry never triggers—and before catchError it resubscribes the whole Effect.",
+          "trap": true
+        },
+        {
+          "text": "Wrap the store.dispatch() call inside the component in a try/catch block",
+          "tempting": "try/catch handles exceptions in TypeScript.",
+          "why": "dispatch() is synchronous and does not throw on async HTTP errors occurring inside Effects."
+        },
+        {
+          "text": "Return EMPTY from the outer catchError so no error reaches the console",
+          "tempting": "Returning EMPTY avoids emitting a broken action.",
+          "why": "EMPTY completes immediately on the outer pipe, permanently shutting down the Effect just the same."
+        }
+      ],
+      "takeaway": "Always place catchError inside the inner flattening pipe so the outer Effect stream never terminates."
+    },
+    {
+      "id": "startup-dashboard-hang",
+      "situation": "The Order Desk initializer loads currency rates (HTTP), shipping zones (HTTP) and the signed-in agent profile (store.select(selectCurrentUser)) inside forkJoin. The loading spinner hangs forever even though both HTTP calls return 200.",
+      "prompt": "Why does forkJoin hang, and how do you fix it?",
+      "options": [
+        {
+          "text": "Replace forkJoin with merge so the spinner stops after the first emission",
+          "tempting": "merge emits immediately without waiting.",
+          "why": "merge emits items one by one as they arrive instead of waiting for all three startup dependencies to be ready."
+        },
+        {
+          "text": "Pipe selectCurrentUser through filter(Boolean) and first() so it completes, or use combineLatest",
+          "correct": true,
+          "why": "forkJoin only emits once every input Observable completes; an NgRx store selector stays open forever unless capped with first() or take(1)."
+        },
+        {
+          "text": "Wrap selectCurrentUser in shareReplay(1) so forkJoin can read the cached user",
+          "tempting": "shareReplay delivers the latest value immediately.",
+          "why": "shareReplay replays the value but still does not complete the stream, so forkJoin waits forever.",
+          "trap": true
+        },
+        {
+          "text": "Switch the two HTTP calls to BehaviorSubjects so all three inputs share the same type",
+          "tempting": "Matching stream types sounds cleaner.",
+          "why": "BehaviorSubjects also stay open until complete() is called, which would make all three inputs hang forkJoin."
+        }
+      ],
+      "takeaway": "forkJoin requires every input Observable to complete; cap store selectors with first() or take(1)."
+    },
+    {
+      "id": "websocket-leak",
+      "situation": "Each time an agent opens and closes the Live Orders view, memory climbs and the browser keeps receiving WebSocket frames for views that are no longer mounted. The service exposes socket$.pipe(shareReplay(1)) and components call .subscribe() in ngOnInit.",
+      "prompt": "What combination eliminates both the component leak and the immortal socket?",
+      "options": [
+        {
+          "text": "Use shareReplay({ bufferSize: 1, refCount: true }) and clean up via async pipe, toSignal or takeUntilDestroyed",
+          "correct": true,
+          "why": "refCount: true tears down the upstream WebSocket when subscriber count drops to zero, and async pipe / toSignal / takeUntilDestroyed ensure every component unsubscribes on destroy."
+        },
+        {
+          "text": "Keep shareReplay(1) so the cache stays warm, and just call unsubscribe() on HTTP calls",
+          "tempting": "Keeping the socket warm avoids reconnect latency.",
+          "why": "Without refCount: true, shareReplay(1) never unsubscribes from the source WebSocket even when zero components are listening, and manual .subscribe() calls still leak.",
+          "trap": true
+        },
+        {
+          "text": "Replace shareReplay(1) with a plain Subject that never completes",
+          "tempting": "A Subject is lighter than shareReplay.",
+          "why": "A plain Subject still requires explicit upstream teardown when subscribers drop to zero and still leaks if components forget to unsubscribe."
+        },
+        {
+          "text": "Call take(1) on the WebSocket stream inside every component",
+          "tempting": "take(1) automatically unsubscribes after one event.",
+          "why": "take(1) closes the component's subscription after the very first frame, breaking live updates."
+        }
+      ],
+      "takeaway": "Pair refCount: true on shared hot streams with declarative teardown (async pipe, toSignal or takeUntilDestroyed)."
+    },
+    {
+      "id": "global-vs-local-state",
+      "situation": "A squad wants to add a multi-step 'Split Shipment' modal with temporary draft quantities, step validation and a single preview API call. Nobody outside the modal ever reads its draft state.",
+      "prompt": "Where should this modal's state live?",
+      "options": [
+        {
+          "text": "In the global NgRx Store with new root actions, reducers, effects and a reset action on close",
+          "tempting": "Keeping all state in one global store looks consistent.",
+          "why": "Putting ephemeral modal drafts in global state adds boilerplate, requires manual cleanup on close and breaks if two modals ever open simultaneously.",
+          "trap": true
+        },
+        {
+          "text": "In a component-provided NgRx SignalStore using withState, withComputed and rxMethod",
+          "correct": true,
+          "why": "A component-scoped SignalStore creates isolated reactive state that is automatically destroyed when the modal closes, while still using rxMethod for RxJS cancellation on the preview call."
+        },
+        {
+          "text": "In a singleton BehaviorSubject service providedIn: 'root'",
+          "tempting": "A BehaviorSubject service is quick to write.",
+          "why": "A root singleton outlives the modal, leaks stale drafts across sessions unless manually reset, and lacks SignalStore's computed signals and structured methods."
+        },
+        {
+          "text": "Inside the global Orders Entity reducer as extra optional flags on every Order record",
+          "tempting": "Keeping draft fields next to each order avoids new files.",
+          "why": "Mixing transient UI drafts into normalized domain entities pollutes cached server records and triggers unrelated selectors."
+        }
+      ],
+      "takeaway": "Use global NgRx Store for shared cross-route domain state and component-scoped SignalStore for local feature/UI state."
+    },
+    {
+      "id": "selector-recomputation",
+      "situation": "The Orders table joins 5,000 orders with customer names and sorts by priority. Profiling shows the sort and join re-run on every keystroke inside an unrelated note editor stored in another NgRx feature slice.",
+      "prompt": "How do you stop the unnecessary recomputation?",
+      "options": [
+        {
+          "text": "Store orders and customers in NgRx Entity and derive the table with createFeature and composed createSelector",
+          "correct": true,
+          "why": "createSelector memoizes on input references; when the note slice updates, the orders and customers feature selectors return identical references, so the expensive join and sort are skipped completely."
+        },
+        {
+          "text": "Move the sort and join into a getter method on the component class",
+          "tempting": "Removing the selector simplifies the store layer.",
+          "why": "Component getters run on every Angular change detection pass, making the performance problem even worse.",
+          "trap": true
+        },
+        {
+          "text": "Add debounceTime(500) to every store.select() call in the component",
+          "tempting": "Debouncing reduces how often the view updates.",
+          "why": "Debouncing delays real order updates by half a second and still wastes CPU recomputing on unrelated state changes."
+        },
+        {
+          "text": "Copy the joined array into the reducer on every action so the component reads a raw field",
+          "tempting": "Precomputing in the reducer avoids selectors.",
+          "why": "Duplicating derived joined data in state creates synchronization bugs whenever either orders or customers change."
+        }
+      ],
+      "takeaway": "Keep state minimal and normalized with NgRx Entity; derive views through memoized selectors."
+    },
+    {
+      "id": "flaky-timing-tests",
+      "situation": "Your unit tests for the 250 ms debounced search Effect and exponential retry backoff use real setTimeout calls. The suite takes 14 seconds and fails intermittently whenever CI runners are busy.",
+      "prompt": "How should you test these time-based RxJS and NgRx pipelines?",
+      "options": [
+        {
+          "text": "Use RxJS TestScheduler marble tests with cold/hot streams, expectObservable and expectSubscriptions",
+          "correct": true,
+          "why": "TestScheduler advances virtual frames synchronously in milliseconds, asserting exact debounce timing, retry delays and switchMap unsubscription deterministically."
+        },
+        {
+          "text": "Increase Jest/Jasmine timeouts and double every setTimeout margin in the tests",
+          "tempting": "Bigger margins stop immediate CI failures.",
+          "why": "Padding real timers makes the test suite even slower and still leaves tests vulnerable to CPU stalls on shared runners.",
+          "trap": true
+        },
+        {
+          "text": "Remove debounceTime and retry in test builds using an environment flag",
+          "tempting": "Skipping timers makes tests instant.",
+          "why": "Bypassing the operators means the exact race-condition and retry logic that broke production is never actually tested."
+        },
+        {
+          "text": "Skip unit tests for Effects and rely only on nightly end-to-end browser tests",
+          "tempting": "E2E tests exercise the full stack.",
+          "why": "E2E tests are slow and cannot reliably reproduce sub-second race conditions or exact backoff intervals."
+        }
+      ],
+      "takeaway": "Test timing, cancellation and retries deterministically with TestScheduler marble diagrams."
+    }
+  ],
+  "summary": {
+    "heading": "A reactive platform that stays predictable, in eight decisions",
+    "closing": [
+      "You eliminated search races with switchMap, blocked duplicate refunds with exhaustMap, kept Effects alive with inner catchError and retry backoff, fixed hanging forkJoin calls by completing store streams, sealed WebSocket leaks with refCount: true and declarative teardown, separated local SignalStore state from global NgRx Store, memoized Entity projections and moved timing tests to deterministic marble diagrams.",
+      "Every trap looked faster on the surface—fixed delays, outer catchError, immortal shareReplay(1), global modal drafts and padded setTimeout tests—and every one reintroduces the exact concurrency or memory bugs RxJS and NgRx exist to solve."
+    ],
+    "takeaways": [
+      "Choose the flattening operator by concurrency policy: switchMap for reads, exhaustMap for submits, concatMap for ordered writes, mergeMap for independent parallel work.",
+      "Place catchError and retry inside the inner flattening pipe so an HTTP error never terminates an NgRx Effect.",
+      "Never pass an infinite store selector or Subject into forkJoin without first() or take(1).",
+      "Always configure shareReplay({ bufferSize: 1, refCount: true }) for shared live streams and tear down subscriptions with async pipe, toSignal or takeUntilDestroyed.",
+      "Use global NgRx Store + Entity + memoized selectors for shared domain state, and component-scoped SignalStore for local UI state.",
+      "Verify debounce, cancellation and retry backoff in milliseconds using RxJS TestScheduler marble tests."
+    ]
+  }
+}

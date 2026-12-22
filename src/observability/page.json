@@ -1,0 +1,102 @@
+{
+  "name": "Observability: Logs, Metrics and Traces",
+  "slug": "observability",
+  "sub": "Production observability for backend and platform engineers: the three pillars and signal correlation (trace_id in logs, exemplars from metrics to traces), structured JSON logging and PII scrubbing, metric types (Counter, Gauge, Histogram, Summary), RED and USE methods, high-cardinality label explosions, OpenTelemetry tracing and W3C traceparent propagation, head-based vs tail-based sampling, OpenTelemetry Collector pipelines, SLIs/SLOs/Error Budgets with multi-window burn-rate alerting, and alert fatigue prevention. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a telemetry-pipeline sequence trace, an eight-decision scenario quiz, 20 quiz questions and ten production failure cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#4F46A8; --on-accent:#FFFFFF; --tint:#E9E7FA; --tag:#3D3587;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#9F98F8; --on-accent:#120E38; --tint:#211E47; --tag:#BDB8FA;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts covering how distributed systems explain themselves in production: correlated logs, metrics and traces, structured JSON logging and PII redaction, Prometheus metric types and fleet p99 aggregation, RED and USE methods, cardinality control, OpenTelemetry spans and W3C traceparent propagation, head vs tail sampling, Collector pipelines, exemplars, SLO burn rates and alert hygiene.",
+    "build": "Walk through instrumenting a multi-service checkout pipeline in ten progressive steps and predict each result before revealing the illustrative output: structured JSON logs with PII scrubbing, OpenTelemetry spans, W3C traceparent across HTTP and queues, log-to-trace correlation, RED metrics with exemplars, fleet Histogram aggregation, USE saturation checks, Collector redaction pipelines, two-tier tail sampling, and multi-window SLO burn-rate alerts.",
+    "quiz": "Twenty questions on signal correlation, structured logging, metric types, RED/USE, cardinality, distributed tracing, W3C context propagation, sampling, Collector pipelines, exemplars, SLO burn rates and alert fatigue. Pick an answer to see why.",
+    "debug": "Ten production observability failures: a Prometheus OOM from user_id labels, an impossible fleet p99 from Summary quantiles, broken traces across a message queue, a tail sampler dropping spans across replicas, PII leaking into logs, noisy CPU paging, missing trace_ids in error logs, head sampling missing rare 500s, Collector OOM loops, and a slow error-budget burn that went undetected."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk through the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug production failures",
+  "verdicts": [
+    "Ready to instrument, operate and debug production observability stacks.",
+    "Solid grasp. Review the concepts behind the questions you missed.",
+    "Revisit Learn and the Build walkthrough, then try again."
+  ],
+  "ranks": [
+    "Observability architect",
+    "Staff SRE",
+    "Production engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Diagnosed",
+    "done": "Diagnosed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One failing checkout request through an instrumented stack: W3C traceparent propagation across gateway, checkout and payments, correlated JSON logs, RED histogram metrics with exemplars, and an OpenTelemetry Collector redacting PII and tail-sampling the error trace. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural and operational decisions as the observability lead for a high-throughput commerce platform: cardinality blowups, fleet p99 aggregation, tail sampling at scale, async context propagation, PII scrubbing, SLO burn rates and alert fatigue. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "OpenTelemetry Specification",
+      "url": "https://opentelemetry.io/docs/specs/otel/",
+      "note": "traces, metrics, logs, context propagation and OTLP"
+    },
+    {
+      "label": "W3C Trace Context Recommendation",
+      "url": "https://www.w3.org/TR/trace-context/",
+      "note": "traceparent and tracestate header formats"
+    },
+    {
+      "label": "Prometheus Metric Types & Histograms",
+      "url": "https://prometheus.io/docs/practices/histograms/",
+      "note": "why histograms aggregate across instances while summaries do not"
+    },
+    {
+      "label": "Google SRE Workbook: Alerting on SLOs",
+      "url": "https://sre.google/workbook/alerting-on-slos/",
+      "note": "SLIs, error budgets and multi-window burn-rate alerts"
+    }
+  ]
+}

@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Observability lead, commerce platform",
+  "subtitle": "Eight production decisions that separate actionable observability from noisy bills.",
+  "theme": "midnight",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You lead observability for a 40-service commerce platform handling 25,000 requests per second across Kubernetes clusters. Over the past quarter, Prometheus OOM-killed twice, tracing costs tripled, and on-call engineers receive 90 pages a week—mostly false alarms.",
+      "Meanwhile, when checkout p99 actually spiked during a flash sale, nobody could tell which downstream dependency stalled because traces broke at Kafka and logs had no trace IDs."
+    ],
+    "role": {
+      "title": "You are the observability lead",
+      "description": "You set instrumentation standards, collector architecture, sampling rules, and SLO alerting policies across all backend teams."
+    },
+    "goal": "Cut telemetry cost and alert noise while making it possible to go from an SLO alert to the exact failing span and log line in under two minutes."
+  },
+  "questions": [
+    {
+      "id": "cardinality",
+      "situation": "After a new checkout release, Prometheus memory jumps from 12 GB to 64 GB and crashes. Querying TSDB head stats shows 18 million active series on http_requests_total, mostly from labels user_id and request_path.",
+      "prompt": "How do you fix the metric instrumentation without losing the ability to debug specific users?",
+      "options": [
+        {
+          "text": "Replace raw request_path with the route template (/v1/orders/{id}), drop user_id from metrics, and record user_id on trace spans and structured logs instead",
+          "correct": true,
+          "why": "Metrics require bounded cardinality; high-cardinality identifiers like user_id belong on logs, trace span attributes, and exemplars."
+        },
+        {
+          "text": "Triple Prometheus RAM and increase scrape_interval from 15 s to 2 minutes so the TSDB has more breathing room",
+          "tempting": "Throwing hardware at Prometheus buys immediate stability without touching service code.",
+          "why": "Unbounded user_id labels grow linearly with every new customer; scaling RAM only delays the next OOM while a 2-minute scrape blinds fast incident detection.",
+          "trap": true
+        },
+        {
+          "text": "Hash user_id with SHA-256 before storing it as a metric label so the label values are fixed length",
+          "tempting": "Fixed-length strings sound smaller and safer for storage.",
+          "why": "Cardinality is the number of distinct values, not string length; 10 million hashed IDs still create 10 million time series."
+        },
+        {
+          "text": "Remove all labels from http_requests_total so every service exports a single global counter",
+          "tempting": "Zero labels guarantees zero cardinality risk.",
+          "why": "Stripping bounded dimensions like route template and status class makes RED dashboards and SLO calculations impossible."
+        }
+      ],
+      "takeaway": "Keep metric labels strictly bounded (route templates, status classes) and put high-cardinality IDs in traces and structured logs."
+    },
+    {
+      "id": "fleet-p99",
+      "situation": "The checkout service runs across 30 Kubernetes pods. Each pod currently exports a Prometheus Summary for request latency, and the dashboard averages the 0.99 quantile across all 30 pods. During a regional brownout on 3 pods, the dashboard looked healthy while thousands of customers timed out.",
+      "prompt": "How should you measure and aggregate fleet-wide p99 latency?",
+      "options": [
+        {
+          "text": "Switch from Summary to Histogram (or native histogram), sum _bucket rates across pods, and compute histogram_quantile(0.99, ...)",
+          "correct": true,
+          "why": "Histogram bucket counts are additive counters, so summing them across pods before computing the 99th percentile produces an accurate fleet-wide p99."
+        },
+        {
+          "text": "Take the maximum of the 30 pods' Summary 0.99 quantiles instead of the average",
+          "tempting": "Using max catches the worst pod right away.",
+          "why": "Max-of-p99 over-reports when a single pod with low traffic hits one outlier, and still cannot compute true fleet-wide percentiles across uneven traffic.",
+          "trap": true
+        },
+        {
+          "text": "Keep Summaries and weight each pod's p99 by its CPU utilization in PromQL",
+          "tempting": "Weighting sounds statistically closer to the true average.",
+          "why": "Percentiles are non-linear; even request-weighted averages of pre-calculated quantiles are mathematically invalid."
+        },
+        {
+          "text": "Log every single request duration to Elasticsearch and compute exact p99 by scanning raw logs every minute",
+          "tempting": "Raw durations give exact percentiles without bucket approximation.",
+          "why": "Scanning 25,000 log lines per second for every dashboard refresh is hugely expensive and fragile under incident load."
+        }
+      ],
+      "takeaway": "Use Histograms whenever latencies must be aggregated across pods, zones, or routes; Summaries cannot be merged."
+    },
+    {
+      "id": "tail-sampling",
+      "situation": "Tracing costs tripled at 25,000 req/s. The team tried 1% head-based sampling at the gateway, which cut cost, but now 99% of rare 500 errors and checkout timeouts have no trace at all.",
+      "prompt": "How do you cut trace storage by ~95% while retaining 100% of errors and slow requests?",
+      "options": [
+        {
+          "text": "Run 1% head sampling in production and ask engineers to turn on 100% sampling manually after an incident starts",
+          "tempting": "Simple to operate with no extra collector hops.",
+          "why": "You miss the onset of every incident and cannot debug transient spikes that end before someone toggles a config flag.",
+          "trap": true
+        },
+        {
+          "text": "Deploy a two-tier OpenTelemetry Collector: a gateway tier using loadbalancing by traceID into a tail_sampling tier that keeps all errors, p99 outliers, and 2% of healthy traces",
+          "correct": true,
+          "why": "Consistent routing by traceID puts every span of a trace on one sampler replica so tail_sampling sees errors and total duration before deciding."
+        },
+        {
+          "text": "Enable tail_sampling directly on every service's local DaemonSet Collector so no cross-node routing is needed",
+          "tempting": "DaemonSets avoid extra network hops between collectors.",
+          "why": "A distributed trace spans multiple nodes; each DaemonSet only sees local spans and will drop healthy spans whose downstream sibling failed on another node."
+        },
+        {
+          "text": "Keep 100% of traces in the backend but shorten trace retention from 14 days to 2 hours",
+          "tempting": "Shorter retention avoids sampling complexity completely.",
+          "why": "Ingest bandwidth and indexing drive most tracing cost, and 2-hour retention destroys post-incident reviews and week-over-week comparisons."
+        }
+      ],
+      "takeaway": "Pair traceID-aware load balancing with tail-based sampling to keep 100% of errors and slow outliers at a fraction of the cost."
+    },
+    {
+      "id": "async-propagation",
+      "situation": "Checkout publishes an order_created message to Kafka, and the Fulfillment worker processes it 120 ms later. In the trace UI, Checkout's trace stops at the Kafka produce call, while Fulfillment creates an unrelated root trace.",
+      "prompt": "What fixes the broken trace across Kafka?",
+      "options": [
+        {
+          "text": "Match Fulfillment spans to Checkout spans in the UI by joining on order_id and approximate timestamp",
+          "tempting": "Requires no changes to Kafka producers or consumers.",
+          "why": "Heuristic matching fails under retries and clock skew, and still leaves the trace waterfall disconnected.",
+          "trap": true
+        },
+        {
+          "text": "Inject the W3C traceparent context into Kafka message headers on produce, and extract it on consume to start a child span (or span link for batch consumers)",
+          "correct": true,
+          "why": "Context propagation works identically over async brokers when the producer injects W3C headers into message metadata and the consumer extracts them."
+        },
+        {
+          "text": "Replace the Kafka topic with a synchronous HTTP call so OpenTelemetry HTTP middleware propagates traceparent automatically",
+          "tempting": "HTTP auto-instrumentation works out of the box.",
+          "why": "Re-architecting async decoupling into synchronous coupling just for tracing harms availability and throughput."
+        },
+        {
+          "text": "Send the Kafka partition and offset numbers as Prometheus gauge metrics to track producer-consumer lag",
+          "tempting": "Lag metrics are quick to add and useful for dashboards.",
+          "why": "Consumer lag is a valuable USE saturation metric, but it does not stitch individual request spans across the queue."
+        }
+      ],
+      "takeaway": "Inject and extract W3C traceparent across every async boundary (queues, streams, cron jobs) using message headers."
+    },
+    {
+      "id": "pii-scrubbing",
+      "situation": "A security audit discovers customer email addresses, street addresses, and raw JWT bearer tokens in both JSON application logs and OpenTelemetry span attributes stored in the observability backend.",
+      "prompt": "What is the strongest defense-in-depth approach to stop PII leaks?",
+      "options": [
+        {
+          "text": "Restrict the observability UI to senior engineers only so sensitive fields are seen by fewer people",
+          "tempting": "Fast to configure with RBAC and no code changes.",
+          "why": "PII still lands in third-party/long-term telemetry stores in violation of compliance rules and widens blast radius if credentials leak.",
+          "trap": true
+        },
+        {
+          "text": "Disable DEBUG logging in production and stop recording all HTTP headers on trace spans",
+          "tempting": "Removing headers and debug logs eliminates many common leaks quickly.",
+          "why": "INFO and ERROR logs or exception messages can still serialize request payloads containing emails or tokens unless explicitly scrubbed."
+        },
+        {
+          "text": "Use allow-listed structured log fields and app-level redaction, backed by an OpenTelemetry Collector transform/redaction processor as a central safety net",
+          "correct": true,
+          "why": "Allow-listing prevents leaks at the source while Collector-level scrubbing catches mistakes across all 40 services before telemetry leaves the cluster."
+        },
+        {
+          "text": "Run a nightly cron job that scans the log index and deletes any log line matching an email regex",
+          "tempting": "Cleans up bad logs without slowing down request paths.",
+          "why": "PII sits exposed for up to 24 hours, deleting whole lines destroys incident evidence, and span attributes remain untouched."
+        }
+      ],
+      "takeaway": "Combine allow-listed structured fields in apps with centralized Collector redaction so PII never reaches telemetry storage."
+    },
+    {
+      "id": "log-trace-link",
+      "situation": "During an outage, an engineer spots a p99 spike on the checkout Grafana graph. It takes 25 minutes of manual timestamp filtering across 30 pods' text logs to locate the error lines for a slow request.",
+      "prompt": "Which combination shrinks that 25-minute hunt to two clicks?",
+      "options": [
+        {
+          "text": "Emit structured JSON logs with trace_id and span_id injected from the active OTel context, and attach trace_id exemplars to RED latency histograms",
+          "correct": true,
+          "why": "Exemplars jump directly from a histogram spike to a concrete trace, and trace_id filters pull every correlated JSON log line across all services instantly."
+        },
+        {
+          "text": "Increase log verbosity from INFO to DEBUG across all 30 pods so every function entry and exit is printed",
+          "tempting": "More log detail feels like faster debugging.",
+          "why": "DEBUG floods storage, increases CPU overhead, and still leaves engineers grepping unstructured lines by timestamp.",
+          "trap": true
+        },
+        {
+          "text": "Synchronize every pod's clock with NTP down to the millisecond so timestamp searches are exact",
+          "tempting": "Tighter timestamps narrow down log search windows.",
+          "why": "At 25,000 req/s, 25 unrelated requests arrive every millisecond; timestamps alone cannot isolate one request's journey."
+        },
+        {
+          "text": "Log the full HTTP response body on every request so engineers do not need tracing at all",
+          "tempting": "Having the whole payload in logs avoids running a trace backend.",
+          "why": "Response bodies bloat log volume, risk PII leaks, and still fail to show which downstream service consumed the latency."
+        }
+      ],
+      "takeaway": "Connect the three pillars explicitly: metrics -> exemplars -> traces -> trace_id-indexed JSON logs."
+    },
+    {
+      "id": "slo-alerting",
+      "situation": "Checkout has a 99.9% monthly availability SLO (error budget = 0.1%). Right now, a static alert pages on-call whenever 5xx rate exceeds 0.1% over 1 minute, firing 40 times a week on tiny 10-second blips while missing a steady 0.3% error leak over a weekend.",
+      "prompt": "How do you redesign paging for this SLO?",
+      "options": [
+        {
+          "text": "Raise the static 1-minute threshold from 0.1% to 2.0% so minor blips stop waking engineers",
+          "tempting": "One number change immediately slashes page volume.",
+          "why": "A 1.5% sustained error rate burns the entire 30-day error budget in two days without ever firing a 2.0% static alert.",
+          "trap": true
+        },
+        {
+          "text": "Use multi-window multi-burn-rate alerts: page on fast burn (14.4x over both 1h and 5m, or 6x over 6h and 30m) and open a ticket on slow burn (3x over 1d and 2h)",
+          "correct": true,
+          "why": "Requiring both a long window and a shorter confirmation window eliminates brief-blip false alarms while catching both sudden outages and slow leaks."
+        },
+        {
+          "text": "Page only when the remaining 30-day error budget drops below 50% so every page is guaranteed to matter",
+          "tempting": "Waiting until half the budget is gone guarantees zero false alarms.",
+          "why": "Waiting until 50% of the monthly budget is already burned reacts hours too late during a severe outage."
+        },
+        {
+          "text": "Alert on every individual HTTP 500 log line routed to Slack and let the team decide whether to escalate",
+          "tempting": "Engineers see every error in real time with full context.",
+          "why": "At 25,000 req/s even a normal 0.05% error rate posts 12 messages per second, causing instant channel blindness."
+        }
+      ],
+      "takeaway": "Multi-window multi-burn-rate SLO alerts balance fast detection, high precision, and quick reset once mitigated."
+    },
+    {
+      "id": "alert-fatigue",
+      "situation": "On-call engineers still receive 35 pages per week for 'Host CPU > 80%', 'Pod restarted once', and 'Disk usage > 70%'. Most pages resolve on their own within 3 minutes and have no customer impact, so engineers now snooze PagerDuty alerts.",
+      "prompt": "What policy eliminates alert fatigue without creating blind spots?",
+      "options": [
+        {
+          "text": "Page strictly on user-facing symptoms (SLO burn rate and hard saturation cliffs) with a linked runbook; demote cause signals like CPU and single pod restarts to dashboards or low-priority tickets",
+          "correct": true,
+          "why": "Every page must demand immediate human action for real or imminent user impact; cause metrics belong on diagnostic dashboards, not pagers."
+        },
+        {
+          "text": "Rotate on-call shifts more frequently so no single engineer absorbs all 35 weekly pages",
+          "tempting": "Spreading the pain reduces individual burnout right away.",
+          "why": "Spreading noisy alerts across more people does not fix unactionable paging and still trains the whole team to ignore pages.",
+          "trap": true
+        },
+        {
+          "text": "Keep all cause-based pages enabled but add a 30-minute delay to every alert rule across the platform",
+          "tempting": "A blanket 30-minute delay filters out short self-healing blips.",
+          "why": "Delaying real outage pages by 30 minutes destroys availability SLOs while non-urgent disk alerts still wake people at 3 a.m."
+        },
+        {
+          "text": "Turn off all automated alerts and rely on customer support tickets to report production outages",
+          "tempting": "Customers only report issues that truly affect users.",
+          "why": "Support tickets lag outages by tens of minutes and miss silent failures until revenue and trust are already damaged."
+        }
+      ],
+      "takeaway": "Page on user-facing symptoms and imminent saturation; keep causes on dashboards and review every noisy alert weekly."
+    }
+  ],
+  "summary": {
+    "heading": "Production observability that scales, in eight decisions",
+    "closing": [
+      "You bounded metric cardinality with route templates, switched fleet latency to aggregatable Histograms, deployed traceID-routed tail sampling, propagated W3C traceparent across Kafka, enforced layered PII redaction, wired exemplars and trace_id log correlation, replaced static thresholds with multi-window SLO burn rates, and purged cause-based pager noise.",
+      "Every trap looked like a shortcut (bigger Prometheus boxes, max-of-summaries, manual head sampling, regex log cleanups, blanket delays) and each failed against real production scale."
+    ],
+    "takeaways": [
+      "Keep metric labels strictly low-cardinality; put user_id, order_id, and trace_id on spans, logs, and exemplars.",
+      "Always use Histograms (not Summaries) when aggregating p95/p99 latency across pods or zones.",
+      "Route spans by traceID into a tail-sampling Collector tier to retain 100% of errors and outliers cheaply.",
+      "Propagate W3C traceparent explicitly across message queues and async workers, not only HTTP.",
+      "Prevent PII leaks with allow-listed app logging plus a Collector redaction safety net.",
+      "Page only on multi-window SLO burn rates and actionable saturation, leaving cause metrics on dashboards."
+    ]
+  }
+}

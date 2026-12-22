@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One live order search across the Event Dispatch Thread and SwingWorker",
+  "subtitle": "A user clicks Search in a Swing desktop workstation: the click runs on the ((Event Dispatch Thread)), work shifts to a SwingWorker pool, chunks coalesce back to the TableModel, and RepaintManager paints only the dirty cells.",
+  "theme": "slate",
+  "zones": [
+    { "id": "edt-zone", "name": "Event Dispatch Thread" },
+    { "id": "bg-zone", "name": "Background Pool & Store" }
+  ],
+  "participants": [
+    { "id": "user", "name": "Trader", "role": "clicks, scrolls, cancels", "kind": "person", "zone": "edt-zone" },
+    { "id": "edt", "name": "EDT & JTable", "role": "AWT-EventQueue-0, model", "kind": "app", "zone": "edt-zone" },
+    { "id": "repaint", "name": "RepaintManager", "role": "dirty rects, double buffer", "kind": "service", "zone": "edt-zone" },
+    { "id": "worker", "name": "SwingWorker", "role": "worker pool thread", "kind": "service", "zone": "bg-zone" },
+    { "id": "db", "name": "Order Store", "role": "indexed query I/O", "kind": "database", "zone": "bg-zone" }
+  ],
+  "channels": [
+    { "id": "event", "name": "AWT Event", "color": "blue" },
+    { "id": "async", "name": "Worker / IO", "color": "amber" },
+    { "id": "paint", "name": "Model & Paint", "color": "teal" }
+  ],
+  "steps": [
+    {
+      "from": "user", "to": "edt", "channel": "event",
+      "payload": "click Search button",
+      "title": "The native OS click arrives as an ActionEvent on the EDT",
+      "wire": "Thread: AWT-EventQueue-0 (isDispatchThread = true)\nsearchBtn.addActionListener(e -> startSearch(filterField.getText()));",
+      "why": "Every Swing input event, layout pass, and paint call runs sequentially on the ((Event Dispatch Thread)). Reading filterField.getText() here is safe, fast, and takes microseconds, leaving the EDT free to paint the pressed button state."
+    },
+    {
+      "from": "edt", "to": "worker", "channel": "async",
+      "payload": "worker.execute()",
+      "title": "The EDT snapshots query inputs and schedules a SwingWorker",
+      "wire": "statusLabel.setText(\"Searching...\");\nsearchBtn.setEnabled(false);\nactiveWorker = new OrderSearchWorker(query, tableModel);\nactiveWorker.execute();  // returns immediately to EventQueue",
+      "why": "The listener updates the button and status label while on the EDT, captures the immutable query string, and calls execute(). execute() submits doInBackground() to SwingWorker's bounded thread pool and returns at once so the UI stays responsive.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does the listener read filterField.getText() before calling worker.execute() instead of inside doInBackground()?",
+        "options": [
+          { "text": "Swing components must only be read and mutated on the EDT", "correct": true, "why": "Right. Reading a JTextField from a worker thread violates the single-threaded rule and can see torn Document state." },
+          { "text": "SwingWorker threads do not have heap access to Swing components", "why": "All threads share the JVM heap; the restriction is thread safety of Swing models, not memory visibility." },
+          { "text": "getText() blocks for I/O and would stall the background pool", "why": "getText() is an in-memory Document read, not I/O; it belongs on the EDT because Document is not thread-safe." }
+        ]
+      }
+    },
+    {
+      "from": "worker", "to": "db", "channel": "async",
+      "payload": "SELECT orders stream",
+      "title": "doInBackground() executes blocking I/O off the EDT",
+      "wire": "Thread: SwingWorker-pool-1-thread-2 (isDispatchThread = false)\nwhile (rs.next()) {\n  if (isCancelled()) break;\n  publish(Order.fromRow(rs));\n}",
+      "why": "The 400 ms database query and row parsing happen entirely off the EDT. Checking isCancelled() inside the loop makes user cancellation responsive instead of waiting for all rows to stream."
+    },
+    {
+      "from": "db", "to": "worker", "channel": "async",
+      "payload": "240 matching rows",
+      "title": "Rows stream back and publish() queues batches for the EDT",
+      "wire": "publish(order1); publish(order2); ... publish(order240);\n// AccumulativeRunnable coalesces chunks onto EventQueue",
+      "why": "Calling publish() does not block the worker and does not touch JTable directly. SwingWorker buffers published items and schedules ((coalescing)) delivery onto the EDT so 240 rows do not enqueue 240 separate repaints."
+    },
+    {
+      "from": "worker", "to": "edt", "channel": "paint",
+      "payload": "process(List<Order>)",
+      "title": "process() appends coalesced chunks to OrderTableModel on the EDT",
+      "wire": "Thread: AWT-EventQueue-0\nprotected void process(List<Order> chunks) {\n  int start = model.getRowCount();\n  model.addAll(chunks);\n  model.fireTableRowsInserted(start, model.getRowCount() - 1);\n}",
+      "why": "process() executes on the EDT with a batch of orders. Calling fireTableRowsInserted notifies JTable and its RowSorter about only the new range, preserving selection and avoiding a full table reset.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if doInBackground() calls model.addAll(chunks) directly instead of publish()/process()?",
+        "options": [
+          { "text": "JTable listeners and painting can race with the worker thread and corrupt or throw exceptions", "correct": true, "why": "Right. fireTableRowsInserted synchronously invokes JTable and RowSorter listeners on the calling thread, violating the EDT rule." },
+          { "text": "Swing automatically wraps TableModel mutations in EventQueue.invokeLater", "why": "Swing models do not auto-marshal onto the EDT; only a handful of documented methods like repaint() are thread-safe." },
+          { "text": "The compiler rejects any TableModel call inside doInBackground()", "why": "Java does not enforce EDT confinement at compile time; violations fail unpredictably at runtime." }
+        ]
+      }
+    },
+    {
+      "from": "edt", "to": "repaint", "channel": "paint",
+      "payload": "mark dirty region",
+      "title": "JTable marks only the visible new row bounds dirty",
+      "wire": "RepaintManager.currentManager(table)\n  .addDirtyRegion(table, 0, yStart, width, newRowsHeight);",
+      "why": "Rather than drawing immediately inside fireTableRowsInserted, JTable asks RepaintManager to record a ((dirty region)). Multiple model updates in the same event turn merge into one bounding rectangle."
+    },
+    {
+      "from": "repaint", "to": "edt", "channel": "paint",
+      "payload": "paintComponent() swap",
+      "title": "RepaintManager paints into the off-screen buffer and blits once",
+      "wire": "Graphics2D g2 = offscreenBuffer.createGraphics();\ng2.setClip(dirtyRect);\ntable.paint(g2);  // rubber-stamps visible cells via TableCellRenderer\nscreenGraphics.drawImage(offscreenBuffer, dirtyRect, null);",
+      "why": "On the paint pass, RepaintManager clips to the dirty region, runs the paintComponent chain into an off-screen double buffer, and blits the finished pixels to the screen in one flicker-free step."
+    },
+    {
+      "from": "worker", "to": "edt", "channel": "event",
+      "payload": "done() -> get()",
+      "title": "done() re-enables controls and checks get() for background failures",
+      "wire": "Thread: AWT-EventQueue-0\nprotected void done() {\n  searchBtn.setEnabled(true);\n  if (isCancelled()) { statusLabel.setText(\"Cancelled\"); return; }\n  try { int n = get(); statusLabel.setText(\"Loaded \" + n + \" orders\"); }\n  catch (ExecutionException ex) { showError(ex.getCause()); }\n}",
+      "why": "When doInBackground() exits or throws, SwingWorker invokes done() on the EDT. Calling get() inside done() is essential: otherwise any exception thrown in the background worker vanishes silently.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why must done() call get() even if all rows were already delivered via publish()/process()?",
+        "options": [
+          { "text": "Because get() surfaces any exception thrown in doInBackground() as an ExecutionException", "correct": true, "why": "Right. Without calling get(), a SQL or network exception in doInBackground() is silently swallowed by FutureTask." },
+          { "text": "Because get() flushes the RepaintManager double buffer to the OS window", "why": "RepaintManager flushes automatically on the EDT paint cycle; get() retrieves the worker result or exception." },
+          { "text": "Because the SwingWorker pool thread stays blocked until get() is called", "why": "The worker thread has already returned to the pool before done() is invoked." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "Event Dispatch Thread", "definition": "The single dedicated AWT/Swing thread (AWT-EventQueue-0) that dispatches all UI input events, layout passes, model notifications, and painting." },
+    { "term": "coalescing", "definition": "Merging multiple queued updates (such as SwingWorker publish() chunks, Timer ticks, or repaint requests) into fewer EDT callbacks to prevent event queue saturation." },
+    { "term": "dirty region", "definition": "The minimal rectangular area of a component marked as needing redraw by RepaintManager so untouched pixels are not repainted." }
+  ],
+  "closing": [
+    "Responsive Swing code obeys one clean boundary: read and write components and models exclusively on the Event Dispatch Thread, and push every millisecond of I/O or heavy computation onto a background pool.",
+    "SwingWorker bridges both sides with built-in coalescing and exception propagation, while RepaintManager turns incremental model events into minimal, double-buffered screen updates."
+  ]
+}

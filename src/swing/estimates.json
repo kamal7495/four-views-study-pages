@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: When main() calls EventQueue.invokeLater(...) to build and show the JFrame, which thread name runs main() vs createAndShowGui(), and why is pack() called before setVisible(true)?",
+    "a": "main() runs on thread 'main' (isEDT=false), while createAndShowGui() runs on 'AWT-EventQueue-0' (isEDT=true). Calling pack() before setVisible(true) asks the layout managers to compute preferred sizes once on the EDT before native peer realization."
+  },
+  "1": {
+    "q": "Predict: A worker thread schedules two invokeLater tasks and one invokeAndWait prompt, and then an EDT action listener mistakenly calls invokeAndWait. Which calls succeed and which throws an Error?",
+    "a": "From the worker thread, both invokeLater calls return immediately and execute in FIFO order on the EDT, while invokeAndWait blocks the worker until the EDT finishes the prompt. Calling invokeAndWait from the EDT throws java.lang.Error: Cannot call invokeAndWait from the event dispatcher thread."
+  },
+  "2": {
+    "q": "Predict: You append 1 row to a 5,000-row OrderTableModel while row 12 is selected and being edited. What is the difference between calling fireTableRowsInserted(5000, 5000) and fireTableDataChanged()?",
+    "a": "fireTableRowsInserted(5000, 5000) preserves the user's current selection, scroll position, and active cell editor while updating only the new row. fireTableDataChanged() tells JTable the entire table changed, clearing selection and cancelling active edits."
+  },
+  "3": {
+    "q": "Predict: A JTable has 4 orders (IDs 101..104) sorted descending by notional value so model row 3 appears at view row 0. If the user clicks view row 0, what do getSelectedRow() and convertRowIndexToModel(viewRow) return?",
+    "a": "getSelectedRow() returns 0 (the visual row), whereas convertRowIndexToModel(0) returns 3 (the underlying OrderTableModel index). Reading model.getOrderAt(0) without conversion would act on the wrong order."
+  },
+  "4": {
+    "q": "Predict: You add a new JLabel filter chip to an already-visible toolbar JPanel and call only panel.repaint(). Does the chip appear immediately, and what two-method sequence guarantees it does?",
+    "a": "Calling only repaint() redraws pixels at old bounds, so the newly added chip has size 0x0 and stays invisible until the window is resized. Calling panel.revalidate() followed by panel.repaint() recalculates layout bounds and schedules a paint pass."
+  },
+  "5": {
+    "q": "Predict: A SwingWorker publishes 500 Order objects over 200 ms inside doInBackground(). Will process(List<Order> chunks) be invoked 500 separate times on the EDT, and what happens if doInBackground() throws an IOException?",
+    "a": "No: SwingWorker coalesces published items into batches, so process() may run only a handful of times with multi-item lists. An exception in doInBackground() is captured silently until done() calls get(), which rethrows it wrapped in ExecutionException."
+  },
+  "6": {
+    "q": "Predict: A 1200x800 dashboard contains a 200x40 sparkline panel updating at 20 Hz. If a tick calls repaint(x, 0, 12, 40) instead of repaint(), what does RepaintManager pass to paintComponent(Graphics g)?",
+    "a": "RepaintManager registers only the 12x40 dirty rectangle (or unions concurrent dirty rects into one bounding box) and sets the Graphics clip bounds to that region, avoiding redrawing untouched pixels while still copying from the off-screen double buffer."
+  },
+  "7": {
+    "q": "Predict: A javax.swing.Timer fires every 50 ms with coalescing enabled, and a single slow EDT paint pauses the EDT for 220 ms. How many ActionEvents fire once the EDT resumes?",
+    "a": "With setCoalesce(true) (the default), the 4 missed ticks collapse into a single ActionEvent on the EDT rather than flooding the EventQueue with a backlog of stale timer events."
+  },
+  "8": {
+    "q": "Predict: An application opens and closes 100 OrderDetailDialog instances, each registering an anonymous PropertyChangeListener on a singleton OrderBookModel without unregistering. How many dialogs remain strongly reachable after System.gc()?",
+    "a": "All 100 dialogs remain strongly reachable because the singleton model holds strong references to each anonymous listener, which holds an implicit outer-this reference to its dialog. Detaching in windowClosed() or wrapping in a WeakReference lets GC reclaim all 100."
+  },
+  "9": {
+    "q": "Predict: A user reports a 4-second UI freeze. In a jcmd Thread.print dump taken mid-freeze, what thread name and stack frame confirm an EDT freeze versus a background bottleneck?",
+    "a": "Look specifically for thread 'AWT-EventQueue-0' in state RUNNABLE or BLOCKED/WAITING inside application code (such as SocketInputStream.socketRead0, JDBC executeQuery, or a contended synchronized lock) rather than parked inside EventQueue.getNextEvent()."
+  }
+}

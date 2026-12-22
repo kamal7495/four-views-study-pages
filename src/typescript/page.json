@@ -1,0 +1,107 @@
+{
+  "name": "TypeScript for Angular Developers",
+  "slug": "typescript-for-angular",
+  "sub": "TypeScript for Angular engineers who want compiler errors instead of production surprises: strict compiler and template flags, structural typing and branded IDs, discriminated unions for UI state, type narrowing and custom guards, unknown vs any vs never, generics with keyof and mapped types, utility types, typed Reactive Forms, Angular Signals I/O, inject() DI tokens, and boundary-safe HttpClient typing. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a compile-to-runtime type flow, an eight-decision scenario quiz, twenty quiz questions, and ten production failure cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#1E5AA8; --on-accent:#FFFFFF; --tint:#E0ECFA; --tag:#164685;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#7AB4FF; --on-accent:#061B38; --tint:#132948; --tag:#A2CAFF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core TypeScript ideas as they show up in modern Angular codebases: strict compiler and template flags, structural typing, discriminated unions, narrowing and type guards, unknown vs any vs never, generics and mapped types, utility types, typed Reactive Forms, Signal inputs and outputs, inject() dependency injection, safe HttpClient boundaries, and strict template narrowing.",
+    "build": "Work through ten progressive steps building a strictly typed Angular billing feature — from locking down tsconfig.json to validating untrusted HttpClient payloads and narrowing templates. Predict what tsc and ng build will flag at each step; terminal blocks show representative compiler and test output.",
+    "quiz": "Twenty questions on compiler flags, structural typing, unions, narrowing, generics, utility types, Reactive Forms, Signals, inject() DI, and HttpClient safety. Pick an answer to see the exact mechanism.",
+    "debug": "Ten production and CI failures from real Angular apps: a silent any leak, an unchecked array index crash, a swapped ID argument, a FormGroup reset to null, a forgotten union branch, an HttpClient cast that hid a backend rename, a signal input read too early, a broken DI token, a faulty type predicate, and a strict-template event error."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to architect, review, and harden strict Angular TypeScript codebases.",
+    "Solid grasp of the type system. Revisit the concepts behind any missed questions.",
+    "Walk through Learn and Build once more, then retry the quiz."
+  ],
+  "ranks": [
+    "Type system architect",
+    "Senior Angular engineer",
+    "Angular engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "Follow one typed invoice feature from tsconfig.json and Angular template type-checking through inject() DI, HttpClient boundary validation, discriminated-union Signal state, and strict template rendering. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight engineering decisions while leading a strict-TypeScript modernization of an Angular enterprise workspace: compiler flags, API validation, UI state modeling, forms, Signals, DI, generics, and incremental migration. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "TypeScript Handbook",
+      "url": "https://www.typescriptlang.org/docs/handbook/intro.html",
+      "note": "narrowing, generics, type manipulation, utility types"
+    },
+    {
+      "label": "TypeScript TSConfig Reference",
+      "url": "https://www.typescriptlang.org/tsconfig/",
+      "note": "strict, noImplicitAny, strictNullChecks, noUncheckedIndexedAccess"
+    },
+    {
+      "label": "Angular Template Type Checking",
+      "url": "https://angular.dev/tools/cli/template-typecheck",
+      "note": "strictTemplates, type narrowing, ngTemplateContextGuard"
+    },
+    {
+      "label": "Angular Typed Reactive Forms",
+      "url": "https://angular.dev/guide/forms/typed-forms",
+      "note": "FormGroup, FormControl, NonNullableFormBuilder, getRawValue"
+    },
+    {
+      "label": "Angular Signals Guide",
+      "url": "https://angular.dev/guide/signals",
+      "note": "Signal, WritableSignal, computed, input(), output()"
+    }
+  ]
+}

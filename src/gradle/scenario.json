@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "title": "Build lead, 35-module Java monorepo",
+  "subtitle": "Eight decisions to turn a 22-minute fragile Gradle build into a fast, cacheable platform.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You just became build platform lead for acme-ledger, a 35-module Java financial monorepo. CI pull-request builds average 22 minutes, a one-line edit in a core module triggers a 4-minute local rebuild, and new hires routinely hit mysterious compiler errors on their first day.",
+      "The root build.gradle.kts has 420 lines of subprojects {} blocks, dependencies are scattered as string literals across modules, and nobody trusts the Build Cache because turning it on once caused stale artifacts."
+    ],
+    "role": {
+      "title": "You are the build platform lead",
+      "description": "You set conventions, caching rules, dependency boundaries and CI verification practices for six backend teams."
+    },
+    "goal": "Cut local feedback loops under 10 seconds and CI under 4 minutes while making builds reproducible across laptops and CI."
+  },
+  "questions": [
+    {
+      "id": "wrapper-toolchain",
+      "situation": "Three new engineers cloned the repo today: one has Gradle 7.6 installed via Homebrew, another runs JDK 17, and CI runs JDK 21. Two of them failed to compile with 'invalid target release: 21'.",
+      "prompt": "How do you standardize the build tool and Java compiler across every machine?",
+      "options": [
+        {
+          "text": "Publish a wiki page listing the exact Homebrew commands for Gradle 8.10 and JDK 21",
+          "tempting": "Documentation takes five minutes to write.",
+          "why": "Wiki instructions drift immediately and do not stop engineers from accidentally invoking a wrong global gradle or JAVA_HOME.",
+          "trap": true
+        },
+        {
+          "text": "Commit the Gradle Wrapper and pin Java 21 via Java Toolchains with Foojay auto-provisioning",
+          "correct": true,
+          "why": "gradlew pins the exact Gradle binary and checksum, while Java Toolchains decouple the compiler JDK from the host PATH and provision JDK 21 automatically."
+        },
+        {
+          "text": "Lower sourceCompatibility to Java 17 so every existing laptop compiles without changes",
+          "tempting": "It unblocks onboarding right away.",
+          "why": "Downgrading the language level throws away JDK 21 features and still leaves Gradle versions and bytecode targets inconsistent."
+        },
+        {
+          "text": "Require every developer to run all Gradle commands inside a heavy Docker container",
+          "tempting": "Containers guarantee identical environments.",
+          "why": "Docker breaks IDE Gradle integration, kills daemon warmth, and adds filesystem overhead on macOS when Toolchains solve it natively."
+        }
+      ],
+      "takeaway": "Commit the Gradle Wrapper and declare a Java Toolchain so every machine uses identical Gradle and JDK versions."
+    },
+    {
+      "id": "convention-plugins",
+      "situation": "Every subproject inherits a 420-line subprojects {} block in the root build.gradle.kts, plus helper classes inside buildSrc. Editing one Checkstyle rule in buildSrc forces all 35 modules to recompile from scratch.",
+      "prompt": "How should you share build logic cleanly across the 35 modules?",
+      "options": [
+        {
+          "text": "Move shared configuration into focused precompiled convention plugins inside a build-logic composite build",
+          "correct": true,
+          "why": "An included build (build-logic) avoids cross-project coupling, lets each module opt into only the plugins it needs, and prevents unrelated cache invalidations caused by buildSrc."
+        },
+        {
+          "text": "Move the subprojects {} logic into buildSrc so at least the root build file is short",
+          "tempting": "buildSrc feels like the built-in default.",
+          "why": "buildSrc sits on the root buildscript classpath of every subproject, so any edit invalidates task caches across the entire repository.",
+          "trap": true
+        },
+        {
+          "text": "Copy and paste the standard plugins and compiler flags into each of the 35 build.gradle.kts files",
+          "tempting": "Zero indirection makes each file self-contained.",
+          "why": "Duplicating build logic across 35 files guarantees drift whenever compiler flags, JUnit setup, or static analyzers need updating."
+        },
+        {
+          "text": "Publish every build script snippet to an external Maven repository before testing changes",
+          "tempting": "External binary plugins are versioned cleanly.",
+          "why": "Publishing externally slows down local build-logic iteration when an included build-logic directory gives instant composite-build feedback."
+        }
+      ],
+      "takeaway": "Replace subprojects {} and monolithic buildSrc with composable convention plugins in an included build-logic build."
+    },
+    {
+      "id": "version-alignment",
+      "situation": "After a release, production throws NoSuchMethodError inside Jackson. A quick dependencyInsight check reveals :ledger-domain compiled against jackson-databind 2.17.2 while a third-party SDK pulled jackson-core 2.15.4.",
+      "prompt": "How do you keep dependency versions centralized and aligned across all modules?",
+      "options": [
+        {
+          "text": "Define versions in ext {} variables inside the root build.gradle.kts and reference them everywhere",
+          "tempting": "Extra properties are quick to add.",
+          "why": "ext {} properties lack type safety, hurt Configuration Cache isolation, and do not align transitive dependency families pulled by third-party libraries.",
+          "trap": true
+        },
+        {
+          "text": "Add explicit exclude() blocks on every third-party dependency that pulls an older Jackson jar",
+          "tempting": "Targeted excludes fix today's crash.",
+          "why": "Manual excludes are fragile whack-a-mole and break silently as soon as another transitive library introduces Jackson."
+        },
+        {
+          "text": "Centralize coordinates in gradle/libs.versions.toml and enforce family alignment via a java-platform BOM",
+          "correct": true,
+          "why": "A Version Catalog gives type-safe dependency accessors across modules, while a java-platform BOM (importing jackson-bom) enforces consistent versions across direct and transitive graphs."
+        },
+        {
+          "text": "Turn off transitive dependencies globally with isTransitive = false and list every jar manually",
+          "tempting": "Total manual control prevents surprises.",
+          "why": "Disabling transitive resolution makes upgrading any library an unmaintainable nightmare across 35 modules."
+        }
+      ],
+      "takeaway": "Use libs.versions.toml for central declarations and a java-platform BOM to align transitive dependency families."
+    },
+    {
+      "id": "abi-boundaries",
+      "situation": "Changing one internal helper inside :ledger-domain causes 26 downstream modules to recompile, and :ledger-app accidentally imports Guava classes that only :ledger-domain declared.",
+      "prompt": "What dependency configuration rule fixes both the leakage and cascading recompiles?",
+      "options": [
+        {
+          "text": "Apply java-library and default to implementation, reserving api strictly for types exposed in public signatures",
+          "correct": true,
+          "why": "implementation hides internal dependencies from consumers' compile classpaths, blocking accidental imports and letting Gradle's ABI compile avoidance skip downstream javac runs."
+        },
+        {
+          "text": "Switch every dependency to compileOnly so downstream modules never see transitive jars",
+          "tempting": "compileOnly stops transitive propagation.",
+          "why": "compileOnly omits dependencies from the runtime classpath too, causing ClassNotFoundException when the application starts."
+        },
+        {
+          "text": "Keep api everywhere so teams never hit missing symbol errors, and buy faster CI CPUs",
+          "tempting": "Avoids touching 35 build files.",
+          "why": "Leaking every dependency through api destroys compile avoidance and couples every consumer to internal implementation details.",
+          "trap": true
+        },
+        {
+          "text": "Merge the 26 downstream modules into one giant module so inter-module compilation disappears",
+          "tempting": "One module means no module boundaries to manage.",
+          "why": "A monolith forces full recompilation and full test runs on every edit, making incremental builds even slower."
+        }
+      ],
+      "takeaway": "Default to implementation and use api only when a dependency's types appear in your module's public ABI."
+    },
+    {
+      "id": "config-cache",
+      "situation": "Running ./gradlew :ledger-api:compileJava spends 19 seconds before a single task starts. Profiling shows three custom plugins resolving configurations and calling tasks.create eagerly during the Configuration phase.",
+      "prompt": "How do you eliminate the 19-second startup tax on every local command?",
+      "options": [
+        {
+          "text": "Increase org.gradle.jvmargs heap size from 2g to 8g so configuration finishes faster",
+          "tempting": "More heap is a one-line tweak in gradle.properties.",
+          "why": "Extra heap does not stop eager task creation and network/file resolution from running across all 35 projects on every invocation.",
+          "trap": true
+        },
+        {
+          "text": "Use --offline on every build so Gradle skips dependency checks during configuration",
+          "tempting": "Offline mode avoids network latency.",
+          "why": "Offline mode fails whenever a dependency is missing and still eagerly configures all 35 projects' tasks."
+        },
+        {
+          "text": "Switch to tasks.register with lazy Providers and enable the Configuration Cache",
+          "correct": true,
+          "why": "Task Configuration Avoidance configures only requested tasks, and the Configuration Cache serializes the task graph so subsequent runs skip Configuration almost completely."
+        },
+        {
+          "text": "Disable the Gradle Daemon so each build starts with a fresh JVM",
+          "tempting": "Fresh JVMs avoid stale memory state.",
+          "why": "Disabling the daemon adds JVM startup and JIT warmup penalty to every build, making startup far slower."
+        }
+      ],
+      "takeaway": "Register tasks lazily with Providers and enable the Configuration Cache to drop configuration time near zero."
+    },
+    {
+      "id": "remote-cache",
+      "situation": "You enabled a shared HTTP Remote Build Cache, but after a week the hit rate is only 9%. A Build Scan reveals that a custom generateVersionInfo task embeds LocalDateTime.now() into a resource file and uses default absolute path sensitivity.",
+      "prompt": "How do you bring the Remote Build Cache hit rate above 80%?",
+      "options": [
+        {
+          "text": "Add --rerun-tasks in CI to refresh stale cache entries more frequently",
+          "tempting": "Fresh cache entries sound healthier.",
+          "why": "--rerun-tasks explicitly bypasses up-to-date checks and cache reads, driving the hit rate to 0%."
+        },
+        {
+          "text": "Remove volatile timestamps from cached outputs, annotate inputs with PathSensitivity.RELATIVE, and push only from CI",
+          "correct": true,
+          "why": "Deterministic outputs and relative path normalization let macOS laptops match Linux CI keys, while read-only workstations keep the remote cache clean."
+        },
+        {
+          "text": "Increase the Remote Build Cache storage quota from 50 GB to 500 GB",
+          "tempting": "Low hit rate might mean cache eviction.",
+          "why": "When every build generates a unique timestamp and OS-specific path hash, keys never match regardless of cache size.",
+          "trap": true
+        },
+        {
+          "text": "Allow every developer laptop to push directly to the remote cache so more keys exist",
+          "tempting": "More writers mean more cached artifacts.",
+          "why": "Laptops with unique absolute paths still miss keys and risk uploading unreviewed or environment-specific artifacts."
+        }
+      ],
+      "takeaway": "Remote caching requires deterministic outputs, relative path normalization, and CI-only push discipline."
+    },
+    {
+      "id": "test-suites",
+      "situation": "Teams added 120 Testcontainers PostgreSQL tests into src/test alongside unit tests. Now ./gradlew test takes 8 minutes locally, so developers stopped running tests before pushing.",
+      "prompt": "How do you restore a sub-15-second local test loop without dropping database test coverage?",
+      "options": [
+        {
+          "text": "Split integrationTest into its own suite via jvm-test-suite, keep test fast, and wire check to run both in CI",
+          "correct": true,
+          "why": "Separate suites give developers a fast ./gradlew test inner loop, let CI run ./gradlew check (and cache each suite independently), and share helpers via java-test-fixtures."
+        },
+        {
+          "text": "Disable Testcontainers tests locally using an if (System.getenv(\"CI\") != null) check inside JUnit",
+          "tempting": "Easy to add without changing Gradle files.",
+          "why": "Conditional skips inside the same test task poison Build Cache keys (local passes skip tests that CI must run) and hide failures.",
+          "trap": true
+        },
+        {
+          "text": "Delete the Testcontainers tests and rely entirely on Mockito mocks for repository queries",
+          "tempting": "Mocks run in milliseconds.",
+          "why": "Mocks cannot catch real SQL syntax, migration, or transaction-isolation bugs that integration tests exist to prevent."
+        },
+        {
+          "text": "Run ./gradlew test -x test in local git hooks so commits stay fast",
+          "tempting": "Keeps commit velocity high.",
+          "why": "Skipping tests pushes broken code to CI and slows down the whole team."
+        }
+      ],
+      "takeaway": "Separate fast unit tests from slow integration suites with jvm-test-suite so both cache cleanly and serve different feedback loops."
+    },
+    {
+      "id": "profiling-scans",
+      "situation": "After your improvements, CI dropped from 22 minutes to 6 minutes—but one mysterious 3-minute stall remains during pull requests. Engineers are debating whether it is SpotBugs, dependency downloads, or JUnit serialization.",
+      "prompt": "What should you do before changing any build configuration?",
+      "options": [
+        {
+          "text": "Disable SpotBugs across all modules for a week to see if CI gets faster",
+          "tempting": "Quick A/B test on a likely suspect.",
+          "why": "Guessing wastes CI cycles and temporarily weakens code quality checks when the real bottleneck might be dependency resolution or a single unparallelized test class.",
+          "trap": true
+        },
+        {
+          "text": "Switch CI runners to machines with double the vCPUs and RAM right away",
+          "tempting": "Bigger hardware hides stalls.",
+          "why": "Extra cores do nothing for a serialized critical-path task or network download stall, and double your CI bill."
+        },
+        {
+          "text": "Capture a Build Scan (--scan) and inspect the execution timeline, critical path and cache avoidance breakdown",
+          "correct": true,
+          "why": "A Build Scan pinpoints exact task durations, configuration overhead, dependency download times, GC pauses and cache miss reasons in minutes."
+        },
+        {
+          "text": "Add println(System.currentTimeMillis()) statements inside every build.gradle.kts file",
+          "tempting": "Print debugging works everywhere.",
+          "why": "Manual timestamps only measure configuration snippets, break Configuration Cache cleanliness, and miss worker execution timelines and GC metrics."
+        }
+      ],
+      "takeaway": "Measure first with Build Scans (--scan) to identify the true critical path before tuning build scripts or hardware."
+    }
+  ],
+  "summary": {
+    "heading": "A fast, reproducible multi-module Gradle build in eight decisions",
+    "closing": [
+      "You pinned the build runtime with the Wrapper and Java Toolchains, decoupled shared logic into build-logic convention plugins, aligned transitive versions with a Version Catalog and BOM, enforced ABI boundaries with implementation, enabled Configuration Cache and deterministic Remote Build Caching, split test suites cleanly, and grounded optimization in Build Scans.",
+      "Every trap (wiki docs, monolithic buildSrc, ext properties, leaking api, raising heap, bigger cache disks, CI-env test skips, and blind tuning) looks faster up front but leaves the root bottleneck intact."
+    ],
+    "takeaways": [
+      "Commit the Gradle Wrapper and pin Java Toolchains so every machine runs identical Gradle and JDK versions.",
+      "Use an included build-logic composite build for convention plugins instead of subprojects {} or monolithic buildSrc.",
+      "Pair gradle/libs.versions.toml with a java-platform BOM to align both direct and transitive versions.",
+      "Default to implementation and reserve api strictly for types exposed in public module signatures.",
+      "Register tasks lazily with Providers and enable Configuration Cache to eliminate startup overhead.",
+      "Keep cacheable tasks deterministic with relative path sensitivity and restrict Remote Build Cache pushes to CI.",
+      "Separate unit and integration suites via jvm-test-suite and diagnose bottlenecks with Build Scans."
+    ]
+  }
+}

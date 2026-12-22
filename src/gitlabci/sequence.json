@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "From Gerrit patch set to signed production release",
+  "subtitle": "One change traced from a developer commit through Gerrit review, Jenkins verification on an ephemeral agent, GitLab CI rootless build and OIDC-signed deploy.",
+  "theme": "paper",
+  "zones": [
+    { "id": "review", "name": "Code Review" },
+    { "id": "delivery", "name": "CI / Delivery" }
+  ],
+  "participants": [
+    { "id": "dev", "name": "Developer", "role": "git amend, push", "kind": "person", "zone": "review" },
+    { "id": "gerrit", "name": "Gerrit Server", "role": "patch sets, votes", "kind": "server", "zone": "review" },
+    { "id": "jenkins", "name": "Jenkins Agent", "role": "ephemeral verify", "kind": "service", "zone": "delivery" },
+    { "id": "gitlab", "name": "GitLab Runner", "role": "DAG, Kaniko, OIDC", "kind": "service", "zone": "delivery" },
+    { "id": "registry", "name": "Registry & Prod", "role": "digests, rollout", "kind": "server", "zone": "delivery" }
+  ],
+  "channels": [
+    { "id": "git", "name": "Git / Event", "color": "blue" },
+    { "id": "ci", "name": "Build / Verify", "color": "amber" },
+    { "id": "trust", "name": "Vote / Attest", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "dev", "to": "gerrit", "channel": "git",
+      "payload": "push refs/for/main",
+      "title": "Developer pushes a single atomic commit to Gerrit's magic ref",
+      "wire": "git push origin HEAD:refs/for/main\nremote: New Changes:\nremote:   https://gerrit.example.com/c/checkout/+/1042\nCommit trailer: Change-Id: I9c4e2b7a1f8d30e6c5a1b2c3d4e5f60718293a4b",
+      "why": "Pushing to refs/for/main never updates main directly; Gerrit creates change 1042 Patch Set 1 under refs/changes/42/1042/1 and binds it to the ((Change-Id)) footer inserted by the commit-msg hook.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does the developer push to refs/for/main instead of origin main?",
+        "options": [
+          { "text": "refs/for/main routes the commit into Gerrit review as a patch set rather than bypassing review", "correct": true, "why": "Right. Gerrit intercepts refs/for/<branch> to create or update a reviewable change while protecting refs/heads/main." },
+          { "text": "Git does not support pushing directly to a branch named main over SSH", "why": "Git supports direct branch pushes; Gerrit deliberately blocks direct pushes to refs/heads/main to enforce review." },
+          { "text": "refs/for/main automatically merges the commit without waiting for tests", "why": "It does the opposite: it holds the commit in review until all Submit Requirements pass." }
+        ]
+      }
+    },
+    {
+      "from": "gerrit", "to": "jenkins", "channel": "git",
+      "payload": "patchset-created",
+      "title": "Gerrit notifies Jenkins and schedules an ephemeral verification agent",
+      "wire": "event: patchset-created\nGERRIT_PROJECT=checkout\nGERRIT_REFSPEC=refs/changes/42/1042/1\nGERRIT_PATCHSET_NUMBER=1",
+      "why": "Gerrit emits a stream-event or webhook carrying the exact ((refspec)) of Patch Set 1. The Jenkins controller stays idle and dispatches the Declarative Jenkinsfile to a fresh ephemeral Kubernetes agent pod."
+    },
+    {
+      "from": "jenkins", "to": "gerrit", "channel": "trust",
+      "payload": "Verified -1 (test)",
+      "title": "Jenkins fetches the exact patch set, catches a regression, and votes -1",
+      "wire": "git fetch origin refs/changes/42/1042/1 && git checkout FETCH_HEAD\nFAIL TestCheckoutIdempotency (0.14s)\nssh gerrit review 1042,1 --verified -1 -m 'Build #812 failed'",
+      "why": "Because Jenkins checked out the patch set's ((refspec)) rather than main, it caught the broken test before merge and blocked submission with Verified -1 and a direct log link."
+    },
+    {
+      "from": "dev", "to": "gerrit", "channel": "git",
+      "payload": "amend -> Patch Set 2",
+      "title": "Developer amends the commit in place to create Patch Set 2",
+      "wire": "git commit --amend --no-edit   # keeps same Change-Id trailer\ngit push origin HEAD:refs/for/main\nremote: Updated Changes: .../checkout/+/1042 [Patch Set 2]",
+      "why": "Amending preserves the ((Change-Id)) trailer so Gerrit attaches the fix as Patch Set 2 of change 1042 instead of opening a duplicate review. Gerrit Trigger aborts any stale PS1 run and queues PS2.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if the developer accidentally deletes the Change-Id trailer before pushing Patch Set 2?",
+        "options": [
+          { "text": "Gerrit rejects the push (missing Change-Id) or, if a new one is generated, opens a separate duplicate change", "correct": true, "why": "Right. Gerrit matches uploads to an existing review strictly by the Change-Id footer." },
+          { "text": "Gerrit matches the commit automatically by its author email and timestamp", "why": "Timestamps change on amend; Gerrit relies on the Change-Id trailer, not commit metadata." },
+          { "text": "Gerrit merges Patch Set 1 automatically and ignores the second push", "why": "A push without the original Change-Id never triggers submission of an earlier patch set." }
+        ]
+      }
+    },
+    {
+      "from": "jenkins", "to": "gerrit", "channel": "trust",
+      "payload": "Verified +1",
+      "title": "Patch Set 2 passes verification; reviewer approves +2 and Gerrit submits",
+      "wire": "ssh gerrit review 1042,2 --verified +1\nReviewer vote: Code-Review +2\nSubmit strategy: Rebase If Necessary -> refs/heads/main updated",
+      "why": "With Verified +1 from CI and Code-Review +2 from a maintainer, Submit Requirements are satisfied. Rebase If Necessary cleanly replays Patch Set 2 onto the tip of main without a merge bubble."
+    },
+    {
+      "from": "gerrit", "to": "gitlab", "channel": "git",
+      "payload": "mirror main commit",
+      "title": "Gerrit replicates the landed commit to GitLab and triggers one DAG pipeline",
+      "wire": "replication push -> gitlab:platform/checkout.git refs/heads/main\nworkflow:rules: matched $CI_COMMIT_BRANCH == 'main'\nDAG: build-go & lint start immediately; test-go needs [build-go]",
+      "why": "GitLab CI receives the landed commit on main. Because workflow:rules prevents duplicate pipelines and needs: links dependent jobs directly, downstream test and scan jobs start as soon as their own upstream artifacts are ready."
+    },
+    {
+      "from": "gitlab", "to": "registry", "channel": "ci",
+      "payload": "Kaniko push @sha256",
+      "title": "Rootless Kaniko builds from a digest-pinned base and pushes an immutable image",
+      "wire": "/kaniko/executor --dockerfile=Dockerfile --cache=true \\\n  --destination=registry.example.com/checkout:1042 \\\n  --digest-file=image.digest\nIMAGE_DIGEST=sha256:9f2c...81e4 (passed via artifacts:reports:dotenv)",
+      "why": "Kaniko builds in userspace without privileged Docker-in-Docker, consuming a digest-pinned base image and writing the output image's immutable sha256 digest to a dotenv artifact for downstream jobs."
+    },
+    {
+      "from": "gitlab", "to": "registry", "channel": "trust",
+      "payload": "OIDC sign + deploy",
+      "title": "Protected deploy exchanges an OIDC token, signs the digest, and rolls out",
+      "wire": "id_tokens: { CLOUD_ID_TOKEN: { aud: https://sts.example.com } }\ncosign sign registry.example.com/checkout@sha256:9f2c...81e4\nresource_group: prod-deploy -> rollout complete",
+      "why": "The protected main job trades its short-lived ((OIDC token)) for scoped cloud credentials (no static secrets), attaches a keyless Cosign signature to the exact sha256 digest, and serializes rollout through resource_group.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does the deploy job reference checkout@sha256:9f2c...81e4 instead of checkout:latest?",
+        "options": [
+          { "text": "A digest is content-addressed and immutable, guaranteeing the exact signed and tested bytes reach production", "correct": true, "why": "Right. A mutable tag like :latest or :main can be overwritten between staging verification and production rollout." },
+          { "text": "Container registries forbid pulling images by tag inside Kubernetes clusters", "why": "Registries allow tag pulls, which is precisely why pipelines must explicitly enforce digest pinning." },
+          { "text": "Digests skip TLS verification and download twice as fast", "why": "Digests verify content integrity over TLS; they do not bypass encryption or alter network speed." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "Change-Id", "definition": "A unique trailer appended to a Git commit message by Gerrit's commit-msg hook so amended commits update the same review as new patch sets." },
+    { "term": "refspec", "definition": "A Git reference specification (such as refs/changes/42/1042/2) that lets CI fetch and test an exact unmerged Gerrit patch set." },
+    { "term": "OIDC token", "definition": "A short-lived, cryptographically signed JWT minted by CI for a specific job and branch, exchanged for temporary cloud credentials without static keys." }
+  ],
+  "closing": [
+    "Combining Gerrit's atomic patch-set review, Jenkins' isolated verification agents, and GitLab CI's DAG and OIDC release pipeline creates an auditable chain from commit to production.",
+    "Every boundary is explicit: refs/for/main gates review, refs/changes/... ensures CI verifies the exact candidate, artifacts carry digests downstream, and OIDC plus Cosign prove what shipped."
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "name": "Swing and the Event Dispatch Thread",
+  "slug": "swing-and-edt",
+  "sub": "Production Java Swing engineering and concurrency: the single-threaded EDT rule, EventQueue.invokeLater vs invokeAndWait, SwingWorker streaming and cancellation, Model-Delegate MVC, JTable renderers, editors, and RowSorter index mapping, layout managers, the painting pipeline and RepaintManager, Swing vs util timers, listener memory leaks, and diagnosing freezes with thread dumps. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a thread-handoff trace, an eight-decision scenario quiz, 20 quiz questions, and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#0F766E; --on-accent:#FFFFFF; --tint:#DDF3F0; --tag:#0B5B55;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#5AD4C8; --on-accent:#042522; --tint:#0E312E; --tag:#87E2D9;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts for building responsive, bug-free Swing desktop applications: the single-threaded EDT rule, invokeLater vs invokeAndWait, SwingWorker lifecycle and cancellation, Model-Delegate MVC, JTable renderers, editors, and RowSorter index conversion, layout managers, custom painting and RepaintManager, timers, listener memory leaks, and diagnosing freezes. Each has a clear explanation, an analogy, an Instead-of and Try pair, and an interview takeaway.",
+    "build": "Walk through ten progressive steps of an OrderDesk Swing application, predicting each runtime behavior before inspecting the illustrative terminal output: EDT bootstrapping, invokeLater vs invokeAndWait, AbstractTableModel updates, JTable renderers and RowSorter mapping, BorderLayout/GridBagLayout/MigLayout composition, SwingWorker streaming and cancellation, custom paintComponent with dirty regions, javax.swing.Timer polling, fixing listener memory leaks, and catching EDT violations and freezes.",
+    "quiz": "Twenty questions covering the EDT rule, EventQueue marshaling, SwingWorker, MVC models, JTable renderers and sorters, layout managers, painting and RepaintManager, timers, listener leaks, and thread-dump diagnostics. Pick an answer to see why.",
+    "debug": "Ten production Swing incidents: an 8-second export freeze, an invokeAndWait deadlock, deleting the wrong sorted row, bleeding renderer colors, smeared custom painting, a silently swallowed SwingWorker exception, leaking order dialogs, off-EDT Timer corruption, invisible dynamically added components, and an uncancellable background query."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk through the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to architect, review, and debug production Swing applications.",
+    "Solid grasp of the EDT and Swing internals. Revisit the concepts you missed.",
+    "Walk through Learn and Build again, then retry the quiz."
+  ],
+  "ranks": [
+    "EDT Guardian",
+    "Senior Swing Engineer",
+    "Desktop Engineer",
+    "Getting Started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One user-triggered search traced across threads: a button click on the Event Dispatch Thread, SwingWorker offloading to a worker pool, chunked publish/process coalescing, TableModel notification, and RepaintManager dirty-region rendering. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural and debugging calls as desktop lead on a live trading workstation: EDT freezes, thread handoffs, sorted tables, cell renderers, timers, custom painting, memory leaks, and production diagnostics. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "Oracle Java Tutorial: Concurrency in Swing",
+      "url": "https://docs.oracle.com/javase/tutorial/uiswing/concurrency/index.html",
+      "note": "EDT rule, SwingWorker, and initial threads"
+    },
+    {
+      "label": "JDK API: javax.swing.SwingWorker",
+      "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/swing/SwingWorker.html",
+      "note": "doInBackground, publish/process, done, and cancellation"
+    },
+    {
+      "label": "Oracle Java Tutorial: Painting in AWT and Swing",
+      "url": "https://www.oracle.com/java/technologies/painting.html",
+      "note": "paintComponent, RepaintManager, and double buffering"
+    },
+    {
+      "label": "Oracle Java Tutorial: How to Use Tables",
+      "url": "https://docs.oracle.com/javase/tutorial/uiswing/components/table.html",
+      "note": "TableModel, renderers, editors, and RowSorter index mapping"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: build-go takes 90 s and build-ui takes 40 s in stage build. With needs: [build-ui] on test-ui (60 s), how long until test-ui finishes compared to waiting for the whole build stage?",
+    "a": "100 s instead of 150 s: test-ui starts at t=40 s as soon as build-ui succeeds, shaving 50 s off the critical path while workflow:rules keeps only one pipeline running for the MR."
+  },
+  "1": {
+    "q": "Predict: build-go writes bin/checkout to artifacts: and caches ~/.cache/go-build keyed on go.sum with policy: pull on test-go. What happens if a brand-new autoscaled runner executes test-go on a cold cache?",
+    "a": "test-go still succeeds because GitLab guarantees downloading artifacts: (bin/checkout) from build-go; the cold cache only adds download/compile time for dependencies rather than breaking the build."
+  },
+  "2": {
+    "q": "Predict: why does Kaniko succeed inside an unprivileged Kubernetes pod where docker build fails without privileged: true, and what does the output digest look like?",
+    "a": "Kaniko executes each Dockerfile instruction in userspace without a Docker daemon or privileged socket, then pushes directly to the registry and prints an immutable sha256:... digest."
+  },
+  "3": {
+    "q": "Predict: two commits merge to main 15 seconds apart, triggering two deploy-prod jobs that share resource_group: prod-deploy. What happens to the second job, and where do its cloud credentials come from?",
+    "a": "The second job queues until the first finishes (preventing overlapping rollouts), and it exchanges its short-lived GitLab OIDC JWT (id_tokens) via STS instead of reading a static long-lived cloud key."
+  },
+  "4": {
+    "q": "Predict: a Jenkins Declarative pipeline sets agent none at the top, disableConcurrentBuilds(abortPrevious: true), and runs unit tests in a golang container agent. What happens if a second push arrives mid-build?",
+    "a": "Jenkins aborts the superseded build, frees the ephemeral agent pod, and runs only the newest commit while keeping the built-in controller completely free of build workloads."
+  },
+  "5": {
+    "q": "Predict: two repositories pin @Library('platform-ci@v2.4.1') _ while a third uses @Library('platform-ci@main') _. What happens when a breaking helper refactor merges to platform-ci main?",
+    "a": "The two pinned repos stay green and reproducible on v2.4.1; only the unpinned @main repo breaks immediately across all branches."
+  },
+  "6": {
+    "q": "Predict: a developer pushes HEAD:refs/for/main, then fixes a review comment with git commit --amend (keeping the Change-Id trailer) and pushes HEAD:refs/for/main again. How many open Gerrit changes exist?",
+    "a": "Still one Gerrit change (e.g. change 1042), now updated to Patch Set 2 (refs/changes/42/1042/2) with an inter-patch-set diff between PS1 and PS2."
+  },
+  "7": {
+    "q": "Predict: a change has Code-Review +2 and Verified +1 on Patch Set 2, and another change merges to main first. Under submitType = REBASE_IF_NECESSARY, what happens when the author clicks Submit, and what if PS3 edits code?",
+    "a": "Gerrit automatically rebases the change onto the new main tip without creating a merge commit if there are no conflicts; if PS3 changes code, copyCondition drops Verified +1 so CI must re-verify."
+  },
+  "8": {
+    "q": "Predict: Gerrit fires patchset-created for change 1042 Patch Set 2. Which exact ref must Jenkins fetch so it tests the candidate code rather than main, and what vote does it post on green tests?",
+    "a": "Jenkins fetches refs/changes/42/1042/2 ($GERRIT_REFSPEC) onto FETCH_HEAD and posts Verified +1 via Gerrit Trigger or SSH gerrit review."
+  },
+  "9": {
+    "q": "Back of the envelope: a 12-minute Go test suite is split with parallel: 4 across equal shards, and the release job signs the pushed image digest with Cosign OIDC. Roughly how fast does the test stage finish, and why sign the @sha256 digest instead of :v1.4.2?",
+    "a": "Roughly 3 minutes plus container startup overhead (about 4x faster). Signing the @sha256 digest binds the signature to immutable layer bytes so a moved tag cannot swap the deployed image."
+  }
+}

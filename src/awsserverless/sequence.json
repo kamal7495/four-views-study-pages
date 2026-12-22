@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "An order through an AWS serverless stack",
+  "subtitle": "From API Gateway JWT verification through idempotent Lambda intake, single-table DynamoDB and Streams, EventBridge and SQS decoupling, to a Step Functions fulfillment saga.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "edge", "name": "Edge & Intake" },
+    { "id": "async", "name": "Async Event Mesh" }
+  ],
+  "participants": [
+    { "id": "apigw", "name": "API Gateway", "role": "HTTP API, JWT auth, throttle", "kind": "service", "zone": "edge" },
+    { "id": "intake", "name": "Order Lambda", "role": "Powertools, idempotency", "kind": "app", "zone": "edge" },
+    { "id": "ddb", "name": "DynamoDB", "role": "Single-table + Streams", "kind": "database", "zone": "async" },
+    { "id": "bus", "name": "EventBridge & SQS", "role": "Rules, queue, DLQ", "kind": "service", "zone": "async" },
+    { "id": "sfn", "name": "Step Functions", "role": "Standard workflow, retry", "kind": "server", "zone": "async" }
+  ],
+  "channels": [
+    { "id": "sync", "name": "Sync request", "color": "blue" },
+    { "id": "event", "name": "Async event", "color": "teal" },
+    { "id": "guard", "name": "Guard & retry", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "apigw", "to": "intake", "channel": "sync",
+      "payload": "POST /orders + JWT",
+      "title": "API Gateway validates the JWT and enforces route burst limits",
+      "wire": "POST /v1/orders  Authorization: Bearer <jwt>\nIdempotency-Key: ord-8f2a9c\nauthorizer.jwt.claims.sub = \"acct_42\"",
+      "why": "HTTP API validates token signatures and scopes at the edge before invoking Lambda, returning 401/403 or 429 without paying for compute. On the first hit in a new microVM, Lambda incurs a ((cold start)) while loading the runtime and module-level SDK clients.",
+      "check": {
+        "type": "choice",
+        "prompt": "A burst of 200 requests hits a route throttled to 100 burst. What happens to the extra 100 calls?",
+        "options": [
+          { "text": "API Gateway returns 429 Too Many Requests before invoking Lambda", "correct": true, "why": "Right. Gateway throttling protects downstream Lambdas and DynamoDB without burning Lambda invocations." },
+          { "text": "API Gateway queues them in SQS automatically for 60 seconds", "why": "API Gateway does not auto-queue throttled HTTP API requests unless you explicitly integrate directly with SQS." },
+          { "text": "Lambda scales up 200 microVMs and bills the excess as throttled errors", "why": "Throttling at the API Gateway stage or route rejects requests prior to Lambda invocation." }
+        ]
+      }
+    },
+    {
+      "from": "intake", "to": "ddb", "channel": "guard",
+      "payload": "PutItem lock + order",
+      "title": "Lambda acquires an idempotency lock and writes the single-table item",
+      "wire": "TransactWriteItems:\n  1. Put idempotency lock (key=ord-8f2a9c, status=INPROGRESS)\n  2. Put PK=ORDER#8f2a, SK=META, Condition: attribute_not_exists(PK)",
+      "why": "Using a client-supplied ((idempotency key)) with Lambda Powertools prevents duplicate orders when mobile clients retry after a network blip. Both the order header and line items share PK=ORDER#8f2a so one Query fetches the entire item collection.",
+      "check": {
+        "type": "choice",
+        "prompt": "The client times out waiting for the HTTP reply and sends the exact same POST with Idempotency-Key: ord-8f2a9c. What happens?",
+        "options": [
+          { "text": "Powertools reads the COMPLETED DynamoDB record and returns the original response", "correct": true, "why": "Right. The duplicate request is short-circuited without creating a second order or double-charging." },
+          { "text": "DynamoDB overwrites the order item and emits a second INSERT stream record", "why": "Conditional writes and the idempotency store prevent overwrites and duplicate side effects." },
+          { "text": "API Gateway caches the POST response automatically for 5 minutes", "why": "API Gateway does not cache POST requests by default; idempotency must be enforced in application state." }
+        ]
+      }
+    },
+    {
+      "from": "intake", "to": "apigw", "channel": "sync",
+      "payload": "202 Accepted",
+      "title": "Intake returns 202 immediately without blocking on fulfillment",
+      "wire": "HTTP/2 202 Accepted\n{\"orderId\": \"8f2a\", \"status\": \"PENDING\"}",
+      "why": "API Gateway has a hard 29-second integration timeout. Returning 202 right after the durable DynamoDB write keeps p99 API latency under 80 ms and decouples checkout from slow warehouse or payment providers."
+    },
+    {
+      "from": "ddb", "to": "bus", "channel": "event",
+      "payload": "Stream -> EventBridge",
+      "title": "DynamoDB Streams publishes the committed order to EventBridge",
+      "wire": "EventBridge Pipe (DynamoDB Stream -> Custom Bus):\nfilter: eventName == INSERT && PK begins_with \"ORDER#\"\ndetail-type: \"OrderPlaced\"",
+      "why": "The transactional outbox pattern via DynamoDB Streams guarantees an event is emitted if and only if the database write committed. Filtering at the Pipe or Event Source Mapping drops unrelated updates before downstream compute runs."
+    },
+    {
+      "from": "bus", "to": "bus", "channel": "event",
+      "payload": "Rule -> SQS buffer",
+      "title": "EventBridge rule fans out OrderPlaced to a buffered SQS queue",
+      "wire": "Rule: {\"source\": [\"acme.orders\"], \"detail-type\": [\"OrderPlaced\"]}\nTarget: fulfillment-orders.fifo (VisibilityTimeout=180s, maxReceiveCount=3)",
+      "why": "Placing an SQS queue between EventBridge and downstream workers absorbs traffic spikes and preserves failed payloads. Setting the queue's ((visibility timeout)) to at least 6x the consumer Lambda timeout stops a slow worker from triggering duplicate deliveries."
+    },
+    {
+      "from": "bus", "to": "sfn", "channel": "event",
+      "payload": "StartExecution",
+      "title": "Queue consumer starts a Step Functions Standard fulfillment workflow",
+      "wire": "sfn.start_execution(\n  stateMachineArn=FULFILLMENT_ARN,\n  name=\"order-8f2a\",   # idempotent execution name\n  input={\"orderId\": \"8f2a\", \"totalCents\": 4900}\n)",
+      "why": "Passing a deterministic execution name makes StartExecution idempotent for 90 days in Standard workflows. If SQS delivers the message twice, Step Functions returns ExecutionAlreadyExists instead of launching a duplicate saga."
+    },
+    {
+      "from": "sfn", "to": "ddb", "channel": "guard",
+      "payload": "SDK update / Catch",
+      "title": "Step Functions retries transient errors and updates DynamoDB directly",
+      "wire": "State: MarkConfirmed\nResource: arn:aws:states:::dynamodb:updateItem\nRetry: [States.TaskFailed, BackoffRate: 2.0, JitterStrategy: FULL]\nCatch: [PaymentDeclined -> ReleaseInventory]",
+      "why": "Direct AWS SDK service integrations update DynamoDB without paying for a glue Lambda. Built-in Retry with exponential backoff and full jitter handles transient throttling, while Catch drives Saga compensation on business failures.",
+      "check": {
+        "type": "choice",
+        "prompt": "Fulfillment needs an auditable history, deterministic deduplication, and may wait up to 48 hours for warehouse pickup. Which Step Functions workflow type fits?",
+        "options": [
+          { "text": "Standard workflow: runs up to 1 year with full execution history and exactly-once state steps", "correct": true, "why": "Right. Standard workflows support long waits, audit history, and idempotent execution names." },
+          { "text": "Express workflow: cheaper per transition and supports 48-hour waits", "why": "Express workflows have a hard 5-minute maximum duration and at-least-once asynchronous semantics." },
+          { "text": "A single Lambda with time.sleep() inside a loop", "why": "Lambda caps execution at 15 minutes and charges for idle wait time." }
+        ]
+      }
+    },
+    {
+      "from": "bus", "to": "apigw", "channel": "guard",
+      "payload": "Partial fail -> DLQ",
+      "title": "Poison messages isolate via partial batch failures and route to a DLQ",
+      "wire": "Worker returns: {\"batchItemFailures\": [{\"itemIdentifier\": \"msg-7\"}]}\nAfter maxReceiveCount=3 -> fulfillment-dlq + CloudWatch Alarm",
+      "why": "Returning batchItemFailures lets Lambda delete the 9 healthy messages in a batch while retrying only the 1 broken record. After 3 attempts the poison pill moves to the DLQ for inspection and redrive instead of blocking the queue."
+    }
+  ],
+  "glossary": [
+    { "term": "cold start", "definition": "The one-time INIT phase when AWS Lambda provisions a new Firecracker microVM, loads the runtime, and runs module-level initialization code before invoking the handler." },
+    { "term": "idempotency key", "definition": "A deterministic identifier per logical operation stored alongside its outcome so retried requests or duplicate at-least-once events replay the original result instead of duplicating side effects." },
+    { "term": "visibility timeout", "definition": "The window during which Amazon SQS hides an in-flight message from other consumers after delivery; must exceed the consumer Lambda's timeout (typically 6x) to prevent concurrent duplicate processing." }
+  ],
+  "closing": [
+    "Resilient AWS serverless systems split synchronous intake from asynchronous fulfillment: API Gateway and Lambda answer fast with idempotency guards, while DynamoDB Streams, EventBridge, SQS, and Step Functions handle durability, fan-out, and long-running retries.",
+    "Every boundary is designed for at-least-once delivery—using conditional writes, deterministic Step Functions execution names, partial batch failure reporting, and dead-letter queues so transient faults recover automatically."
+  ]
+}

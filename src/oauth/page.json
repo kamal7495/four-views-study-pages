@@ -1,0 +1,107 @@
+{
+  "name": "OAuth 2.0, OIDC and JWT",
+  "slug": "oauth-oidc-jwt",
+  "sub": "OAuth 2.0, OpenID Connect and JWTs for backend and full-stack engineers: authentication versus authorization, the four OAuth roles, Authorization Code with PKCE, Client Credentials for machine-to-machine calls, ID versus access versus refresh tokens, JWT structure and signing, JWKS key rotation, strict claim and algorithm validation, refresh token rotation with reuse detection, opaque tokens with introspection and revocation, the Backend-for-Frontend pattern for SPAs, and common protocol attacks. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a protocol-flow trace, an eight-decision scenario quiz, twenty quiz questions and ten production failure cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#1B6B46; --on-accent:#FFFFFF; --tint:#DFF2E8; --tag:#135235;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#62D49C; --on-accent:#052416; --tint:#113022; --tag:#8FE2B9;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts covering the full OAuth 2.0, OIDC and JWT stack: authentication versus authorization, roles, Authorization Code with PKCE, Client Credentials, token types, JWT anatomy, JWKS rotation, strict validation, refresh rotation, opaque tokens, BFF for SPAs and classic security bugs. Each includes a plain explanation, an analogy, an Instead-of and Try pair and an interview takeaway.",
+    "build": "A ten-step worked walkthrough with representative Python code and illustrative terminal outputs: PKCE and authorize URLs, code exchange, M2M client credentials, ES256 JWT signing, JWKS zero-downtime key rotation, strict resource-server verification, refresh token family reuse detection, opaque token introspection and revocation, a BFF cookie gateway, and security regression tests against open redirects, algorithm confusion and token substitution. Predict each outcome before revealing the output.",
+    "quiz": "Twenty questions spanning OAuth 2.0 grants, OIDC identity claims, JWT cryptography, JWKS rotation, refresh reuse detection, opaque tokens, BFF session boundaries and common vulnerabilities. Pick an answer to see why.",
+    "debug": "Ten realistic production incidents: an accepted alg=none forgery, an ID token passed to a resource API, a broken JWKS rotation outage, a stolen token in localStorage, an open-redirect code leak, an RS256-to-HS256 key confusion attack, a revoked user keeping access for 24 hours, a silent refresh-token replay, a missing state CSRF login injection and an M2M job leaking user credentials."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug the failures",
+  "verdicts": [
+    "Ready to architect, review and harden OAuth 2.0, OIDC and JWT systems.",
+    "Solid grasp. Revisit the concepts behind the questions you missed.",
+    "Review Learn and the Build walkthrough, then retry the quiz."
+  ],
+  "ranks": [
+    "Identity architect",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "End-to-end sign-in and API access with a Browser SPA, a Backend-for-Frontend, an OIDC Authorization Server and a Resource Server: PKCE, state and nonce, back-channel code exchange, HttpOnly cookies, JWKS verification and refresh rotation. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural decisions as the identity lead for a multi-client SaaS platform: grant choice, SPA token storage, token audiences, M2M jobs, JWT validation, key rotation, revocation and redirect URI checks. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "RFC 6749: The OAuth 2.0 Authorization Framework",
+      "url": "https://www.rfc-editor.org/rfc/rfc6749",
+      "note": "core roles, grants and token endpoints"
+    },
+    {
+      "label": "RFC 7636: Proof Key for Code Exchange (PKCE)",
+      "url": "https://www.rfc-editor.org/rfc/rfc7636",
+      "note": "binding authorization codes with S256 challenges"
+    },
+    {
+      "label": "OpenID Connect Core 1.0",
+      "url": "https://openid.net/specs/openid-connect-core-1_0.html",
+      "note": "ID tokens, nonce, discovery and authentication"
+    },
+    {
+      "label": "RFC 8725: JSON Web Token Best Current Practices",
+      "url": "https://www.rfc-editor.org/rfc/rfc8725",
+      "note": "algorithm pinning, typ headers and claim checks"
+    },
+    {
+      "label": "RFC 9700: Best Current Practice for OAuth 2.0 Security",
+      "url": "https://www.rfc-editor.org/rfc/rfc9700",
+      "note": "exact redirect URIs, PKCE everywhere and refresh rotation"
+    }
+  ]
+}

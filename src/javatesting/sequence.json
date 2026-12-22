@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One JUnit 5 test through Platform, Extensions, Mockito and AssertJ",
+  "subtitle": "Trace a single parameterized or unit test from Launcher discovery through the Jupiter ((TestEngine)), MockitoExtension injection and ((strict stubbing)), domain execution, AssertJ checks and post-test verification.",
+  "theme": "paper",
+  "zones": [
+    { "id": "runner", "name": "JUnit Platform" },
+    { "id": "test-env", "name": "Test & System Under Test" }
+  ],
+  "participants": [
+    { "id": "launcher", "name": "JUnit Launcher", "role": "discovers & runs engines", "kind": "app", "zone": "runner" },
+    { "id": "jupiter", "name": "Jupiter Engine", "role": "lifecycle & extensions", "kind": "server", "zone": "runner" },
+    { "id": "mockito", "name": "Mockito Extension", "role": "mocks & strict checks", "kind": "service", "zone": "test-env" },
+    { "id": "sut", "name": "CheckoutService", "role": "domain code under test", "kind": "service", "zone": "test-env" },
+    { "id": "assertj", "name": "AssertJ Evaluator", "role": "fluent checks & diffs", "kind": "other", "zone": "test-env" }
+  ],
+  "channels": [
+    { "id": "lifecycle", "name": "Lifecycle", "color": "blue" },
+    { "id": "invoke", "name": "Call / Stub", "color": "teal" },
+    { "id": "verify", "name": "Assert / Verify", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "launcher", "to": "jupiter", "channel": "lifecycle",
+      "payload": "discover & execute",
+      "title": "The JUnit Platform Launcher delegates to the Jupiter TestEngine",
+      "wire": "LauncherDiscoveryRequest(selectClass(CheckoutServiceTest.class))\n-> JupiterTestEngine discovers 4 @Test methods\n-> creates fresh test instance (Lifecycle.PER_METHOD)",
+      "why": "Gradle, Maven Surefire, and IDEs all talk to the JUnit Platform Launcher rather than hardcoding a framework. The Launcher discovers registered ((TestEngine)) implementations (Jupiter for JUnit 5, Vintage for JUnit 4) via ServiceLoader and hands each class to its engine."
+    },
+    {
+      "from": "jupiter", "to": "mockito", "channel": "lifecycle",
+      "payload": "beforeEach(context)",
+      "title": "MockitoExtension opens a strict session and injects @Mock fields",
+      "wire": "@ExtendWith(MockitoExtension.class)\nMockitoSession.strictness(Strictness.STRICT_STUBS)\n-> creates mock(PaymentGateway.class), mock(ReceiptSender.class)\n-> injects mocks + fixed Clock into CheckoutService",
+      "why": "Before running @BeforeEach or the @Test body, Jupiter invokes every registered extension callback. MockitoExtension starts a strict Mockito session and populates @Mock, @Captor, and @InjectMocks fields without needing manual MockitoAnnotations.openMocks calls.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does JUnit 5 create a brand-new test class instance for every @Test method by default?",
+        "options": [
+          { "text": "To isolate instance fields so one test cannot mutate state read by another", "correct": true, "why": "Right. PER_METHOD isolation prevents order-dependent tests where a failure only appears when tests run in a specific sequence." },
+          { "text": "Because the JVM cannot invoke two methods on the same object sequentially", "why": "The JVM has no such restriction; PER_CLASS reuses one instance when explicitly requested." },
+          { "text": "To force every test to open a new database connection", "why": "Instance lifecycle governs test-class fields, not external resources like connection pools." }
+        ]
+      }
+    },
+    {
+      "from": "jupiter", "to": "mockito", "channel": "invoke",
+      "payload": "given(gateway.charge)",
+      "title": "The Arrange block registers stubbed return values on the boundary mock",
+      "wire": "given(gateway.charge(eq(\"ord-42\"), eq(Money.usd(5000))))\n    .willReturn(PaymentResult.approved(\"tx-99\"));",
+      "why": "Using BDDMockito keeps Arrange-Act-Assert readable as Given-When-Then. The stub records both the expected arguments and the return value; under ((strict stubbing)), calling charge with a different amount fails immediately with PotentialStubbingProblem instead of returning null."
+    },
+    {
+      "from": "jupiter", "to": "sut", "channel": "invoke",
+      "payload": "checkout(cart)",
+      "title": "The Act block invokes CheckoutService with a deterministic Clock",
+      "wire": "OrderReceipt receipt = service.checkout(cart);\n// Clock.fixed(2026-03-15T10:00:00Z, UTC) stamps createdAt",
+      "why": "The test exercises the real domain object (CheckoutService, pricing rules, and Money value objects) rather than mocking internals. Only the external payment gateway boundary and system clock are controlled."
+    },
+    {
+      "from": "sut", "to": "mockito", "channel": "invoke",
+      "payload": "gateway.charge(...)",
+      "title": "CheckoutService calls the boundary mock and records the outgoing payload",
+      "wire": "gateway.charge(\"ord-42\", Money.usd(5000))\n-> matches stub -> returns PaymentResult.approved(\"tx-99\")\n-> receiptSender.send(EmailPayload(to=\"ada@acme.io\", tx=\"tx-99\"))",
+      "why": "Mockito intercepts the proxy call, marks the stub as used, returns the canned PaymentResult, and stores the real EmailPayload argument so an ((ArgumentCaptor)) can inspect it later."
+    },
+    {
+      "from": "jupiter", "to": "assertj", "channel": "verify",
+      "payload": "assertThat(receipt)",
+      "title": "AssertJ evaluates fluent assertions and produces a rich diff on mismatch",
+      "wire": "assertThat(receipt)\n    .extracting(OrderReceipt::status, OrderReceipt::txId, OrderReceipt::issuedAt)\n    .containsExactly(PAID, \"tx-99\", Instant.parse(\"2026-03-15T10:00:00Z\"));",
+      "why": "AssertJ checks the returned domain state in one strongly typed chain. If any field differs, AssertJ prints the exact expected vs actual tuple and field values instead of a bare AssertionFailedError.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if you write assertThat(receipt.status()); and forget to chain .isEqualTo(PAID)?",
+        "options": [
+          { "text": "The line compiles and passes without asserting anything", "correct": true, "why": "Right. assertThat(...) only constructs an assertion object; without a terminal check like isEqualTo, the test silently skips the verification." },
+          { "text": "AssertJ throws an IllegalStateException at the end of the test", "why": "Only SoftAssertions or static analysis rules (like Error Prone / CheckReturnValue) catch dangling assertThat calls." },
+          { "text": "JUnit 5 refuses to run the test class during discovery", "why": "Jupiter does not inspect the AST of assertion calls inside a test method." }
+        ]
+      }
+    },
+    {
+      "from": "jupiter", "to": "mockito", "channel": "verify",
+      "payload": "verify + capture",
+      "title": "The test captures the side-effect payload and verifies the boundary call",
+      "wire": "then(receiptSender).should().send(emailCaptor.capture());\nassertThat(emailCaptor.getValue().recipient()).isEqualTo(\"ada@acme.io\");",
+      "why": "An ((ArgumentCaptor)) extracts the exact object sent to a collaborator so AssertJ can inspect individual fields cleanly without fragile custom matchers."
+    },
+    {
+      "from": "mockito", "to": "launcher", "channel": "lifecycle",
+      "payload": "finishMocking() -> OK",
+      "title": "afterEach validates strict stubbing and reports the outcome to the Platform",
+      "wire": "MockitoExtension.afterEach -> session.finishMocking()\n  0 unused stubs, 0 argument mismatches\nJupiterTestEngine -> Launcher: TestExecutionResult.successful() [14 ms]",
+      "why": "When the test finishes, MockitoExtension audits every stub created during the test. Unused stubs fail the test with UnnecessaryStubbingException, keeping dead setup out of the suite before Jupiter reports the final pass or failure to the Launcher.",
+      "check": {
+        "type": "choice",
+        "prompt": "A test stubs two methods on a mock in @BeforeEach, but one @Test returns early on invalid input and uses neither stub. What happens at afterEach under MockitoExtension?",
+        "options": [
+          { "text": "Mockito fails the test with UnnecessaryStubbingException", "correct": true, "why": "Right. Strict stubbing rejects dead stubs. Move scenario-specific stubs into the tests that need them instead of dumping them into @BeforeEach." },
+          { "text": "Mockito silently ignores the unused stubs and passes the test", "why": "That only happens if you disable strictness with @MockitoSettings(strictness = Strictness.LENIENT)." },
+          { "text": "JUnit retries the test automatically until all stubs are called", "why": "JUnit never retries tests for unused stubs." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "TestEngine", "definition": "The JUnit Platform SPI that discovers and executes tests for a given programming model—such as Jupiter for JUnit 5 or Vintage for JUnit 4." },
+    { "term": "strict stubbing", "definition": "Mockito's default mode under MockitoExtension that fails tests on unused stubs or stubbed methods called with mismatched arguments." },
+    { "term": "ArgumentCaptor", "definition": "A Mockito helper that captures the actual arguments passed to a mock invocation so you can run detailed AssertJ checks on them." }
+  ],
+  "closing": [
+    "Every layer in a clean Java test has one job: JUnit Platform schedules the run, Jupiter manages lifecycle isolation and extensions, Mockito controls architectural boundaries under strict stubbing, and AssertJ turns domain outcomes into readable diffs.",
+    "Understanding this execution sequence makes test failures quick to diagnose—whether a bug lives in lifecycle state, a strict mock mismatch, or the domain code itself."
+  ]
+}

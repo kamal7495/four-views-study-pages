@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: if you open a Connection, PreparedStatement, and ResultSet in a single try-with-resources header, in what order are they closed, and does closing a pooled Connection drop the TCP socket?",
+    "a": "They close in reverse declaration order: ResultSet, then PreparedStatement, then Connection. Closing a pooled Connection returns it to HikariCP/UCP (and resets transaction state) rather than tearing down the TCP socket to Oracle."
+  },
+  "1": {
+    "q": "Predict: you run 1,000 lookups for different customer IDs once by string concatenation and once with a PreparedStatement bind variable. How many child cursors appear in V$SQL for each?",
+    "a": "Concatenation produces 1,000 distinct SQL_IDs and 1,000 hard parses in V$SQL; the bound query produces 1 SQL_ID, 1 hard parse, and 999 soft parses (or client-cached executions)."
+  },
+  "2": {
+    "q": "Back of the envelope: inserting 5,000 rows over a 1 ms SQL*Net RTT one row at a time vs batches of 500 rows. Roughly how many network round-trips does each need, and what integer value does Oracle's executeBatch() return per row?",
+    "a": "Single-row inserts need 5,000 round-trips (~5 seconds of network latency alone), while batches of 500 need only 10 round-trips (~10 ms). Oracle's ojdbc returns Statement.SUCCESS_NO_INFO (-2) for each batched row rather than 1."
+  },
+  "3": {
+    "q": "Back of the envelope: streaming 50,000 rows over a 1.5 ms WAN RTT with Oracle's default fetchSize (10) versus setFetchSize(500). How many fetch round-trips and how much pure network wait time does each incur?",
+    "a": "At fetchSize=10: 5,000 round-trips (~7.5 s of pure network latency). At fetchSize=500: 100 round-trips (~0.15 s), a 50x drop in round-trips with modest client heap."
+  },
+  "4": {
+    "q": "Predict: Session A updates account 101 without committing yet. Session B runs SELECT balance FROM accounts WHERE id = 101, and Session C runs SELECT balance FROM accounts WHERE id = 101 FOR UPDATE NOWAIT. What happens to B and C?",
+    "a": "Under Oracle MVCC, Session B does not block and immediately reads the pre-update committed balance from undo segments. Session C requests a row lock and fails immediately with ORA-00054 (resource busy and acquire with NOWAIT specified)."
+  },
+  "5": {
+    "q": "Predict: what rows does SELECT * FROM orders WHERE ROWNUM <= 10 ORDER BY created_at DESC return, and what does WHERE ROWNUM > 10 return?",
+    "a": "The first picks 10 arbitrary rows before sorting and sorts only those 10, missing the true newest orders. The second always returns 0 rows because ROWNUM only increments after a row passes the WHERE predicate (row 1 fails > 10, so row 2 is also tested as ROWNUM 1)."
+  },
+  "6": {
+    "q": "Predict: on two orders with the exact same order_date for the same customer, how does SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date) behave compared to adding ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW?",
+    "a": "Without an explicit frame, Oracle defaults to RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, so both tied rows include each other's amounts in their running total. Adding ROWS BETWEEN computes a strict row-by-row running sum."
+  },
+  "7": {
+    "q": "Predict: what happens if the USING subquery in an Oracle MERGE statement produces two rows with the same join key matching one target row, and what happens if a CONNECT BY query hits a parent-child cycle without NOCYCLE?",
+    "a": "MERGE aborts with ORA-30926 (unable to get a stable set of rows in the source tables). CONNECT BY without NOCYCLE aborts with ORA-01436 (CONNECT BY loop in user data)."
+  },
+  "8": {
+    "q": "Predict: an indexed VARCHAR2 column account_code is queried with WHERE account_code = 10420 (a numeric bind). Why does DBMS_XPLAN.DISPLAY_CURSOR show a TABLE ACCESS FULL and a filter predicate with TO_NUMBER(\"ACCOUNT_CODE\")?",
+    "a": "Oracle implicitly converts the VARCHAR2 column to NUMBER to match the numeric bind, wrapping the column in TO_NUMBER(account_code) and disqualifying the B-tree index on account_code. Binding a String ('10420') restores the INDEX RANGE SCAN."
+  },
+  "9": {
+    "q": "Predict: a PL/SQL procedure returns an OUT SYS_REFCURSOR and a CLOB column. If Java reads the cursor inside try-with-resources on CallableStatement alone without closing the returned ResultSet, or calls getString() on a 25 MB CLOB, what breaks?",
+    "a": "Leaving the REF CURSOR ResultSet open leaks an Oracle server cursor until the statement or session closes (risking ORA-01000 under statement caching). Calling getString() materializes the full 25 MB payload as a contiguous char/byte array on the JVM heap instead of streaming via getCharacterStream()."
+  }
+}

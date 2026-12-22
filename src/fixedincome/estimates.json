@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: May 31, 2026 is a Sunday. Where does Modified Following roll it, and for a 60-day stub inside a 181-day semi-annual period (Jan 15 to Mar 16), which convention gives the largest year fraction: 30/360 US, ACT/360, or ACT/ACT ICMA?",
+    "a": "Modified Following rolls Sunday May 31 back to Friday May 29 so it does not cross into June. For Jan 15 to Mar 16, 30/360 US counts 61/360 (0.169444), beating ACT/360 (60/360 = 0.166667) and ACT/ACT ICMA (60/362 = 0.165746)."
+  },
+  "1": {
+    "q": "Predict: A 5.00% semi-annual bond quoted at 98.5000 clean settles 60 days into a 181-day ACT/ACT ICMA coupon period on $10,000,000 face. Roughly what is the accrued interest per 100 and the total cash invoice?",
+    "a": "Accrued interest is 2.50 * (60/181) = 0.828729 per 100 ($82,872.93), making the dirty price 99.328729 and the settlement invoice $9,932,872.93."
+  },
+  "2": {
+    "q": "Predict: A 5-year 5.00% semi-annual bond yields 6.00%. Is its price above or below 100, and when Newton-Raphson inverts a clean price of 96.50 starting from 5.00%, roughly how many iterations does it need to hit 1e-10?",
+    "a": "Below 100 (95.734899) because coupon < YTM. Newton-Raphson has quadratic convergence on smooth convex bond prices and solves 96.50 -> 5.816782% YTM in just 4 iterations."
+  },
+  "3": {
+    "q": "Predict: An upward-sloping par curve has 0.5y = 4.00%, 1.0y = 4.40%, 1.5y = 4.80%, 2.0y = 5.10%. Will the bootstrapped 2.0y zero rate be higher or lower than 5.10%, and will the implied 1y1y forward rate be higher than 5.10%?",
+    "a": "Both are higher: the 2.0y zero rate is 5.1221% (since earlier coupons discount at lower rates, the final principal must discount harder), and the implied 1y1y forward rate is 5.8422%."
+  },
+  "4": {
+    "q": "Predict: For a 5-year 5% bond at 6% YTM (price 95.7349, Modified Duration 4.3414, Convexity 22.30) shocked +100 bp, does the linear duration estimate overshoot or undershoot the true new price?",
+    "a": "Linear duration undershoots (predicts 91.5786 vs exact 91.6834, error -0.1048) because positive convexity cushions price losses when yields rise; adding the quadratic convexity term cuts the error to +0.0020."
+  },
+  "5": {
+    "q": "Predict: For a 5-year 5% coupon bond measured at 1y, 2y, and 5y key tenors, where is over 90% of the Key Rate Duration concentrated, and what happens to its price in a steepener (1y -25 bp, 2y -10 bp, 5y +30 bp)?",
+    "a": "Over 93% sits at the 5y node (KRD_5y = 4.0936 out of 4.3736 total) because principal matures at 5y. The steepener hits the 5y node hardest, dropping the price by about -1.18 points."
+  },
+  "6": {
+    "q": "Predict: A 5-year 6% non-callable corporate bond trades at 99.20 (Z-spread 123.11 bp), while an otherwise identical callable bond trades at 97.40. Is the callable bond's Z-spread higher or lower, and why?",
+    "a": "Higher (166.23 bp): the issuer's call option lowers the bond's price, which inflates Z-spread by the 43.12 bp option cost; OAS strips out that option value so both bonds compare cleanly on credit risk."
+  },
+  "7": {
+    "q": "Predict: On a 6% WAC / 5.5% pass-through MBS, rates fall 100 bp (speeds jump 150 -> 350 PSA) vs rates rise 100 bp (speeds drop 150 -> 75 PSA). Which move produces the larger absolute price swing?",
+    "a": "The +100 bp sell-off produces a much larger drop (-7.35 pts, 103.35 -> 96.00) than the -100 bp rally gain (+3.23 pts, 103.35 -> 106.57), yielding strongly negative effective convexity (-399.26)."
+  },
+  "8": {
+    "q": "Predict: A CLO has $100M loans, $70M AAA (5.5%), $20M BBB (8.0%), $10M equity, and a 128% Senior OC trigger. After $12M defaults, does the Senior OC test pass, and how much cash reaches BBB and Equity?",
+    "a": "It fails: Senior OC drops to 88/70 = 125.71% < 128% ($1.25M cure needed). All $0.6725M left after senior fees and AAA interest is diverted to turbo-amortize AAA principal; BBB and Equity receive $0 cash."
+  },
+  "9": {
+    "q": "Predict: Summing float 0.07 ten thousand times vs Decimal('0.07'), and splitting a $100.00 coupon equally across 3 holders via round-half-even. What goes wrong in each naive approach?",
+    "a": "Binary float drifts to 700.000000000091 instead of 700.00, and naive rounding pays 33.33 * 3 = $99.99, losing $0.01 unless largest-remainder reconciliation allocates the penny deterministically."
+  }
+}

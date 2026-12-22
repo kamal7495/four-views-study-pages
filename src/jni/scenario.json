@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Lead JVM engineer: native media engine",
+  "subtitle": "Eight architectural and debugging decisions when bridging a high-throughput JVM service to a C++ codec library.",
+  "theme": "midnight",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You lead the JVM runtime team for a video and telemetry ingestion pipeline processing 40,000 frames per second across Linux x86_64, Linux ARM64, and developer macOS ARM64 laptops. Core compression and image transforms live in an existing C++20 library (libfastcodec) owned by another team.",
+      "Recent production incidents include random JVM crashes with hs_err_pid files, 800 ms GC pause spikes during peak traffic, container OOM-kills while the Java heap looks half empty, and broken deploys on Alpine Linux containers."
+    ],
+    "role": {
+      "title": "You are the JVM native-interop lead",
+      "description": "You choose the binding technology, memory model, lifecycle contracts, diagnostic tooling, and cross-platform packaging strategy."
+    },
+    "goal": "Keep throughput high and tail latency predictable while eliminating native crashes, off-heap memory leaks, and platform packaging failures."
+  },
+  "questions": [
+    {
+      "id": "binding-tech",
+      "situation": "You need to wrap two libraries on Java 22: (A) a small C compression API with 12 flat C functions and struct pointers, and (B) a large C++20 media SDK with 90 classes, templates, and overloaded methods.",
+      "prompt": "Which binding strategy fits both libraries cleanly?",
+      "options": [
+        {
+          "text": "Use JNA for both libraries because JNA calls both C and C++ classes directly without compilation",
+          "tempting": "Zero C glue code sounds effortless.",
+          "why": "JNA relies on libffi for C ABIs and cannot directly bind C++ classes, templates, or name-mangled methods, plus it adds per-call overhead on hot loops.",
+          "trap": true
+        },
+        {
+          "text": "Use Panama FFM (with jextract) for the flat C library, and SWIG or a thin C API facade for the C++20 SDK",
+          "correct": true,
+          "why": "Java 22 FFM excels at flat C ABIs with safe Arena memory and low call overhead, while C++ classes/templates require either SWIG generation or an extern \"C\" facade."
+        },
+        {
+          "text": "Hand-write raw JNI C functions for all 90 C++ classes and every overloaded method manually",
+          "tempting": "Hand-written JNI gives total control.",
+          "why": "Hand-maintaining hundreds of JNI signatures and C++ wrappers is brittle and error-prone when SWIG or a narrow C facade cuts boilerplate drastically."
+        },
+        {
+          "text": "Spawn a new OS subprocess via ProcessBuilder for every frame so native crashes cannot hurt the JVM",
+          "tempting": "Process isolation avoids JVM crashes.",
+          "why": "Forking a subprocess at 40,000 frames/sec destroys throughput; out-of-process isolation only works via a long-lived IPC/shared-memory worker, not per-frame exec."
+        }
+      ],
+      "takeaway": "Use Panama FFM for C libraries on Java 22+, and SWIG or a slim C facade for rich C++ APIs."
+    },
+    {
+      "id": "buffer-passing",
+      "situation": "Profiling shows 35% CPU spent copying 2 MB video frames between Java byte[] arrays and C++, and switching to GetPrimitiveArrayCritical caused 800 ms GC pause spikes whenever C++ compression took longer than a few milliseconds.",
+      "prompt": "How do you eliminate both the copies and the GC pause spikes?",
+      "options": [
+        {
+          "text": "Keep GetPrimitiveArrayCritical and switch to G1GC with a larger heap so GC runs less frequently",
+          "tempting": "A bigger heap delays the next GC cycle.",
+          "why": "Delaying GC only makes the eventual safepoint stall worse when threads block waiting for the critical region to exit.",
+          "trap": true
+        },
+        {
+          "text": "Pass pooled Direct ByteBuffers (or Panama MemorySegments) and read their fixed native address directly",
+          "correct": true,
+          "why": "Off-heap Direct ByteBuffers or Arena-backed MemorySegments give C++ a stable pointer with zero copying and zero GC safepoint blocking."
+        },
+        {
+          "text": "Split each 2 MB byte[] into 4 KB chunks and call GetByteArrayRegion 512 times per frame",
+          "tempting": "Smaller copies sound friendlier to the allocator.",
+          "why": "You still copy all 2 MB while multiplying JNI boundary crossings by 512x."
+        },
+        {
+          "text": "Disable garbage collection during native calls using -XX:+DisableExplicitGC",
+          "tempting": "Stopping GC prevents stalls during native work.",
+          "why": "-XX:+DisableExplicitGC only ignores System.gc() calls and can actually worsen Direct ByteBuffer exhaustion; it does not stop normal GC."
+        }
+      ],
+      "takeaway": "Use pooled Direct ByteBuffers or Panama MemorySegments for large zero-copy native payloads; never run slow work inside GetPrimitiveArrayCritical."
+    },
+    {
+      "id": "callback-thread",
+      "situation": "The C++ SDK decodes frames on its own std::thread pool and invokes a callback to notify Java. A junior engineer stored the JNIEnv* from the init() call in a global static variable and used it from the C++ worker threads, causing immediate SIGSEGV crashes.",
+      "prompt": "How do you fix the callback architecture?",
+      "options": [
+        {
+          "text": "Cache JavaVM* in JNI_OnLoad, attach each C++ worker via AttachCurrentThread, and hold the callback target as a GlobalRef",
+          "correct": true,
+          "why": "JavaVM* is process-wide while JNIEnv* is strictly thread-local; native threads must attach (once per worker lifetime), use a GlobalRef, and detach on thread exit."
+        },
+        {
+          "text": "Protect the cached global JNIEnv* with a std::mutex so only one C++ worker uses it at a time",
+          "tempting": "A mutex prevents concurrent access races.",
+          "why": "JNIEnv* is bound to a specific JVM thread's stack and safepoint state, not just a shared struct—even mutex-serialized cross-thread use is invalid.",
+          "trap": true
+        },
+        {
+          "text": "Pass the Java callback object as a local jobject pointer stored in a C++ std::vector across frames",
+          "tempting": "Saving the jobject avoids creating global references.",
+          "why": "Local references become invalid as soon as the originating JNI call returns; using them later causes dangling-pointer crashes."
+        },
+        {
+          "text": "Call AttachCurrentThread and DetachCurrentThread on every single frame at 40,000 frames per second",
+          "tempting": "Attaching and detaching immediately feels tidy.",
+          "why": "Per-frame attach/detach allocates and tears down Java Thread objects constantly; attach once when the worker thread starts and detach on shutdown."
+        }
+      ],
+      "takeaway": "Cache JavaVM*, never JNIEnv*; attach long-lived native worker threads once and detach them cleanly on exit."
+    },
+    {
+      "id": "cpp-ownership",
+      "situation": "A SWIG-wrapped C++ Decoder object holds 64 MB of native frame buffers. Under load, Kubernetes OOM-kills pods at 4 GB RSS even though JMX reports only 500 MB of Java heap in use, and two services crashed with 'double free detected in tcache 2'.",
+      "prompt": "What lifecycle contract fixes both the OOM-kills and the double-free crashes?",
+      "options": [
+        {
+          "text": "Raise -Xmx to 3.5 GB so the JVM has more memory headroom before garbage collection triggers",
+          "tempting": "More heap gives the service breathing room.",
+          "why": "Raising -Xmx leaves even LESS room for C++ native memory inside the 4 GB container limit and makes OOM-kills happen sooner.",
+          "trap": true
+        },
+        {
+          "text": "Override finalize() on every SWIG proxy and call System.gc() after decoding every frame",
+          "tempting": "Forcing GC reclaims dead wrappers immediately.",
+          "why": "finalize() is deprecated for removal, System.gc() destroys tail latency with STW pauses, and neither fixes the double-free ownership bug."
+        },
+        {
+          "text": "Implement AutoCloseable with idempotent delete() (zeroing swigCPtr), add Cleaner as a safety net, and use SWIG DISOWN when C++ takes ownership",
+          "correct": true,
+          "why": "Deterministic try-with-resources frees 64 MB buffers immediately instead of waiting for GC, Cleaner guards leaks, and DISOWN clears swigCMemOwn so C++ and Java never both free the same pointer."
+        },
+        {
+          "text": "Set swigCMemOwn = false on all SWIG classes so Java never frees any C++ pointers",
+          "tempting": "Never freeing from Java guarantees zero double-frees.",
+          "why": "Turning off ownership everywhere eliminates double-frees only by leaking every single C++ object forever."
+        }
+      ],
+      "takeaway": "Pair deterministic AutoCloseable cleanup with explicit SWIG ownership transfer (DISOWN) so native memory is freed once and on time."
+    },
+    {
+      "id": "exception-boundary",
+      "situation": "During malformed frame tests, the C++ library throws std::invalid_argument, and occasionally a Java listener throws an exception inside a SWIG director callback. Both currently crash the JVM with SIGABRT.",
+      "prompt": "How do you harden the boundary against exceptions in both directions?",
+      "options": [
+        {
+          "text": "Wrap C++ calls with %exception try/catch to invoke ThrowNew, and check ExceptionCheck() after every Java callback before further JNI calls",
+          "correct": true,
+          "why": "Translating C++ exceptions via ThrowNew prevents unwinding into JVM frames, and ExceptionCheck() stops native code from making illegal JNI calls while a Java exception is pending."
+        },
+        {
+          "text": "Compile the C++ library with -fexceptions enabled so the JVM's HotSpot runtime can catch std::exception directly",
+          "tempting": "Enabling C++ exceptions should make them interoperable.",
+          "why": "HotSpot cannot catch C++ exceptions across extern \"C\"; uncaught C++ exceptions still terminate the JVM process.",
+          "trap": true
+        },
+        {
+          "text": "Call ExceptionClear() unconditionally before every JNI function call so pending exceptions never cause aborts",
+          "tempting": "Clearing the flag guarantees JNI calls stay legal.",
+          "why": "Blindly clearing pending exceptions swallows real errors and continues executing corrupted control flow."
+        },
+        {
+          "text": "Wrap the Java native method invocation in try { ... } catch (Error | RuntimeException e) so SIGABRT is caught",
+          "tempting": "Catching Throwable handles severe JVM errors.",
+          "why": "SIGABRT terminates the OS process immediately; Java try/catch blocks never execute."
+        }
+      ],
+      "takeaway": "Never let C++ exceptions cross into the JVM, and never call JNI APIs with an unchecked pending Java exception."
+    },
+    {
+      "id": "signal-crash",
+      "situation": "After integrating a third-party native telemetry library, the JVM starts crashing randomly with SIGSEGV inside compiled Java code (C2 JIT frames) where HotSpot normally handles implicit null checks cleanly.",
+      "prompt": "What caused this, and how do you fix it?",
+      "options": [
+        {
+          "text": "The C2 JIT compiler has a bug on ARM64; run with -Xint (interpreted mode) in production",
+          "tempting": "Disabling JIT stops crashes in C2 frames.",
+          "why": "-Xint slows Java execution by 10-50x and only masks why HotSpot's SIGSEGV handler stopped running.",
+          "trap": true
+        },
+        {
+          "text": "The native library overwrote HotSpot's SIGSEGV handler; preload libjsig.so via LD_PRELOAD to enable signal chaining",
+          "correct": true,
+          "why": "HotSpot uses SIGSEGV for implicit null checks and safepoint polling; when native code installs its own handler via sigaction without chaining, HotSpot loses those signals. libjsig chains both handlers safely."
+        },
+        {
+          "text": "Increase -Xss thread stack size to 8 MB so JIT frames stop overflowing into native memory",
+          "tempting": "SIGSEGV in JIT frames looks like stack overflow.",
+          "why": "Stack overflow normally throws StackOverflowError via guard pages—which itself fails if HotSpot's SIGSEGV handler was overwritten."
+        },
+        {
+          "text": "Add -XX:+SuppressFatalErrorMessage so the JVM ignores SIGSEGV and continues running",
+          "tempting": "Suppressing fatal errors keeps the server alive.",
+          "why": "That flag only suppresses printing the hs_err message; it does not prevent the OS from killing the process on SIGSEGV."
+        }
+      ],
+      "takeaway": "When native libraries install signal handlers, use libjsig (LD_PRELOAD) so HotSpot's SIGSEGV handler is chained, not overwritten."
+    },
+    {
+      "id": "leak-hunt",
+      "situation": "In staging, container RSS grows by 150 MB per hour. Heap dumps (jmap) show flat live objects, and jcmd VM.native_memory summary.diff shows total JVM-committed native memory changed by less than 4 MB over the same hour.",
+      "prompt": "Where is the leak, and what is your next diagnostic step?",
+      "options": [
+        {
+          "text": "The leak is in Java Metaspace; lower -XX:MaxMetaspaceSize to cap RSS growth",
+          "tempting": "Off-heap JVM leaks are often Metaspace.",
+          "why": "NMT explicitly tracks Metaspace—since NMT total stayed flat (<4 MB diff), Metaspace is already ruled out.",
+          "trap": true
+        },
+        {
+          "text": "The leak is in Direct ByteBuffers; reduce -XX:MaxDirectMemorySize to force cleaner runs",
+          "tempting": "Direct buffers live off-heap and grow RSS.",
+          "why": "Direct ByteBuffers allocated via ByteBuffer.allocateDirect are tracked by NMT (and BufferPoolMXBean); flat NMT points outside JVM-tracked allocations."
+        },
+        {
+          "text": "The leak is inside native C/C++ malloc/new outside NMT; profile staging with jemalloc heap profiling or AddressSanitizer (handle_segv=0)",
+          "correct": true,
+          "why": "NMT only intercepts allocations made through JVM internals, not arbitrary C/C++ malloc/new inside shared libraries. jemalloc profiling or ASan/LSan (with handle_segv=0 so HotSpot signals still work) pinpoints the leaking C++ call stack."
+        },
+        {
+          "text": "Run jstack every minute to capture thread dumps until the leaking Java object appears",
+          "tempting": "Thread dumps are lightweight and safe in staging.",
+          "why": "Thread dumps show active Java call stacks, not retained C++ heap allocations."
+        }
+      ],
+      "takeaway": "When RSS rises while both Java heap and NMT stay flat, the leak is in native C/C++ allocations—use jemalloc or ASan (with handle_segv=0)."
+    },
+    {
+      "id": "packaging-abi",
+      "situation": "Your JAR bundles libfastcodec.so built on Ubuntu 24.04 (glibc 2.39). Developers on macOS ARM64 get UnsatisfiedLinkError, and production Alpine Linux (musl) pods fail with 'Error relocating: GLIBC_2.38 not found'.",
+      "prompt": "How do you package and build native artifacts so every target platform loads cleanly?",
+      "options": [
+        {
+          "text": "Build per-OS/arch/libc binaries (manylinux/older glibc baseline, musl if needed, macOS arm64) with -fvisibility=hidden, bundle under META-INF/native/<os>-<arch>/, and extract with System.load()",
+          "correct": true,
+          "why": "Compiling against an older glibc baseline (or matching musl) avoids forward-incompatible GLIBC_2.xx symbols, -fvisibility=hidden prevents symbol clashes, and extracting the right platform binary to a versioned path with System.load() works seamlessly."
+        },
+        {
+          "text": "Ship only the Ubuntu 24.04 .so and instruct Alpine and macOS teams to install glibc compatibility shims manually",
+          "tempting": "Building one binary simplifies CI pipelines.",
+          "why": "Linux ELF x86_64 binaries cannot run on macOS ARM64 Mach-O at all, and glibc shims on Alpine are fragile in production.",
+          "trap": true
+        },
+        {
+          "text": "Ask every service owner to compile libfastcodec from C++ source inside their Dockerfile at deploy time",
+          "tempting": "Compiling locally guarantees ABI compatibility.",
+          "why": "Pulling C++ toolchains into every application image bloats builds, slows CI, and breaks reproducible binary releases."
+        },
+        {
+          "text": "Rename libfastcodec.so to libfastcodec.dylib for macOS so System.loadLibrary finds the file name",
+          "tempting": "The error was just that macOS expects a .dylib extension.",
+          "why": "Renaming an ELF shared object does not change its executable format (Mach-O) or CPU architecture (ARM64 vs x86_64)."
+        }
+      ],
+      "takeaway": "Build native artifacts per OS, CPU arch, and libc baseline with hidden non-JNI symbols, and load the matching binary deterministically."
+    }
+  ],
+  "summary": {
+    "heading": "Production-grade native interop on the JVM, in eight decisions",
+    "closing": [
+      "You matched Panama FFM to flat C and SWIG/C-facades to C++, eliminated frame copies and GC pauses with Direct ByteBuffers, kept JNIEnv thread-local via JavaVM*, prevented OOMs and double-frees with AutoCloseable plus DISOWN, firewalled exceptions in both directions, preserved HotSpot signal handling with libjsig, isolated native malloc leaks beyond NMT with jemalloc/ASan, and built ABI-safe multi-platform artifacts.",
+      "Every trap looked like a local shortcut—mutexing JNIEnv, raising -Xmx, enabling -fexceptions, or renaming a .so—and every one fails hard because native code runs outside the JVM's memory safety and exception machinery."
+    ],
+    "takeaways": [
+      "Prefer Project Panama FFM on Java 22+ for flat C libraries; reserve JNI/SWIG for rich C++ APIs or older JVMs.",
+      "Use Direct ByteBuffers or Panama MemorySegments for large zero-copy payloads; keep GetPrimitiveArrayCritical tiny and non-blocking.",
+      "Never cache JNIEnv* across threads—cache JavaVM*, attach native workers once, and detach before exit.",
+      "Free large native C++ wrappers deterministically with AutoCloseable and enforce single ownership with SWIG DISOWN.",
+      "Catch all C++ exceptions at the boundary (ThrowNew) and call ExceptionCheck() before any further JNI API call.",
+      "Preload libjsig when native libraries touch signals, and pair NMT with jemalloc/ASan to hunt off-heap leaks."
+    ]
+  }
+}

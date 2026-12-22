@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: what happens on a fresh CI agent with no global Gradle installed when you run ./gradlew projects, and which phase builds the project list?",
+  "a": "The Wrapper script reads gradle-wrapper.properties, downloads and verifies the pinned Gradle 8.10.2 distribution once, and runs Initialization to evaluate settings.gradle.kts and discover all four subprojects (:bom, :ledger-api, :ledger-domain, :ledger-app)."
+ },
+ "1": {
+  "q": "Predict: after declaring jackson and junit in gradle/libs.versions.toml, how do you reference the alias slf4j-api in Kotlin DSL, and what does gradle.properties enable for parallelism?",
+  "a": "Hyphens become dots in generated accessors: libs.slf4j.api (and bundles become libs.bundles.testing). Setting org.gradle.parallel=true allows independent subprojects to execute tasks concurrently."
+ },
+ "2": {
+  "q": "Predict: why does moving shared Java config from root subprojects {} into build-logic/src/main/kotlin/acme.java-common.gradle.kts improve build speed and modularity?",
+  "a": "Each subproject opts in explicitly via plugins { id(\"acme.java-common\") }, eliminating cross-project configuration coupling (required for project isolation and clean Configuration Cache entries), and edits to one convention plugin do not invalidate unrelated subprojects the way buildSrc does."
+ },
+ "3": {
+  "q": "Predict: the developer laptop runs JDK 17, but acme.java-common pins Java Toolchain 21. Which JDK runs the Gradle Daemon, and which JDK compiles and tests :ledger-domain?",
+  "a": "The Gradle Daemon can stay on JDK 17 while Gradle auto-detects or downloads a JDK 21 toolchain via Foojay to compile, test, and run :ledger-domain—producing identical classfile bytecode across every machine."
+ },
+ "4": {
+  "q": "Predict: :ledger-domain uses api(project(\":ledger-api\")) and implementation(libs.guava). If :ledger-app depends on :ledger-domain, which of those two appears on :ledger-app's compileClasspath versus runtimeClasspath?",
+  "a": ":ledger-api appears on both compileClasspath and runtimeClasspath of :ledger-app; Guava appears ONLY on :ledger-app's runtimeClasspath, so :ledger-app cannot accidentally import Guava classes and avoids recompiling when Guava's internals change."
+ },
+ "5": {
+  "q": "Predict: :ledger-domain pulls jackson-databind 2.17.2 while a third-party library pulls jackson-core 2.15.4. What happens once both modules apply platform(project(\":bom\")) pinning Jackson 2.17.2?",
+  "a": "The BOM publishes version constraints aligning every Jackson artifact to 2.17.2. Gradle upgrades jackson-core from 2.15.4 to 2.17.2 (visible in dependencyInsight) so jackson-core and jackson-databind never drift out of sync at runtime."
+ },
+ "6": {
+  "q": "Predict: you run ./gradlew :ledger-app:generateBuildInfo twice without changing any inputs. What task outcome label does Gradle print on run 1 versus run 2?",
+  "a": "Run 1 executes the task action and writes build/generated/build-info/build-info.properties. Run 2 hashes @Input properties and checks @OutputDirectory, finds identical fingerprints, skips execution, and prints UP-TO-DATE."
+ },
+ "7": {
+  "q": "Predict: after running ./gradlew clean (which deletes every build/ directory), you run ./gradlew :ledger-domain:test --build-cache. Does :ledger-domain:compileJava re-run javac?",
+  "a": "No. clean only wipes project build/ directories, not the local or remote Build Cache. Because the normalized inputs match the cached key, Gradle restores outputs directly and marks the tasks FROM-CACHE."
+ },
+ "8": {
+  "q": "Predict: on run 1 with --configuration-cache, Gradle stores the task graph. On run 2 after editing a Java method body in :ledger-app, does Gradle re-run settings.gradle.kts and build.gradle.kts?",
+  "a": "No. Java source edits do not invalidate the Configuration Cache—only build script, catalog, or gradle.properties changes do. Run 2 prints 'Reusing configuration cache', skips Configuration entirely, and runs only the affected execution tasks."
+ },
+ "9": {
+  "q": "Predict: with jvm-test-suite separating test from integrationTest, what tasks run on ./gradlew test versus ./gradlew check, and what does --scan produce?",
+  "a": "./gradlew test runs only fast unit tests for quick inner-loop feedback; ./gradlew check runs unit tests, integrationTest, and static checks. --scan publishes an interactive Build Scan timeline showing task avoidance, cache hits, and critical-path bottlenecks."
+ }
+}

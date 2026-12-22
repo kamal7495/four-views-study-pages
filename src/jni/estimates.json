@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: if FastCodec lives in package com.acme.codec with a native method hashChunk(byte[]), what exact C symbol name does javac -h generate, and what exception fires if java.library.path omits the directory holding libfastcodec.so?",
+    "a": "javac -h emits Java_com_acme_codec_FastCodec_hashChunk with (JNIEnv *, jobject, jbyteArray). Missing the library on java.library.path throws java.lang.UnsatisfiedLinkError: no fastcodec in java.library.path."
+  },
+  "1": {
+    "q": "Predict: a native pthread fires a callback into Java without calling AttachCurrentThread first, or reuses the JNIEnv* stashed during a previous call on another Java thread. What happens?",
+    "a": "Reusing another thread's JNIEnv* corrupts JVM thread state and usually triggers an immediate SIGSEGV or fatal -Xcheck:jni abort. Every native thread must call (*vm)->AttachCurrentThread(vm, &env, NULL) and DetachCurrentThread before exiting."
+  },
+  "2": {
+    "q": "Predict: a native C function loops 100,000 times calling NewStringUTF without releasing local refs, running under -Xcheck:jni. What warning or failure appears, and how does PushLocalFrame(env, 16) change the peak local ref count?",
+    "a": "Under -Xcheck:jni the JVM warns 'JNI local refs: ... exceeds capacity' and on constrained JVMs throws OutOfMemoryError or aborts. Calling PushLocalFrame/PopLocalFrame (or DeleteLocalRef) per batch keeps live local references flat at O(1)."
+  },
+  "3": {
+    "q": "Predict: rank these three ways to pass a 4 MB buffer into native C by memory-copy cost and GC impact: GetByteArrayRegion, GetPrimitiveArrayCritical, and ByteBuffer.allocateDirect with GetDirectBufferAddress.",
+    "a": "Direct ByteBuffer with GetDirectBufferAddress is zero-copy and never blocks GC; GetByteArrayRegion always copies 4 MB across the boundary; GetPrimitiveArrayCritical avoids copying when pinned but suspends GC safepoints for the entire critical section."
+  },
+  "4": {
+    "q": "Predict: C++ code calls a Java callback that throws IllegalArgumentException, then ignores it and calls GetObjectClass before returning. What happens under -Xcheck:jni, and what happens if a C++ std::runtime_error unwinds straight out of a JNI function?",
+    "a": "Calling JNI functions with a pending exception triggers a FATAL ERROR under -Xcheck:jni (and undefined behavior without it). Letting a C++ exception escape across extern \"C\" into the JVM aborts the entire process immediately."
+  },
+  "5": {
+    "q": "Predict: in a SWIG .i file, why must headers appear inside BOTH %{ ... %} and %include, and what happens to a C++ std::out_of_range if you omit an %exception block?",
+    "a": "%{ ... %} copies #include lines verbatim into the generated C++ wrapper so it compiles, while %include tells SWIG to parse declarations and emit Java bindings. Without %exception, an uncaught C++ std::out_of_range calls std::terminate and kills the JVM."
+  },
+  "6": {
+    "q": "Predict: Java constructs a SWIG wrapper (swigCMemOwn = true) and passes it to a C++ container that takes ownership of the raw pointer. What happens when Java later calls delete() or runs Cleaner if no DISOWN typemap was used?",
+    "a": "Both the C++ container and Java's wrapper call delete on the same C++ pointer, causing a double-free heap corruption and SIGABRT/SIGSEGV. A DISOWN typemap clears swigCMemOwn = false at handoff."
+  },
+  "7": {
+    "q": "Predict: a native library dereferences a NULL pointer inside a JNI call. Can a Java try/catch(Throwable) block catch it, and which header lines in hs_err_pid<pid>.log pinpoint the failing shared library and offset?",
+    "a": "No: a native SIGSEGV kills the JVM immediately and bypasses Java catch blocks. Look at the 'Problematic frame: C [libfastcodec.so+0x...]' line, the signal/si_addr line, and the Native/Java stack trace below it."
+  },
+  "8": {
+    "q": "Predict: RSS climbs from 600 MB to 3.4 GB over two hours while jstat shows Java heap steady at 256 MB. What do NMT (jcmd VM.native_memory diff) and AddressSanitizer each reveal?",
+    "a": "NMT separates JVM-tracked off-heap pools (Metaspace, Direct buffers, CodeCache, Thread stacks) from raw C mallocs; if NMT total stays flat while RSS grows, the leak is inside native C/C++ malloc/new, which ASan/LeakSanitizer pinpoints to the exact C++ allocation stack."
+  },
+  "9": {
+    "q": "Predict: switching a C library call from JNI to Java 22 Project Panama FFM inside try (Arena arena = Arena.ofConfined()), what happens if another thread accesses that MemorySegment or uses it after the try block closes?",
+    "a": "Both fail deterministically with Java exceptions (WrongThreadException and IllegalStateException) instead of causing silent use-after-free corruption or a JVM SIGSEGV."
+  }
+}

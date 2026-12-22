@@ -1,0 +1,107 @@
+{
+  "name": "AI Coding Agents and Harness Engineering",
+  "slug": "ai-coding-agents",
+  "sub": "Engineering reliable AI coding agents from the harness up: agent loops and termination, harness design versus model capability, context compaction, strict tool schemas and error recovery, file-editing strategies, sandboxing and permission boundaries, verification loops, subagent delegation, repository instruction files, deterministic SWE-bench eval harnesses, cost and loop guards, and production failure modes. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a turn-lifecycle trace, a scenario quiz, 20 quiz questions, and ten production debug cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#1D5FB8; --on-accent:#FFFFFF; --tint:#E1ECFB; --tag:#164A91;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#7EB3FF; --on-accent:#081C3A; --tint:#14294A; --tag:#A3C8FF;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts behind production coding agents: the prompt-tool-observation loop, why harness design often moves benchmarks more than swapping models, context compaction, tool schemas and error recovery, file-editing primitives, sandboxing, automated verification loops, subagents, repo instruction files, deterministic eval harnesses, budget and loop guards, and classic failure modes.",
+    "build": "Walk through building a production coding-agent harness in ten progressive steps, predicting each outcome before revealing the illustrative terminal output: a bounded tool loop, strict schemas with recoverable errors, deterministic search-replace editing, context compaction, path and command sandboxing, lint-type-test verification, AGENTS.md instruction loading, cost and thrash guards, parallel subagents, and a clean-room SWE-bench grader.",
+    "quiz": "Twenty questions on agent loops, harness tradeoffs, context budgets, tool schemas, file patching, sandboxes, verification feedback, subagents, repo rules, deterministic evals, loop guards, and failure modes. Pick an answer to see why.",
+    "debug": "Ten production coding-agent incidents: edit thrashing on stale line numbers, runaway retry costs, context window overflow from verbose test logs, path-traversal escapes, hallucinated SDK methods, silent regressions past mocked tests, poisoned prompt caches, subagent merge conflicts, eval contamination from modified tests, and tool-schema loops."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Engineering analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Build the harness",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug the failures",
+  "verdicts": [
+    "Ready to design, evaluate, and harden production coding-agent harnesses.",
+    "Solid grasp of harness engineering. Review the concepts behind the ones you missed.",
+    "Revisit Learn and the ten-step Build walkthrough, then retry."
+  ],
+  "ranks": [
+    "Harness architect",
+    "Staff agent engineer",
+    "Agent engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One bug-fix task moving through a hardened coding-agent harness: instruction injection, a schema-validated edit, a sandbox check, a failing verification run, context compaction, a targeted retry, and clean termination. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural decisions as the tech lead for an internal coding-agent platform serving 400 engineers across polyglot repositories. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "Anthropic: Building Effective Agents",
+      "url": "https://www.anthropic.com/engineering/building-effective-agents",
+      "note": "workflows vs autonomous loops, agent-computer interfaces, and tool design"
+    },
+    {
+      "label": "SWE-bench",
+      "url": "https://www.swebench.com/",
+      "note": "deterministic repository-level evaluation and clean-room patch grading"
+    },
+    {
+      "label": "OpenAI: Function Calling Guide",
+      "url": "https://platform.openai.com/docs/guides/function-calling",
+      "note": "strict JSON schemas, tool-call message cycles, and structured validation"
+    },
+    {
+      "label": "Model Context Protocol Specification",
+      "url": "https://modelcontextprotocol.io/specification",
+      "note": "standard interface for exposing tools, resources, and prompts to agents"
+    },
+    {
+      "label": "AGENTS.md Specification",
+      "url": "https://agents.md/",
+      "note": "repository-level conventions and instructions read by coding agents"
+    }
+  ]
+}

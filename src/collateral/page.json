@@ -1,0 +1,102 @@
+{
+  "name": "Collateral Management for Engineers",
+  "slug": "collateral-management",
+  "sub": "Derivatives collateral management for software and quant engineers: bilateral OTC vs cleared (CCP) workflows, ISDA Master Agreements and Credit Support Annexes (CSAs), Variation Margin vs Initial Margin (SIMM), mark-to-market exposure, thresholds, Minimum Transfer Amounts (MTAs) and rounding, eligible collateral schedules and haircuts, concentration limits and wrong-way risk, margin call lifecycle and disputes, rehypothecation vs segregation, tri-party vs bilateral settlement, and UMR, EMIR, and Dodd-Frank rules. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a daily margin-call flow, an eight-decision architecture scenario, 20 quiz questions, and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#9B2C2C; --on-accent:#FFFFFF; --tint:#F9E5E5; --tag:#7B1E1E;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#F08A8A; --on-accent:#300909; --tint:#3B1818; --tag:#F5A8A8;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts from bilateral vs cleared structures to UMR regulatory controls: ISDA Master Agreements and CSAs, Variation Margin vs Initial Margin (SIMM), MtM exposure, thresholds, MTAs and rounding, eligibility schedules and haircuts, concentration and wrong-way risk, margin call lifecycle and disputes, rehypothecation vs segregation, tri-party vs bilateral settlement, and UMR/EMIR/Dodd-Frank compliance. Each includes a plain explanation, an analogy, an Instead-of and Try code pair, and an interview takeaway.",
+    "build": "Walk through a ten-step Python collateral engine from netting-set modeling to regulatory pre-cutoff checks: close-out netting, VM calculation with threshold/MTA/rounding, dirty-price bond valuation with FX haircuts, concentration and wrong-way risk screening, simplified ISDA SIMM with consolidated group thresholds, margin call state machine, UTI portfolio reconciliation, cheapest-to-deliver optimization and safe substitution, bilateral vs tri-party settlement routing, and UMR audit guards. Code snippets and terminal runs are worked walkthroughs with illustrative output.",
+    "quiz": "Twenty questions spanning OTC vs cleared collateral, ISDA CSAs, VM and SIMM IM calculations, haircuts, wrong-way risk, disputes, substitutions, tri-party custody, and UMR/EMIR/Dodd-Frank rules. Pick an answer to see why.",
+    "debug": "Ten production collateral failures: missing MTA checks firing penny calls, inverted return rounding, clean-vs-dirty bond pricing gaps, omitted 8% cross-currency haircuts, netted regulatory IM, entity-level €50M threshold leakage, daylight gaps during substitution, segregated IM leaking into rehypothecation, affiliate wrong-way risk misses, and disputes freezing undisputed settlement."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "Engineering takeaway"
+  },
+  "learnButton": "Build the engine",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug production failures",
+  "verdicts": [
+    "Ready to architect, build, and audit production collateral systems.",
+    "Strong grasp. Re-read the concepts behind the questions you missed.",
+    "Review Learn and the Build walkthrough, then retake the quiz."
+  ],
+  "ranks": [
+    "Collateral architect",
+    "Senior quant engineer",
+    "Post-trade engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One daily margin cycle end to end: EOD MtM and SIMM calculation, issuing separate VM and gross IM calls, handling a partial agree and valuation dispute, settling undisputed VM cash bilaterally, and updating a tri-party RQV for segregated IM. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architecture and operations decisions as lead collateral systems engineer at a dealer crossing the UMR Phase 6 threshold: gross IM, consolidated group thresholds, disputes, FX haircuts, wrong-way risk, substitutions, tri-party custody, and CCP intraday buffers. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "BCBS-IOSCO Margin Requirements for Non-Centrally Cleared Derivatives",
+      "url": "https://www.bis.org/bcbs/publ/d499.htm",
+      "note": "global UMR framework: VM, IM, €50M threshold, haircuts, segregation"
+    },
+    {
+      "label": "ISDA SIMM Methodology",
+      "url": "https://www.isda.org/category/margin/isda-simm/",
+      "note": "sensitivity-based Initial Margin model specifications and calibrations"
+    },
+    {
+      "label": "ESMA EMIR Clearing & Margin Technical Standards",
+      "url": "https://www.esma.europa.eu/esmas-activities/markets-and-infrastructure/post-trading/otc-derivatives-and-clearing-obligation",
+      "note": "EU bilateral margin RTS, concentration limits, and CCP clearing rules"
+    },
+    {
+      "label": "CFTC Dodd-Frank Margin Requirements for Uncleared Swaps",
+      "url": "https://www.cftc.gov/LawRegulation/DoddFrankAct/Rulemakings/DF_18_MarginReq/index.htm",
+      "note": "US swap dealer margin, eligible collateral, and third-party custody rules"
+    }
+  ]
+}

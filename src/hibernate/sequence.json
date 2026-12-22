@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One order update through Hibernate and PostgreSQL",
+  "subtitle": "With OSIV disabled, a request enters a transactional service, loads an order and its lines with JOIN FETCH, relies on the ((persistence context)) for identity and ((dirty checking)), checks @Version during ((write-behind)) flush, releases the connection and returns a DTO.",
+  "theme": "paper",
+  "zones": [
+    { "id": "app-tier", "name": "Application Tier" },
+    { "id": "data-tier", "name": "Persistence & Database" }
+  ],
+  "participants": [
+    { "id": "ctrl", "name": "OrderController", "role": "HTTP & JSON DTO boundary", "kind": "app", "zone": "app-tier" },
+    { "id": "svc", "name": "OrderService", "role": "@Transactional boundary", "kind": "service", "zone": "app-tier" },
+    { "id": "em", "name": "Persistence Context", "role": "L1 cache & dirty checking", "kind": "server", "zone": "data-tier" },
+    { "id": "pool", "name": "HikariCP Pool", "role": "JDBC connection pool", "kind": "service", "zone": "data-tier" },
+    { "id": "db", "name": "PostgreSQL", "role": "MVCC tables & row locks", "kind": "database", "zone": "data-tier" }
+  ],
+  "channels": [
+    { "id": "call", "name": "Java / JPA Call", "color": "blue" },
+    { "id": "sql", "name": "JDBC / SQL", "color": "amber" },
+    { "id": "tx", "name": "Commit / Return", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "ctrl", "to": "svc", "channel": "call",
+      "payload": "confirmOrder(42)",
+      "title": "Controller delegates into a @Transactional service with OSIV off",
+      "wire": "POST /api/orders/42/confirm\nspring.jpa.open-in-view: false\norderService.confirmOrder(42L) -> TransactionInterceptor begins TX",
+      "why": "Because Open Session in View is disabled, no Hibernate Session or JDBC connection exists in the controller. The transaction proxy opens a fresh ((persistence context)) only when entering the service method."
+    },
+    {
+      "from": "svc", "to": "em", "channel": "call",
+      "payload": "JOIN FETCH order+lines",
+      "title": "Service loads the order and lazy lines in one query",
+      "wire": "SELECT o FROM Order o\nLEFT JOIN FETCH o.lines\nWHERE o.id = :id",
+      "why": "Instead of loading the order and letting a loop trigger N+1 lazy queries later, the repository explicitly fetches the lines collection needed for this use case inside the transaction."
+    },
+    {
+      "from": "em", "to": "pool", "channel": "sql",
+      "payload": "acquire conn + SELECT",
+      "title": "Hibernate borrows a connection and executes the SQL join",
+      "wire": "HikariPool: borrow connection #4 (active=1/10)\nSELECT o.id, o.status, o.version, l.id, l.sku, l.qty\nFROM orders o LEFT JOIN order_lines l ON l.order_id = o.id WHERE o.id = 42",
+      "why": "HikariCP hands out a pooled JDBC connection lazily when SQL is first executed. One round-trip fetches the order header and all its lines."
+    },
+    {
+      "from": "db", "to": "em", "channel": "sql",
+      "payload": "rows -> Managed + snap",
+      "title": "Hibernate hydrates Managed entities and records snapshots",
+      "wire": "L1 Map[(Order, 42)] = Order#1a2b (version=3, status=DRAFT)\nLoadedState snapshot = [DRAFT, 3, customer_id=7]\nlines collection initialized (2 OrderLine instances)",
+      "why": "Every returned entity enters the Managed state inside the ((persistence context)). Hibernate stores an array copy of its initial column values so it can later detect mutations via ((dirty checking)).",
+      "check": {
+        "type": "choice",
+        "prompt": "If another helper inside the same transaction calls em.find(Order.class, 42L), what happens?",
+        "options": [
+          { "text": "Hibernate returns the exact same Order#1a2b object from the L1 cache with 0 SQL", "correct": true, "why": "Right. The persistence context guarantees Java object identity per (entity class, id) within a session and skips the database." },
+          { "text": "Hibernate runs a second SELECT to make sure PostgreSQL did not change", "why": "By default em.find() checks the first-level cache first and does not re-query unless you explicitly call em.refresh()." },
+          { "text": "Hibernate returns a detached copy so edits in the helper do not leak", "why": "Everything inside an open persistence context shares the same managed instance; detached copies only exist after close/clear." }
+        ]
+      }
+    },
+    {
+      "from": "svc", "to": "em", "channel": "call",
+      "payload": "order.confirm() + add",
+      "title": "Domain logic mutates the managed entity without calling save()",
+      "wire": "order.confirm();                  // status: DRAFT -> CONFIRMED\norder.addLine(new OrderLine(\"FEE\", 1)); // syncs both sides\n// No SQL has been sent yet (transactional write-behind)",
+      "why": "Because order is Managed, mutating its fields and adding a cascaded child queues work in memory via transactional ((write-behind)). Calling repository.save(order) on an already-managed entity is unnecessary."
+    },
+    {
+      "from": "em", "to": "db", "channel": "sql",
+      "payload": "flush: INSERT + UPDATE",
+      "title": "Commit triggers flush, dirty checking, and @Version verification",
+      "wire": "INSERT INTO order_lines (id, order_id, sku, qty) VALUES (501, 42, 'FEE', 1)\nUPDATE orders SET status = 'CONFIRMED', version = 4\nWHERE id = 42 AND version = 3  -- affected rows: 1",
+      "why": "At commit time, Hibernate runs ((dirty checking)) against the initial snapshots, orders the SQL statements, and appends WHERE version = 3. If another transaction had already incremented version to 4, 0 rows would update and Hibernate would throw OptimisticLockException.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if another transaction updated order 42 to version 4 before this flush executes?",
+        "options": [
+          { "text": "Hibernate merges both changes automatically into version 5", "why": "Hibernate cannot know how to merge conflicting domain state; it refuses stale writes." },
+          { "text": "The UPDATE affects 0 rows and Hibernate throws OptimisticLockException", "correct": true, "why": "Right. Checking affected row count against WHERE version = 3 turns silent lost updates into an explicit conflict." },
+          { "text": "PostgreSQL blocks the UPDATE forever until the first transaction rolls back", "why": "Once the first transaction committed version 4, its row lock was released; the second UPDATE runs immediately and matches 0 rows." }
+        ]
+      }
+    },
+    {
+      "from": "pool", "to": "svc", "channel": "tx",
+      "payload": "COMMIT + release conn",
+      "title": "Transaction commits, connection returns, and context closes",
+      "wire": "PostgreSQL: COMMIT\nHikariPool: return connection #4 (active=0/10)\nPersistenceContext closed -> entities become Detached",
+      "why": "The JDBC connection returns to HikariCP immediately when the service method exits. The service maps the loaded graph into an immutable OrderDto before leaving the transaction."
+    },
+    {
+      "from": "svc", "to": "ctrl", "channel": "tx",
+      "payload": "OrderDto -> 200 JSON",
+      "title": "Controller serializes the DTO with zero database activity",
+      "wire": "return ResponseEntity.ok(OrderDto(id=42, status=\"CONFIRMED\", lines=3))\nHTTP/1.1 200 OK  (total SQL: 1 SELECT, 1 INSERT, 1 UPDATE)",
+      "why": "Jackson serializes a plain Java record outside any database transaction. There is no risk of LazyInitializationException and no database connection is held while writing bytes to a slow HTTP client.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is returning OrderDto instead of the Order entity important when OSIV is disabled?",
+        "options": [
+          { "text": "Jackson cannot serialize classes annotated with @Entity", "why": "Jackson can serialize entities, which is actually the danger: getters on uninitialized lazy fields trigger errors or N+1 SQL." },
+          { "text": "It decouples the API shape and prevents Jackson from touching uninitialized lazy proxies after the session closes", "correct": true, "why": "Right. Mapping inside the transaction guarantees all required data is fetched cleanly and no session is needed during HTTP serialization." },
+          { "text": "DTOs automatically bypass PostgreSQL row locks", "why": "Row locks are controlled by SQL isolation and lock modes inside the transaction, not by the return type." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "persistence context", "definition": "The first-level cache managed by an EntityManager or Hibernate Session: tracks Managed entities by (Class, ID), guarantees instance identity within a transaction, and coordinates flushes." },
+    { "term": "dirty checking", "definition": "Hibernate's automatic comparison of each Managed entity's current field values against the snapshot captured at load time to generate UPDATE statements only for changed entities." },
+    { "term": "write-behind", "definition": "Deferring INSERT, UPDATE, and DELETE SQL statements until flush time so Hibernate can coalesce changes, preserve foreign-key order, and batch JDBC statements." }
+  ],
+  "closing": [
+    "Every performance bug in Hibernate traces back to this lifecycle: holding connections open past the service boundary, loading graphs you did not need, or letting loops fire SQL one row at a time.",
+    "Keep transactions short, disable OSIV, fetch exactly what each use case needs with JOIN FETCH or DTO projections, and verify the exact SQL count in tests."
+  ]
+}

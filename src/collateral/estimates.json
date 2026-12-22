@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: a netting set has three OTC swaps with mark-to-market values of +$12.4M, -$8.9M, and +$3.5M. What is the gross positive exposure without an ISDA Master Agreement versus the net exposure with close-out netting?",
+  "a": "Without close-out netting (gross positive), exposure is $12.4M + $3.5M = $15.9M (you still owe the -$8.9M swap in insolvency). With ISDA close-out netting, all three offset to a single net exposure of +$7.0M — cutting collateral demand by more than half."
+ },
+ "1": {
+  "q": "Predict: Exposure is $18,420,000, Threshold is $0, Posted VM is $18,190,000, MTA is $250,000, and Rounding is $10,000. Is a call issued? What if Exposure rises to $18,642,000?",
+  "a": "At $18,420,000, the raw shortfall is $230,000, which is below the $250,000 MTA, so NO call is issued ($0). At $18,642,000, the shortfall is $452,000 (>= $250,000 MTA), and rounding Delivery UP to the nearest $10,000 produces a $460,000 call."
+ },
+ "2": {
+  "q": "Predict: a counterparty pledges €10,000,000 face value of 7-year German Bunds (clean price 98.50, accrued interest 1.50, EUR/USD = 1.10) against a USD-termination CSA under UMR. Base sovereign haircut is 2% and cross-currency FX haircut is 8%. What is the collateral value in USD?",
+  "a": "Dirty price is 100.00, so market value is €10,000,000 = $11,000,000. Applying the additive UMR haircut (2% + 8% = 10%, valuation percentage 90%) yields $9,900,000 of recognized collateral value."
+ },
+ "3": {
+  "q": "Predict: a counterparty has $40M total posted collateral and proposes adding $8M of Bank X corporate bonds where the single-issuer concentration cap is 15% of total posted pool, plus $5M of bonds issued by the counterparty's own subsidiary. Which checks fail?",
+  "a": "Both fail: after adding $8M, Bank X would be $8M / $48M = 16.7% (exceeding the 15% issuer cap), and the subsidiary's bond fails the Specific Wrong-Way Risk (WWR) screen because it belongs to the counterparty's affiliate group."
+ },
+ "4": {
+  "q": "Predict: two IR delta risk buckets have weighted sensitivities of $30M (5Y) and $40M (10Y) with correlation 0.75. Is combined SIMM IM equal to $70M, $50M, or between them? And if two subsidiaries in the same banking group owe $32M and $28M IM against a single €50M group threshold, how much IM must be posted?",
+  "a": "sqrt(30^2 + 40^2 + 2*0.75*30*40) = sqrt(900 + 1600 + 1800) = sqrt(4300) ≈ $65.57M (diversification lowers it below $70M, positive correlation keeps it above $50M). Across the group, combined IM is $60M against one $50M cap, so $10M must be posted."
+ },
+ "5": {
+  "q": "Predict: we issue a $14.0M VM call, and the counterparty calculates $12.6M. With a $500k dispute tolerance, how much cash/securities should move today while the dispute is investigated?",
+  "a": "The $1.4M gap exceeds the $500k tolerance, moving the call to PARTIALLY_AGREED/DISPUTED. Under ISDA best practice and UMR rules, the counterparty still settles the $12.6M undisputed amount today while both sides reconcile the $1.4M delta."
+ },
+ "6": {
+  "q": "Predict: portfolio reconciliation joins 5 trades by UTI. Trade T-104 exists in our book at +$1,150,000 but is missing from the counterparty's snapshot, and Trade T-105 differs by +$250,000. How much of the $1.4M dispute does recon explain?",
+  "a": "It explains 100% ($1,150,000 missing-trade break + $250,000 valuation break = $1,400,000), letting operations immediately resend trade confirmation for T-104 and compare curve inputs on T-105."
+ },
+ "7": {
+  "q": "Predict: we need $10M post-haircut collateral. Asset A (2Y US Treasury) has 1% haircut and 12 bps funding cost; Asset B (15Y Corporate) has 8% haircut and 45 bps funding cost; Asset C (USD Cash) has 0% haircut and 35 bps funding cost. Which is cheapest to deliver, and in a substitution which leg must settle first?",
+  "a": "Effective cost per $1 of collateral value is cost / (1 - haircut): Asset A = 12 / 0.99 = 12.1 bps (cheapest), Asset C = 35.0 bps, Asset B = 45 / 0.92 = 48.9 bps. In a substitution, the replacement leg must settle (or be locked) BEFORE releasing the recalled collateral."
+ },
+ "8": {
+  "q": "Predict: for one counterparty we owe $12.6M VM cash and $10.0M Regulatory IM. Should the settlement router combine them into a single $22.6M bilateral cash transfer, or split them across channels?",
+  "a": "Split them: $12.6M VM routes via bilateral payment/CSD under the VM CSA (re-usable), while $10.0M Regulatory IM routes as an RQV instruction to the tri-party custodian into a bankruptcy-remote segregated pledged account with rehypothecation disabled."
+ },
+ "9": {
+  "q": "Predict: a group's consolidated AANA is $11.2B (above the $8B Phase 6 threshold), a counterparty's group IM utilization hits $43M of the $50M cap (86%), and one VM call from yesterday T+0 is still unsettled at T+1 16:00. How many alerts should the pre-cutoff regulatory audit raise?",
+  "a": "Three findings: (1) UMR Phase 6 IM in-scope status confirmed (AANA > $8B), (2) IM threshold soft-warning triggered (>80% of $50M cap — prepare custodian onboarding/ACA), and (3) VM T+1 settlement SLA breach requiring escalation."
+ }
+}

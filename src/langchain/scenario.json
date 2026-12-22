@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "title": "AI platform lead, multi-tenant support assistant",
+  "subtitle": "Eight architecture decisions that keep a LangChain application accurate, tenant-safe, fast, and observable.",
+  "theme": "forest",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You lead the AI platform team for a B2B SaaS support assistant serving 120 enterprise tenants. Each tenant uploads private runbooks and wants live order lookups, automated ticket triage, and streaming answers.",
+      "Recent incidents from the prototype: a regex parser crashed on unexpected markdown, two tenants saw each other's chat history, a rate-limit burst took down batch backfills, and nobody could tell why answers degraded after a prompt edit."
+    ],
+    "role": {
+      "title": "You are the AI platform lead",
+      "description": "You set the architecture boundaries across plain SDK calls, LangChain LCEL, and LangGraph, and own reliability, security, and eval gates."
+    },
+    "goal": "Ship a production support assistant with strict tenant isolation, validated outputs, resilient model calls, real-time streaming, and trace-backed evaluations."
+  },
+  "questions": [
+    {
+      "id": "sdk-vs-graph",
+      "situation": "Your roadmap has two features: (A) a one-shot ticket classifier that tags priority and category, and (B) a refund workflow that calls tools, loops until verification passes, and pauses for a human supervisor approval before issuing refunds over $500.",
+      "prompt": "How do you choose the orchestration layer for A and B?",
+      "options": [
+        {
+          "text": "Build both A and B with LangChain's deprecated AgentExecutor and legacy LLMChain",
+          "tempting": "Old blog posts and tutorials are full of AgentExecutor examples.",
+          "why": "AgentExecutor and LLMChain are legacy abstractions with poor state persistence and no native human-in-the-loop pause/resume.",
+          "trap": true
+        },
+        {
+          "text": "Use LCEL (or plain SDK) for one-shot triage A, and LangGraph with a checkpointer for stateful, interruptible workflow B",
+          "correct": true,
+          "why": "LCEL shines for linear/DAG pipelines with provider portability; LangGraph handles cycles, durable state across pauses, and human approvals while reusing LangChain models and tools."
+        },
+        {
+          "text": "Build both with raw curl calls so you never import any model SDK or framework",
+          "tempting": "Zero dependencies sounds clean at first glance.",
+          "why": "Hand-rolling retries, SSE parsing, schema validation, and durable workflow checkpoints for B recreates a fragile custom framework."
+        },
+        {
+          "text": "Put the refund approval loop inside a single recursive RunnableLambda inside LCEL",
+          "tempting": "Keeping everything in one LCEL expression looks uniform.",
+          "why": "LCEL is designed for acyclic pipelines; embedding long-running pauses and cycles in a lambda loses checkpointing and clean resumability."
+        }
+      ],
+      "takeaway": "Match the tool to the control flow: plain SDK or LCEL for linear pipelines, LangGraph for cycles, durable memory, and human-in-the-loop workflows."
+    },
+    {
+      "id": "structured-parse",
+      "situation": "The triage worker currently prompts the model to 'respond only with valid JSON' and strips ```json fences with a regex. Every week a polite preamble ('Sure! Here is the JSON:') breaks json.loads and drops tickets.",
+      "prompt": "How do you guarantee typed triage outputs and still log token usage?",
+      "options": [
+        {
+          "text": "Add 'NEVER include markdown fences or extra text' in all caps to the system prompt",
+          "tempting": "Prompt wording is a zero-code fix.",
+          "why": "Prompting reduces formatting drift but never guarantees schema compliance across model updates or adversarial ticket text.",
+          "trap": true
+        },
+        {
+          "text": "Use model.with_structured_output(TicketTriage, include_raw=True) backed by a Pydantic schema",
+          "correct": true,
+          "why": "with_structured_output uses native provider JSON schema / tool-calling enforcement and Pydantic validation, while include_raw=True exposes raw usage_metadata and parsing_error for recovery."
+        },
+        {
+          "text": "Use a looser regex that extracts the first '{' through the last '}' in the text",
+          "tempting": "Greedy bracket matching catches preambles.",
+          "why": "It still breaks when the ticket body or explanation contains braces and does not validate field types or enums."
+        },
+        {
+          "text": "Switch to a plain text StrOutputParser and parse key: value lines with split(':')",
+          "tempting": "Line-based text looks simpler than JSON.",
+          "why": "Values containing colons or newlines break line splitting and give no type or enum guarantees."
+        }
+      ],
+      "takeaway": "Use with_structured_output with a Pydantic schema and include_raw=True instead of scraping JSON out of prose."
+    },
+    {
+      "id": "tenant-rag",
+      "situation": "All 120 tenants' runbooks live in one shared vector database. During a security review, a test prompt asks the assistant to summarize 'all refund rules including other companies', and a chunk from Tenant B appears in Tenant A's answer.",
+      "prompt": "What is the right architectural fix?",
+      "options": [
+        {
+          "text": "Store tenant_id in Document metadata at ingestion and enforce filter={'tenant_id': tenant_id} inside the retriever query",
+          "correct": true,
+          "why": "Metadata pre-filtering ensures foreign chunks are never retrieved or placed into the LLM context window in the first place."
+        },
+        {
+          "text": "Add a strong system prompt rule forbidding the model from mentioning other tenants",
+          "tempting": "A prompt guardrail ships in minutes.",
+          "why": "Prompts are not authorization boundaries; once foreign data is in context, prompt injection or leakage can expose it.",
+          "trap": true
+        },
+        {
+          "text": "Run a second LLM call to check whether the draft answer looks like another tenant's data",
+          "tempting": "An output guardrail sounds like defense in depth.",
+          "why": "An output judge cannot reliably know which tenant owns an unmarked policy snippet, and it doubles latency without fixing retrieval."
+        },
+        {
+          "text": "Prefix every chunk's text with the tenant name so vector similarity naturally separates them",
+          "tempting": "Embedding the tenant name seems to partition vector space.",
+          "why": "Dense embeddings still match semantically similar chunks across tenants whenever the question overlaps heavily."
+        }
+      ],
+      "takeaway": "Enforce tenant isolation at retrieval time with mandatory metadata filters or per-tenant indexes, never via prompt instructions."
+    },
+    {
+      "id": "tool-loop",
+      "situation": "A user asks to compare two orders (#104 and #209). The ChatModel returns an AIMessage with two entries in tool_calls. The prototype only executes tool_calls[0] and appends a HumanMessage with the result.",
+      "prompt": "How should your runtime handle this AIMessage?",
+      "options": [
+        {
+          "text": "Execute every entry in ai_msg.tool_calls and append one ToolMessage per call with its exact tool_call_id",
+          "correct": true,
+          "why": "Chat APIs require a 1-to-1 ToolMessage response for every tool_call id in the preceding assistant message before the next model turn."
+        },
+        {
+          "text": "Pass both tool results concatenated inside one HumanMessage so the model reads them together",
+          "tempting": "HumanMessage is simple and needs no IDs.",
+          "why": "Providers reject a message sequence where an assistant message with tool_calls is not immediately followed by matching ToolMessages.",
+          "trap": true
+        },
+        {
+          "text": "Call model.bind_tools(tools, auto_execute=True) so LangChain runs the loop internally",
+          "tempting": "Auto-execution sounds built into bind_tools.",
+          "why": "bind_tools only attaches schemas to the model request; execution belongs to your loop or a LangGraph ToolNode."
+        },
+        {
+          "text": "Drop the second tool call and ask the user to query one order per turn",
+          "tempting": "Single-tool turns avoid parallel orchestration.",
+          "why": "Dropping a tool_call_id without a ToolMessage still triggers a 400 validation error from the model API."
+        }
+      ],
+      "takeaway": "Every tool_call in an AIMessage must be paired with a ToolMessage carrying the exact matching tool_call_id."
+    },
+    {
+      "id": "memory-migration",
+      "situation": "The prototype creates a single module-level ConversationChain with ConversationBufferMemory inside FastAPI. Under concurrent traffic, User A receives answers referencing User B's ticket, and long threads eventually hit context-length errors.",
+      "prompt": "How do you migrate conversation state for production?",
+      "options": [
+        {
+          "text": "Use stateless LCEL with MessagesPlaceholder + trim_messages (or LangGraph with a persistent checkpointer keyed by thread_id)",
+          "correct": true,
+          "why": "Keeping state outside the chain keyed by authenticated user/thread_id eliminates cross-user leaks, and token-budget trimming prevents context overflow."
+        },
+        {
+          "text": "Keep ConversationBufferMemory but add a Python threading.Lock around chain.invoke",
+          "tempting": "A lock fixes race conditions in multi-threaded apps.",
+          "why": "A lock serializes requests into a bottleneck and STILL shares one buffer across all users so conversations bleed together.",
+          "trap": true
+        },
+        {
+          "text": "Store the entire unbounded chat transcript in a browser cookie and send it back every turn",
+          "tempting": "Client-side state keeps the server stateless.",
+          "why": "Cookies have ~4 KB limits, expose editable prompt history to tampering, and still overflow model context limits without trimming."
+        },
+        {
+          "text": "Switch from ConversationBufferMemory to ConversationSummaryMemory on the same global chain",
+          "tempting": "Summarization prevents context overflow.",
+          "why": "A module-level memory object is still shared across every concurrent caller and remains deprecated."
+        }
+      ],
+      "takeaway": "Never hold mutable memory on a shared chain instance; key history per user/thread_id and trim to a token budget."
+    },
+    {
+      "id": "streaming-ux",
+      "situation": "The chat UI feels sluggish because users stare at a blank screen for 5 seconds until the entire answer finishes. Inspection shows the RAG chain ends with a custom RunnableLambda that calls model.invoke() synchronously and formats citations.",
+      "prompt": "How do you restore token-by-token streaming and show retrieval progress?",
+      "options": [
+        {
+          "text": "Keep the chain composed of native LCEL Runnables and consume astream_events(version='v2') to emit retriever status and token chunks",
+          "correct": true,
+          "why": "Pure LCEL composition preserves streaming end to end, and astream_events v2 emits structured retriever start/end events ahead of on_chat_model_stream deltas."
+        },
+        {
+          "text": "Run chain.invoke() in a background thread and split the final string word by word with time.sleep(0.05)",
+          "tempting": "Simulated typing looks like streaming in a demo.",
+          "why": "Time-to-first-token actually gets worse because you still wait for the full completion before emitting the first character.",
+          "trap": true
+        },
+        {
+          "text": "Replace astream with batch() on single-character prompts so responses return faster",
+          "tempting": "Batching sounds like a concurrency speedup.",
+          "why": "Batch parallelizes independent inputs; it does not reduce time-to-first-token for a single generation."
+        },
+        {
+          "text": "Disable retrieval during streaming and only fetch documents if the user clicks 'Show sources'",
+          "tempting": "Skipping retrieval cuts initial latency.",
+          "why": "Generating an answer before retrieving context produces ungrounded hallucinations instead of RAG."
+        }
+      ],
+      "takeaway": "Keep every step streaming-native in LCEL and use astream_events(version='v2') to surface intermediate steps and tokens."
+    },
+    {
+      "id": "resilience-burst",
+      "situation": "Nightly ticket backfills call chain.batch(tickets) over 500 items and immediately trip provider 429 rate limits. Separately, a 20-minute regional outage on the primary LLM provider caused all live customer chats to fail with 503.",
+      "prompt": "Which resilience configuration handles both failure modes?",
+      "options": [
+        {
+          "text": "Cap batch with max_concurrency + InMemoryRateLimiter, add with_retry for transient 429/503s, and attach with_fallbacks to a secondary model",
+          "correct": true,
+          "why": "Concurrency caps and rate limiting prevent self-inflicted 429 storms, jittered retries absorb brief blips, and model-level fallbacks survive provider outages."
+        },
+        {
+          "text": "Set with_retry(stop_after_attempt=20) on the whole chain with no backoff or concurrency cap",
+          "tempting": "More retries should eventually succeed.",
+          "why": "Unbounded retries without jitter amplify 429 storms and still fail completely during a 20-minute provider outage.",
+          "trap": true
+        },
+        {
+          "text": "Catch all exceptions inside a RunnableLambda and return 'Sorry, try again' before calling with_fallbacks",
+          "tempting": "Defensive try/except blocks prevent unhandled crashes.",
+          "why": "Swallowing exceptions inside the primary runnable prevents with_fallbacks from ever knowing the primary call failed."
+        },
+        {
+          "text": "Run all 500 tickets in a single prompt so the backfill uses only one API request",
+          "tempting": "One request cannot hit requests-per-minute limits.",
+          "why": "Stuffing 500 tickets into one prompt overflows context/output limits, degrades accuracy, and fails atomically on any single error."
+        }
+      ],
+      "takeaway": "Combine concurrency limits and rate limiting with bounded jittered retries and unswallowed model fallbacks."
+    },
+    {
+      "id": "observability-evals",
+      "situation": "An engineer tweaks the system prompt to sound friendlier. A week later, enterprise customers complain that refund policy citations disappeared. Your logs only show HTTP 200 and total duration.",
+      "prompt": "What observability and release workflow prevents silent quality regressions?",
+      "options": [
+        {
+          "text": "Propagate RunnableConfig with tags/metadata into LangSmith traces, curate real failure traces into a golden dataset, and run automated evals before merging prompt edits",
+          "correct": true,
+          "why": "Nested traces pinpoint whether retrieval or generation failed, and dataset evals catch lost citations or schema regressions before production."
+        },
+        {
+          "text": "Print the full prompt and raw response to stdout on every request and eyeball logs after each deploy",
+          "tempting": "Stdout logging requires zero setup.",
+          "why": "Unstructured logs leak PII, lose parent-child span timing, and cannot gate pull requests against regressions.",
+          "trap": true
+        },
+        {
+          "text": "Freeze the system prompt permanently so no engineer can ever edit it again",
+          "tempting": "No changes means no regressions.",
+          "why": "Models, products, and policies evolve; freezing prompts stops needed fixes instead of making changes safe to test."
+        },
+        {
+          "text": "Add unit tests that assert the prompt template string equals a hardcoded snapshot",
+          "tempting": "Snapshot tests are fast and deterministic.",
+          "why": "String snapshots only check wording—they fail on harmless edits and never measure whether citations or accuracy actually improved."
+        }
+      ],
+      "takeaway": "Trace every nested Runnable with RunnableConfig and turn production edge cases into repeatable evaluation datasets."
+    }
+  ],
+  "summary": {
+    "heading": "A production LangChain platform, in eight decisions",
+    "closing": [
+      "You chose LCEL for linear pipelines and LangGraph for stateful interruptible loops, enforced Pydantic outputs with include_raw=True, locked down multi-tenant RAG via metadata filters, paired every parallel tool_call with a matching ToolMessage, and replaced shared legacy memory with keyed, token-budgeted state.",
+      "You also kept token streaming intact through astream_events v2, prevented rate-limit storms and provider outages with concurrency bounds, retries, and fallbacks, and closed the loop with LangSmith tracing and golden evaluation datasets."
+    ],
+    "takeaways": [
+      "Use plain SDKs for trivial calls, LCEL for composable DAGs, and LangGraph for cycles, checkpoints, and human-in-the-loop workflows.",
+      "Enforce schemas with with_structured_output(Schema, include_raw=True) instead of regex-parsing prose.",
+      "Apply tenant_id filters inside the vector store query—prompt instructions are never an access control.",
+      "Always pair every assistant tool_call id with a matching ToolMessage before the next model turn.",
+      "Never store mutable conversation memory on a shared chain; key state per thread_id and trim by token budget.",
+      "Combine max_concurrency, rate limiting, jittered retries, and model fallbacks—and never swallow exceptions ahead of a fallback.",
+      "Propagate RunnableConfig everywhere so LangSmith captures full nested spans that feed regression eval datasets."
+    ]
+  }
+}

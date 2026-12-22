@@ -1,0 +1,107 @@
+{
+  "name": "Java 18 to 21",
+  "slug": "java-18-to-21",
+  "sub": "Modern Java from JDK 18 through Java 21 LTS for backend engineers: virtual threads and carrier pinning, structured concurrency and scoped values, pattern matching for switch and record patterns, sequenced collections, UTF-8 by default, Simple Web Server, Generational ZGC, the Key Encapsulation Mechanism API, Foreign Function & Memory evolution, and a safe Java 17 to 21 upgrade checklist. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a virtual-thread lifecycle trace, an upgrade scenario quiz, 20 quiz questions and ten production incidents.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#B45309; --on-accent:#FFFFFF; --tint:#FBF0DC; --tag:#8E4006;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#F5B056; --on-accent:#2B1402; --tint:#3D240B; --tag:#F9C784;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts spanning Java 18 to Java 21 LTS: virtual threads and mounting, carrier pinning with synchronized vs ReentrantLock, structured concurrency, scoped values, pattern matching for switch, record patterns, sequenced collections, Java 18 UTF-8 defaults and Simple Web Server, Generational ZGC, the KEM API, the Foreign Function & Memory API and upgrading safely from Java 17 to 21. Each has a clear explanation, a mental model, an Instead-of and Try pair and an interview takeaway.",
+    "build": "Walk through ten progressive Java 21 examples with representative outputs and predict what each program produces before checking the terminal: virtual threads with a Semaphore, carrier pinning diagnostics, StructuredTaskScope fan-out, ScopedValue propagation, exhaustive switch with guards, nested record patterns, SequencedCollection views, UTF-8 defaults and SimpleFileServer, KEM and FFM interop, and a Java 17 to 21 migration audit.",
+    "quiz": "Twenty questions covering virtual threads, carrier pinning, structured concurrency, scoped values, switch patterns, record deconstruction, sequenced collections, Java 18 defaults, Generational ZGC, KEM, FFM and 17 to 21 migration pitfalls. Pick an answer to see why.",
+    "debug": "Ten realistic Java 21 production incidents: carrier pinning under synchronized, ThreadLocal heap exhaustion, HikariCP pool saturation from unbounded virtual threads, leaked fan-out tasks, unhandled null in switch, dominated case labels, UnsupportedOperationException on TreeSet.addFirst, Windows-1252 mojibake under UTF-8 default, closed FFM Arena access and CLDR date-format breaks."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the code",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug the incidents",
+  "verdicts": [
+    "Ready to design, tune and upgrade production Java 21 services.",
+    "Solid grasp of Java 21. Review the concepts behind the questions you missed.",
+    "Revisit Learn and Build, especially virtual threads and pattern matching, then retry."
+  ],
+  "ranks": [
+    "Java 21 Architect",
+    "Senior JVM Engineer",
+    "Java Developer",
+    "Upgrading from 17"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "Trace one checkout request across Java 21 virtual threads: carrier mounting, ScopedValue binding, StructuredTaskScope fan-out, unmounting on blocking I/O, sibling cancellation on failure and clean cleanup. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural and operational decisions as the Staff Java Engineer leading an upgrade from Java 17 to Java 21 LTS. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "OpenJDK JDK 21 Project & JEP Index",
+      "url": "https://openjdk.org/projects/jdk/21/",
+      "note": "full list of all 15 JEPs shipped in Java 21 LTS"
+    },
+    {
+      "label": "JEP 444: Virtual Threads",
+      "url": "https://openjdk.org/jeps/444",
+      "note": "carrier threads, mounting, pinning and migration guidance"
+    },
+    {
+      "label": "JEP 441: Pattern Matching for switch",
+      "url": "https://openjdk.org/jeps/441",
+      "note": "type patterns, when guards, null labels and exhaustiveness"
+    },
+    {
+      "label": "JEP 431: Sequenced Collections",
+      "url": "https://openjdk.org/jeps/431",
+      "note": "SequencedCollection, SequencedSet, SequencedMap and reversed views"
+    },
+    {
+      "label": "JEP 439: Generational ZGC",
+      "url": "https://openjdk.org/jeps/439",
+      "note": "young/old generations with sub-millisecond ZGC pause times"
+    }
+  ]
+}

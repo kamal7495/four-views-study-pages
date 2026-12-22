@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: two back-to-back invocations hit the same Lambda function. On invoke 1, module-level boto3 clients initialize; on invoke 2, the execution environment is reused. Which invocation logs Init Duration, and does the module-level client run again?",
+    "a": "Only invoke 1 (the cold start) logs Init Duration and creates the boto3 client. Invoke 2 reuses the warm execution environment, skips top-level module code, and reuses the existing TCP/TLS connection pool."
+  },
+  "1": {
+    "q": "Predict: a CPU-heavy Lambda runs in 1,850 ms at 256 MB. If you raise memory to 1,769 MB (1 full vCPU, ~6.9x memory), roughly what happens to duration and total GB-second cost?",
+    "a": "Duration drops roughly 6x (around 300 ms) because vCPU scales linearly with memory, so total GB-second cost stays nearly flat (often within 10% or cheaper) while p99 latency drops by more than 1.5 seconds."
+  },
+  "2": {
+    "q": "Predict: an API Gateway HTTP API has a JWT authorizer and route throttling set to 50 RPS / 100 burst. What status codes are returned for an expired JWT, a valid JWT without the required scope, and the 101st simultaneous request?",
+    "a": "401 Unauthorized for the expired JWT, 403 Forbidden for the missing scope, and 429 Too Many Requests for the 101st simultaneous burst request—all rejected at the gateway before Lambda is billed."
+  },
+  "3": {
+    "q": "Predict: in a single-table DynamoDB schema with PK=ORDER#<id> and SK=META or SK=ITEM#<sku>, how many Query calls retrieve an order header and all its line items, and what happens if two identical PutItem calls race with attribute_not_exists(PK)?",
+    "a": "One Query on PK=ORDER#<id> fetches the entire item collection in a single round trip. Between two racing PutItem calls, one succeeds and the second fails with ConditionalCheckFailedException instead of silently overwriting."
+  },
+  "4": {
+    "q": "Predict: a client retries POST /orders with the same idempotency key after a timeout while the first Lambda invocation already finished and wrote a DynamoDB idempotency record. What does the second invocation return, and does it re-run the payment call?",
+    "a": "Powertools finds the COMPLETED idempotency record, skips the handler body and payment call completely, and returns the cached response payload from DynamoDB."
+  },
+  "5": {
+    "q": "Predict: an SNS topic fans out to three SQS queues (billing, warehouse, analytics). The warehouse queue has a filter policy for {\"eventType\": [\"ORDER_CONFIRMED\"]}. When an ORDER_CANCELLED event is published, which queues receive a message, and what visibility timeout should a 30s Lambda consumer queue use?",
+    "a": "Billing and analytics receive ORDER_CANCELLED if unfiltered, while the warehouse queue receives zero messages (saving Lambda invokes). Each queue's visibility timeout should be at least 180 seconds (6x the 30-second Lambda timeout)."
+  },
+  "6": {
+    "q": "Predict: an SQS consumer receives a batch of 10 messages; message #7 fails JSON validation while the other 9 succeed. What happens to the 9 healthy messages with ReportBatchItemFailures enabled versus disabled?",
+    "a": "With ReportBatchItemFailures enabled, Lambda deletes the 9 succeeded messages and only message #7 returns to the queue after visibility timeout. Disabled, throwing an error causes all 10 messages to reappear and be reprocessed."
+  },
+  "7": {
+    "q": "Predict: an EventBridge rule matches source=com.acme.orders and detail-type=OrderConfirmed, targeting an SQS queue. A new event arrives with detail-type=OrderRefunded. How many rule invocations occur, and how can you replay last week's OrderConfirmed events after a consumer bug fix?",
+    "a": "Zero rule invocations occur for OrderRefunded because EventBridge drops non-matching patterns at the bus. To reprocess last week's events, start an EventBridge Archive Replay targeting the specific rule or bus for that time window."
+  },
+  "8": {
+    "q": "Predict: in a Step Functions Standard workflow, ReserveInventory succeeds, ChargePayment fails with PaymentDeclined after retries, and a Catch block routes to ReleaseInventory. How many times does each state execute, and does the DynamoDB status update require a Lambda function?",
+    "a": "ReserveInventory runs once, ChargePayment runs once plus its configured Retry attempts, and ReleaseInventory runs once as the compensation step. Updating DynamoDB uses a direct AWS SDK service integration (arn:aws:states:::dynamodb:updateItem), needing zero Lambda glue code."
+  },
+  "9": {
+    "q": "Predict: a VPC-attached Lambda queries DynamoDB and runs a canary deployment shifting 10% traffic every 5 minutes. Why does adding a DynamoDB Gateway VPC Endpoint lower both latency and monthly cost compared to a NAT Gateway?",
+    "a": "A Gateway VPC Endpoint routes DynamoDB traffic privately inside the AWS backbone at zero hourly or per-GB data processing charge, eliminating NAT Gateway hourly fees ($0.045/hr) and per-GB NAT data processing charges ($0.045/GB)."
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Staff Angular lead: strict TypeScript overhaul",
+  "subtitle": "Eight architectural typing decisions to eliminate runtime crashes across a large Angular enterprise app.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the staff frontend engineer on an Angular 19 billing portal maintained by four squads. The codebase started years ago with strict: false, scattered any casts, untyped FormGroups, and direct http.get<T>() assertions.",
+      "Recent production incidents include NaN totals after a backend field rename, TypeError crashes on empty arrays, silent null submissions after form resets, and a subtle bug where customerId and invoiceId were swapped in a refund call."
+    ],
+    "role": {
+      "title": "You are the TypeScript & Angular lead",
+      "description": "You set compiler policies, shared typing patterns, and migration rules that every squad adopts without stalling feature delivery."
+    },
+    "goal": "Move the workspace to trustworthy end-to-end types — strict compiler flags, boundary validation, impossible-state elimination, and modern Signal/Form/DI typing — incrementally and safely."
+  },
+  "questions": [
+    {
+      "id": "strict-rollout",
+      "situation": "Turning on strict: true and strictTemplates: true in the root tsconfig.json produces 1,800 errors across 400 files. Product refuses a two-week feature freeze.",
+      "prompt": "How do you roll out strict typing without halting delivery?",
+      "options": [
+        {
+          "text": "Keep strict: false globally and ask engineers in code review to avoid null bugs manually",
+          "tempting": "Zero immediate build breakage and no tooling work.",
+          "why": "Manual discipline misses nullability and template typos under deadline pressure; the compiler must enforce the baseline.",
+          "trap": true
+        },
+        {
+          "text": "Enable strict flags incrementally per library or flag (strictNullChecks, strictTemplates) and enforce strict on all new code",
+          "correct": true,
+          "why": "Ratcheting strictness by workspace library or flag turns 1,800 errors into small, shippable PRs while guaranteeing zero regressions in touched and new modules."
+        },
+        {
+          "text": "Enable strict: true immediately and run a codemod that inserts 'as any' on every failing line",
+          "tempting": "The root tsconfig shows strict: true on day one.",
+          "why": "Sprinkling 'as any' silences real bugs permanently and hides where actual nullability work still needs to happen."
+        },
+        {
+          "text": "Disable Angular strictTemplates forever because template errors are noisier than TypeScript errors",
+          "tempting": "TypeScript files alone still get checked.",
+          "why": "Angular templates hold binding, input, and event logic where typos and null dereferences frequently reach production."
+        }
+      ],
+      "takeaway": "Ratchet strictness per library or flag rather than choosing between a big-bang freeze and fake 'as any' compliance."
+    },
+    {
+      "id": "http-boundary",
+      "situation": "The backend renamed invoice.totalCents to invoice.amountCents in staging. Your Angular app compiled cleanly with http.get<Invoice>(), then rendered '$NaN' on the checkout screen.",
+      "prompt": "How do you prevent backend drift from corrupting component state?",
+      "options": [
+        {
+          "text": "Add 'strict: true' to tsconfig.json so HttpClient validates JSON shapes automatically",
+          "tempting": "Strict mode catches type mismatches everywhere else.",
+          "why": "TypeScript erases generic type parameters like <Invoice> at compile time; strict mode cannot inspect live network JSON.",
+          "trap": true
+        },
+        {
+          "text": "Type the HTTP call as http.get<unknown>() and parse it with a runtime type guard or schema validator in the service",
+          "correct": true,
+          "why": "Treating external JSON as unknown and validating at the service boundary fails fast with a clear SchemaError before bad data reaches Signals or templates."
+        },
+        {
+          "text": "Change every field on the Invoice interface to optional (totalCents?: number) so nothing crashes",
+          "tempting": "Optional fields prevent immediate crashes on missing properties.",
+          "why": "Making required domain fields optional pushes defensive checks into every component and still hides the broken contract."
+        },
+        {
+          "text": "Cast the HTTP response with 'as unknown as Invoice' inside a pipe(map(...)) operator",
+          "tempting": "Double-casting looks explicit at the service boundary.",
+          "why": "A double cast performs zero runtime checks — it is identical to an unchecked assertion and still produces NaN."
+        }
+      ],
+      "takeaway": "TypeScript types vanish at runtime; receive external JSON as unknown and validate at the service boundary."
+    },
+    {
+      "id": "ui-state",
+      "situation": "The invoice detail component currently tracks isLoading: boolean, error: string | null, and invoice: Invoice | null as three separate signals. Last week a race condition showed both the loading spinner and a stale error banner.",
+      "prompt": "How do you redesign the component's state type?",
+      "options": [
+        {
+          "text": "Keep the three signals and add a fourth isReady: boolean signal to coordinate them",
+          "tempting": "Adding one flag is a tiny diff.",
+          "why": "A fourth boolean multiplies the number of invalid state combinations from 8 to 16 instead of ruling them out.",
+          "trap": true
+        },
+        {
+          "text": "Use a single signal typed as Partial<{ loading: boolean; error: string; invoice: Invoice }>",
+          "tempting": "One object groups the related fields together.",
+          "why": "Partial still allows loading and error to be defined simultaneously, and every property requires undefined checks."
+        },
+        {
+          "text": "Model state as a discriminated union (idle | loading | ready | error) with a literal status field",
+          "correct": true,
+          "why": "A discriminated union makes invalid combinations unrepresentable and lets @switch / @if narrow directly to invoice or message."
+        },
+        {
+          "text": "Type the state signal as Record<string, unknown> so new UI states never break the interface",
+          "tempting": "Very flexible when requirements change.",
+          "why": "Record<string, unknown> throws away exhaustiveness checking and forces manual property narrowing everywhere."
+        }
+      ],
+      "takeaway": "Replace parallel booleans and nullable fields with a discriminated union so impossible UI states cannot compile."
+    },
+    {
+      "id": "branded-ids",
+      "situation": "Both CustomerId and InvoiceId are type aliases for string. A refund endpoint takes (customerId, invoiceId), someone swapped the two arguments in a new button handler, and staging refunded the wrong record.",
+      "prompt": "How do you stop ID mix-ups at compile time?",
+      "options": [
+        {
+          "text": "Define interface CustomerId extends String {} so TypeScript treats them as distinct nominal classes",
+          "tempting": "Interfaces with distinct names feel nominal.",
+          "why": "TypeScript is structurally typed: empty interfaces extending String have identical shapes and remain mutually assignable.",
+          "trap": true
+        },
+        {
+          "text": "Create branded string types with a unique phantom symbol property and construct them at the API boundary",
+          "correct": true,
+          "why": "A unique brand property breaks structural compatibility between CustomerId and InvoiceId at compile time while emitting plain strings at runtime."
+        },
+        {
+          "text": "Rename the parameters to strCustomerId and strInvoiceId using Hungarian notation",
+          "tempting": "Clear naming helps reviewers spot swaps.",
+          "why": "Parameter names are invisible to the type checker when callers pass variables with different local names."
+        },
+        {
+          "text": "Wrap every ID in a class instance with a private field and convert to/from strings around every JSON call",
+          "tempting": "Classes with private fields are nominally distinct in TypeScript.",
+          "why": "Runtime wrapper objects break strict equality (===), JSON serialization, and Angular track-by identity compared with zero-cost branded strings."
+        }
+      ],
+      "takeaway": "Because TypeScript is structural, use zero-cost branded types whenever two primitives share a type but not a domain meaning."
+    },
+    {
+      "id": "reactive-forms",
+      "situation": "Users click 'Reset' on the billing settings form and immediately click 'Save'. The PATCH request fails with HTTP 400 because seats and currency were sent as null instead of their defaults.",
+      "prompt": "What is the cleanest Angular typing fix?",
+      "options": [
+        {
+          "text": "Add non-null assertions (form.value.seats!) when building the PATCH payload",
+          "tempting": "Silences strictNullChecks in one character.",
+          "why": "The ! operator lies to the compiler — at runtime form.reset() still sets regular controls to null and the 400 error remains.",
+          "trap": true
+        },
+        {
+          "text": "Build the form with NonNullableFormBuilder (or { nonNullable: true }) and read form.getRawValue()",
+          "correct": true,
+          "why": "Non-nullable controls restore their initial values on reset(), and getRawValue() includes disabled fields with exact non-optional types."
+        },
+        {
+          "text": "Switch to UntypedFormGroup so TypeScript stops complaining about null values",
+          "tempting": "Removes the type mismatch errors immediately.",
+          "why": "UntypedFormGroup reverts control values to any, masking the exact null-reset bug instead of fixing it."
+        },
+        {
+          "text": "Keep nullable FormControls and add a global HTTP interceptor that strips every null property from JSON bodies",
+          "tempting": "Prevents null from reaching the server anywhere.",
+          "why": "Silently stripping nulls breaks legitimate nullable fields elsewhere in the API and hides form reset bugs."
+        }
+      ],
+      "takeaway": "Use NonNullableFormBuilder and getRawValue() when form controls have real defaults and must never serialize as null."
+    },
+    {
+      "id": "signals-io",
+      "situation": "You are migrating a shared InvoiceCardComponent from @Input() invoice!: Invoice; to Angular Signal inputs. Every caller must provide an invoice, and the card should never mutate its own input.",
+      "prompt": "Which signal API gives the strongest compile-time guarantee?",
+      "options": [
+        {
+          "text": "readonly invoice = signal<Invoice | null>(null) and let parent components call child.invoice.set(...)",
+          "tempting": "WritableSignal is familiar and flexible.",
+          "why": "A plain signal is not a template-bound input, allows null, and lets the child overwrite parent-owned state.",
+          "trap": true
+        },
+        {
+          "text": "readonly invoice = input<Invoice>() so the component can handle missing values gracefully",
+          "tempting": "Optional input() avoids breaking callers right away.",
+          "why": "input<Invoice>() yields InputSignal<Invoice | undefined>, forcing unnecessary undefined checks when the invoice is actually mandatory."
+        },
+        {
+          "text": "readonly invoice = input.required<Invoice>() paired with readonly paid = output<InvoiceId>()",
+          "correct": true,
+          "why": "input.required<Invoice>() enforces the binding in every parent template under strictTemplates and exposes a read-only InputSignal<Invoice>."
+        },
+        {
+          "text": "readonly invoice = model.required<Invoice>() so Angular keeps parent and child in sync automatically",
+          "tempting": "model() is also a Signal input and supports required.",
+          "why": "model() exposes two-way writable binding when the component should not mutate its input; prefer input.required() plus explicit output()."
+        }
+      ],
+      "takeaway": "Use input.required<T>() for mandatory read-only inputs and output<T>() for explicit events."
+    },
+    {
+      "id": "di-typing",
+      "situation": "Several services inject an optional feature-flag config via @Optional() @Inject('FEATURE_FLAGS') flags: any. When a flag was renamed, three services compiled cleanly and silently evaluated undefined as false.",
+      "prompt": "How do you type this dependency properly in modern Angular?",
+      "options": [
+        {
+          "text": "Keep the string token 'FEATURE_FLAGS' and annotate the constructor parameter as flags?: FeatureFlags",
+          "tempting": "Adds a type annotation without changing providers.",
+          "why": "String tokens are not linked to their value type; a provider can supply the wrong shape while the consumer's annotation silently trusts it.",
+          "trap": true
+        },
+        {
+          "text": "Define new InjectionToken<FeatureFlags>('FEATURE_FLAGS') and consume it with inject(FEATURE_FLAGS, { optional: true })",
+          "correct": true,
+          "why": "InjectionToken<T> ties provider and consumer to the same type, and inject(..., { optional: true }) automatically infers FeatureFlags | null."
+        },
+        {
+          "text": "Make FEATURE_FLAGS a global window property typed via declare global so DI is not needed",
+          "tempting": "Accessible anywhere without injection context rules.",
+          "why": "Global mutable state breaks Angular test isolation, SSR safety, and hierarchical dependency overrides."
+        },
+        {
+          "text": "Call inject(FEATURE_FLAGS) inside each method right before reading a flag so it loads lazily",
+          "tempting": "Avoids storing a field on the service class.",
+          "why": "Calling inject() outside an injection context throws NG0203 at runtime even though TypeScript compiles it."
+        }
+      ],
+      "takeaway": "Pair typed InjectionToken<T> definitions with inject(TOKEN, { optional: true }) inside an injection context."
+    },
+    {
+      "id": "array-indexing",
+      "situation": "A dashboard summary reads invoices[0].currency after filtering by status. When a customer has no overdue invoices, production throws TypeError: Cannot read properties of undefined (reading 'currency').",
+      "prompt": "Which compiler setting and pattern eliminate this class of bug codebase-wide?",
+      "options": [
+        {
+          "text": "Rely on strict: true alone, since strictNullChecks already catches out-of-bounds array indexing",
+          "tempting": "Most teams assume strict: true covers every undefined access.",
+          "why": "Even with strict: true, TypeScript types invoices[0] as Invoice rather than Invoice | undefined unless noUncheckedIndexedAccess is enabled.",
+          "trap": true
+        },
+        {
+          "text": "Enable noUncheckedIndexedAccess: true so indexed reads return T | undefined and must be narrowed",
+          "correct": true,
+          "why": "noUncheckedIndexedAccess turns invoices[0] and record[key] into T | undefined, forcing safe narrowing (const first = invoices[0]; if (first) ...) across the app."
+        },
+        {
+          "text": "Replace invoices[0] with invoices.shift()! so TypeScript knows the element exists",
+          "tempting": "Avoids bracket indexing completely.",
+          "why": "shift() mutates the array and still returns undefined when empty — the ! assertion just hides the crash."
+        },
+        {
+          "text": "Wrap every component method in try/catch and return an empty string on TypeError",
+          "tempting": "Prevents uncaught exceptions in the console.",
+          "why": "Swallowing TypeErrors hides logic bugs and renders blank UI instead of forcing compile-time handling."
+        }
+      ],
+      "takeaway": "Turn on noUncheckedIndexedAccess alongside strict: true so array and dictionary lookups are typed as T | undefined."
+    }
+  ],
+  "summary": {
+    "heading": "A strict Angular TypeScript codebase, in eight decisions",
+    "closing": [
+      "You rolled out strict flags incrementally without fake casts, validated untrusted HttpClient JSON from unknown at the service boundary, modeled UI state as discriminated unions, branded domain IDs, hardened forms with NonNullableFormBuilder, typed component boundaries with input.required() and output(), linked DI providers to consumers with InjectionToken<T> and inject(), and closed the array-indexing hole with noUncheckedIndexedAccess.",
+      "Every trap looked faster up front — manual review, trusting http.get<T>(), extra booleans, empty interfaces, ! assertions, string tokens — and each left a gap where runtime bugs slip past the compiler."
+    ],
+    "takeaways": [
+      "Enable strict: true, noUncheckedIndexedAccess: true, and strictTemplates: true — ratchet per library when migrating legacy workspaces.",
+      "Treat every HttpClient response as unknown until a runtime guard or schema parser validates its shape.",
+      "Model async component state with discriminated unions and assert exhaustiveness with never.",
+      "Use branded primitive types when structurally identical strings or numbers represent distinct domain IDs.",
+      "Prefer NonNullableFormBuilder and getRawValue() so form resets cannot leak unexpected nulls.",
+      "Use input.required<T>(), output<T>(), and typed InjectionToken<T> with inject() to keep component and DI contracts compiler-checked."
+    ]
+  }
+}

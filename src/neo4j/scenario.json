@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Staff engineer, real-time fraud graph",
+  "subtitle": "Eight graph modeling, Cypher, indexing and cluster decisions under real payment traffic.",
+  "theme": "ocean",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the staff engineer owning a Neo4j cluster that scores payments for fraud rings and tracks microservice dependency lineage. The graph holds 12 million accounts, 85 million transfers and 2 million device nodes, with peak ingestion at 1,800 transfers per second.",
+      "Recent incidents include duplicate account nodes after traffic spikes, 12-second p99 read stalls around a mega-merchant hub, nightly purge OOM crashes, and risk alerts occasionally missing transfers written milliseconds earlier."
+    ],
+    "role": {
+      "title": "You are the staff graph engineer",
+      "description": "You set schema modeling standards, review Cypher queries and tune the Neo4j cluster and Python drivers."
+    },
+    "goal": "Keep ingestion idempotent and fast, keep multi-hop fraud queries under 50 ms p99, guarantee read-your-writes across followers and prevent heap exhaustion during maintenance."
+  },
+  "questions": [
+    {
+      "id": "merge-dups",
+      "situation": "After a flash sale, the account count jumped unexpectedly. Multiple :Account nodes share the same id: 'A-4091'. Ingestion runs a single MERGE (a:Account {id: $src})-[:TRANSFERRED {txId: $tx}]->(b:Account {id: $dst}) across 16 parallel workers, and no uniqueness constraint exists on Account.id.",
+      "prompt": "What two changes eliminate the duplicate Account nodes completely?",
+      "options": [
+        {
+          "text": "Create a UNIQUENESS constraint on Account.id and MERGE each node separately before MERGEing the relationship",
+          "correct": true,
+          "why": "Single-pattern MERGE duplicates nodes whenever the relationship is missing, and without a UNIQUENESS constraint concurrent workers race without an index-entry lock. You need both."
+        },
+        {
+          "text": "Keep the single MERGE pattern and reduce ingestion concurrency to two workers",
+          "tempting": "Fewer workers lowers race conditions quickly.",
+          "why": "Even a single worker creates duplicate nodes with a single-pattern MERGE whenever two existing accounts exchange a brand-new transfer.",
+          "trap": true
+        },
+        {
+          "text": "Switch MERGE to CREATE and run a nightly deduplication job to merge matching Account IDs",
+          "tempting": "CREATE is faster on the hot write path.",
+          "why": "Every transfer would mint fresh Account nodes, fragmenting fraud rings all day and turning every fraud query into broken partial paths."
+        },
+        {
+          "text": "Add a plain RANGE index on Account.id so MERGE finds existing nodes faster",
+          "tempting": "Faster lookups might outrun the race.",
+          "why": "A plain RANGE index does not enforce uniqueness or take exclusive creation locks, and it still does not fix single-pattern MERGE semantics."
+        }
+      ],
+      "takeaway": "Always MERGE nodes separately before relationships, and back MERGE keys with a UNIQUENESS or NODE KEY constraint."
+    },
+    {
+      "id": "supernode",
+      "situation": "A 2-hop fraud query MATCH (a:Account {id: $id})-[:PAID*1..2]-(peer:Account) runs in 6 ms for normal users, but takes 12 seconds whenever an account paid a major payment aggregator node (:Merchant {id: 'STRIPE_HUB'}) that has 6 million incoming :PAID edges.",
+      "prompt": "How do you redesign the model and query to tame this supernode?",
+      "options": [
+        {
+          "text": "Add a RANGE index on the :PAID relationship's timestamp property and keep the 6M edges on one node",
+          "tempting": "Indexing the relationship feels like a zero-refactor fix.",
+          "why": "Cypher cannot avoid expanding a dense hub in an undirected pattern just by adding a relationship index; the supernode degree itself still explodes intermediate paths.",
+          "trap": true
+        },
+        {
+          "text": "Exclude aggregator hubs from shared-peer hops and split high-volume merchant edges into date-bucketed intermediate nodes or typed time relationships",
+          "correct": true,
+          "why": "Payment aggregators are weak fraud signals anyway, and bucketing dense hubs by day or relationship type reduces local traversal degree from millions to a few thousand."
+        },
+        {
+          "text": "Double the JVM heap size so the 6 million relationships fit into memory during traversal",
+          "tempting": "More RAM hides slow traversals.",
+          "why": "More heap does not stop a 2-hop query from enumerating millions of unrelated customers and burning CPU on every request."
+        },
+        {
+          "text": "Convert every :PAID relationship into a JSON array property stored directly on the :Account node",
+          "tempting": "Arrays avoid touching the hub node entirely.",
+          "why": "Flattening edges into arrays destroys index-free adjacency and forces full scans when searching who paid a merchant."
+        }
+      ],
+      "takeaway": "Supernodes break O(degree) traversal; prune low-signal hubs and fan out dense nodes by time bucket or specific relationship type."
+    },
+    {
+      "id": "cartesian",
+      "situation": "An analyst ships a query that checks whether an account and a flagged device share a common IP: MATCH (a:Account {risk: 'HIGH'}), (d:Device {flagged: true}) MATCH (a)-[:LOGGED_IN]->(ip:IP)<-[:USED_ON]-(d) RETURN a.id, d.id. Latency spikes to 45 seconds and CPU pegs at 100%.",
+      "prompt": "PROFILE shows a massive CartesianProduct at the top of the plan. How do you fix it?",
+      "options": [
+        {
+          "text": "Combine the disconnected patterns into a single connected MATCH starting from the more selective indexed side",
+          "correct": true,
+          "why": "Connecting (d:Device {flagged: true})-[:USED_ON]->(ip:IP)<-[:LOGGED_IN]-(a:Account) eliminates the CartesianProduct so the planner walks only real paths from the smaller flagged-device set."
+        },
+        {
+          "text": "Add LIMIT 100 at the end of the RETURN clause so Neo4j stops scanning early",
+          "tempting": "LIMIT caps the output rows.",
+          "why": "If few pairs actually match the second MATCH, Neo4j still evaluates most of the Cartesian product before finding 100 matching rows.",
+          "trap": true
+        },
+        {
+          "text": "Insert a WITH a, d clause between the two MATCH clauses to materialize them first",
+          "tempting": "WITH breaks a query into cleaner stages.",
+          "why": "A bare WITH a, d preserves the exact same cross-product of all high-risk accounts times all flagged devices."
+        },
+        {
+          "text": "Run EXPLAIN instead of PROFILE in production so db hits are not counted",
+          "tempting": "Profiling adds overhead.",
+          "why": "EXPLAIN does not execute the query at all, and removing PROFILE does not eliminate the CartesianProduct in the query plan."
+        }
+      ],
+      "takeaway": "Keep patterns connected in MATCH so the planner traverses real edges instead of multiplying disconnected node sets."
+    },
+    {
+      "id": "text-search",
+      "situation": "Fraud analysts search accounts by email domain using WHERE a.email CONTAINS '@disposable.io'. You already created a RANGE index on Account(email), yet PROFILE still reports NodeByLabelScan across all 12 million Account nodes.",
+      "prompt": "Why is the RANGE index ignored, and which index fixes CONTAINS lookups?",
+      "options": [
+        {
+          "text": "RANGE indexes support exact, range and STARTS WITH lookups, not CONTAINS; create a TEXT index on Account(email)",
+          "correct": true,
+          "why": "B-tree RANGE indexes cannot seek arbitrary substrings. Neo4j's TEXT index is built specifically for CONTAINS and ENDS WITH predicates on strings."
+        },
+        {
+          "text": "Rebuild the RANGE index with a COMPOSITE key on (email, id) so the planner picks it",
+          "tempting": "Composite indexes cover more queries.",
+          "why": "A composite RANGE index still uses prefix ordering and cannot answer a mid-string CONTAINS predicate.",
+          "trap": true
+        },
+        {
+          "text": "Drop the RANGE index because Neo4j refuses to use an index when a label has over 10M nodes",
+          "tempting": "Large labels might have a planner threshold.",
+          "why": "Large labels are where indexes help most; the planner skipped the RANGE index solely because CONTAINS is incompatible with it."
+        },
+        {
+          "text": "Store emails in uppercase and wrap the predicate in toUpper(a.email) CONTAINS '@DISPOSABLE.IO'",
+          "tempting": "Normalizing case might unlock the index.",
+          "why": "Wrapping a property in a function like toUpper() disables index seeks unless the data is normalized at write time, and CONTAINS still needs a TEXT index."
+        }
+      ],
+      "takeaway": "Match the index type to the predicate: RANGE for equality/range/prefix, TEXT for CONTAINS/ENDS WITH, and VECTOR for embeddings."
+    },
+    {
+      "id": "causal-read",
+      "situation": "Your checkout service writes a new :Alert node inside execute_write(), then 5 ms later another endpoint calls execute_read() on the 3-node Neo4j cluster to decide whether to block the payout. Roughly 8% of payouts slip through because the read returns no alert.",
+      "prompt": "How do you guarantee read-your-writes without routing all reads to the leader?",
+      "options": [
+        {
+          "text": "Capture the causal bookmark from the write session and pass it via BookmarkManager to the subsequent execute_read() session",
+          "correct": true,
+          "why": "Bookmarks instruct whichever follower handles the read to wait until that specific transaction ID is applied from Raft, guaranteeing causal consistency while preserving follower read scaling."
+        },
+        {
+          "text": "Add time.sleep(0.1) in Python between the write and read calls",
+          "tempting": "100 ms usually beats Raft lag.",
+          "why": "Fixed sleeps add unnecessary latency on every request and still fail silently whenever GC pauses or network jitter push replication lag past 100 ms.",
+          "trap": true
+        },
+        {
+          "text": "Switch the driver URI from neo4j:// to bolt:// pointing directly at the leader's IP",
+          "tempting": "Reading from the leader is always fresh.",
+          "why": "Pinning to one host removes failover during leader elections and overloads the leader with read traffic."
+        },
+        {
+          "text": "Change the read query to run inside execute_write() so it acquires locks first",
+          "tempting": "Write transactions always hit the leader.",
+          "why": "Sending read-only fraud checks to the leader defeats horizontal read scaling across followers."
+        }
+      ],
+      "takeaway": "Use causal bookmarks (BookmarkManager) to get read-your-writes on cluster followers without overloading the leader."
+    },
+    {
+      "id": "bulk-purge",
+      "situation": "A nightly retention job runs MATCH (e:RawEvent) WHERE e.createdAt < $cutoff DETACH DELETE e to clear 800,000 old events. Last night it crashed halfway with MemoryPoolOutOfMemoryError and rolled back the whole delete.",
+      "prompt": "How do you rewrite the deletion so it finishes predictably inside bounded heap?",
+      "options": [
+        {
+          "text": "Wrap the delete in CALL (e) { DETACH DELETE e } IN TRANSACTIONS OF 5000 ROWS using an auto-commit query",
+          "correct": true,
+          "why": "Subquery transactions commit every 5,000 rows, keeping transaction state and lock memory flat instead of buffering all 800,000 deletions in JVM heap."
+        },
+        {
+          "text": "Add WITH e ORDER BY e.createdAt before DETACH DELETE e so deletions happen in disk order",
+          "tempting": "Ordered deletes seem gentler on I/O.",
+          "why": "ORDER BY adds an Eager sort across all 800,000 rows in memory and still commits everything in one giant transaction.",
+          "trap": true
+        },
+        {
+          "text": "Use DELETE e instead of DETACH DELETE e to save memory",
+          "tempting": "Skipping relationship removal looks lighter.",
+          "why": "DELETE fails with a constraint violation on any node that still has relationships, and it still buffers all rows in a single transaction."
+        },
+        {
+          "text": "Shrink the page cache to 512 MB and give all remaining RAM to the JVM heap",
+          "tempting": "More heap delays OOM errors.",
+          "why": "Starving the page cache destroys read throughput across the cluster and still fails whenever retention backlogs grow larger."
+        }
+      ],
+      "takeaway": "Never delete or backfill hundreds of thousands of nodes in one transaction; batch commits with CALL ... IN TRANSACTIONS."
+    },
+    {
+      "id": "batch-ingest",
+      "situation": "An ETL job loads 100,000 daily merchant updates from Kafka. It loops in Python and executes one session.execute_write() per record. Each load takes 11 minutes and saturates the driver's connection pool.",
+      "prompt": "What is the standard Neo4j ingestion pattern to bring this down to a few seconds?",
+      "options": [
+        {
+          "text": "Group records into chunks of ~1,000 maps and pass each chunk as $rows into a single parameterized UNWIND $rows AS row MERGE query",
+          "correct": true,
+          "why": "UNWIND amortizes Bolt network round trips, Raft commits and query plan lookups across 1,000 rows per transaction while keeping each commit small enough to stay heap-safe."
+        },
+        {
+          "text": "Spawn 200 Python threads, each creating its own GraphDatabase.driver instance to write in parallel",
+          "tempting": "More parallelism seems like the fastest route.",
+          "why": "A driver should be a single long-lived instance per app; 200 drivers thrash sockets, routing tables and lock contention on the leader.",
+          "trap": true
+        },
+        {
+          "text": "Concatenate all 100,000 rows into one giant Cypher string with 100,000 MERGE clauses",
+          "tempting": "One network call sounds optimal.",
+          "why": "A 100,000-clause literal query explodes parser time, blows up the query plan cache and triggers heap OOM."
+        },
+        {
+          "text": "Disable all constraints before the load and re-enable them after the loop finishes",
+          "tempting": "Constraints add write overhead.",
+          "why": "Dropping constraints removes the backing indexes that MERGE depends on, turning every single MERGE into a full label scan."
+        }
+      ],
+      "takeaway": "Batch writes with parameterized UNWIND $rows in chunks of ~500-5,000 rows over one shared driver instance."
+    },
+    {
+      "id": "graphrag",
+      "situation": "Compliance investigators ask natural-language questions like 'Which payment services were impacted by recent webhook timeout incidents?' Incident descriptions are unstructured text, while service dependencies live as (:Incident)-[:AFFECTED]->(:Service)-[:DEPENDS_ON*1..3]->(:Service) edges.",
+      "prompt": "How do you architect retrieval inside Neo4j?",
+      "options": [
+        {
+          "text": "Query a VECTOR index on Incident.embedding with db.index.vector.queryNodes for top-k seed incidents, then traverse [:AFFECTED] and [:DEPENDS_ON*1..3] in the same Cypher query",
+          "correct": true,
+          "why": "GraphRAG pairs semantic vector recall for unstructured text with exact multi-hop graph traversal for structural lineage in a single consistent query."
+        },
+        {
+          "text": "Embed every service's entire dependency tree into a single text blob and search only with a VECTOR index",
+          "tempting": "Pure vector search needs no graph traversal.",
+          "why": "Flattened text blobs go stale whenever a dependency changes and cannot reliably answer exact multi-hop upstream or downstream impact questions.",
+          "trap": true
+        },
+        {
+          "text": "Run WHERE i.summary CONTAINS $question across all incidents and expand dependencies from every match",
+          "tempting": "Keyword search avoids maintaining embeddings.",
+          "why": "Exact substring matching misses paraphrases like 'callback latency' vs 'webhook timeout' and lacks relevance ranking."
+        },
+        {
+          "text": "Export the entire dependency graph into the LLM prompt on every question so the model traces hops itself",
+          "tempting": "Large context windows fit lots of JSON.",
+          "why": "Sending millions of edges exceeds token limits, inflates latency and cost, and degrades reasoning accuracy compared to exact graph retrieval."
+        }
+      ],
+      "takeaway": "Combine VECTOR index seed retrieval with multi-hop Cypher traversal to ground LLM answers in live graph topology."
+    }
+  ],
+  "summary": {
+    "heading": "A fraud graph that survives real traffic, in eight decisions",
+    "closing": [
+      "You prevented duplicate nodes with separated MERGE clauses and UNIQUENESS constraints, tamed supernodes by bucketing dense hubs, removed Cartesian products by connecting MATCH patterns, matched TEXT indexes to CONTAINS queries, guaranteed read-your-writes with causal bookmarks, bounded purge memory with CALL IN TRANSACTIONS, sped up ETL with UNWIND batches and combined VECTOR search with graph traversal for GraphRAG.",
+      "Every trap looked like a quick shortcut—fewer workers, LIMIT on a Cartesian product, fixed sleeps, bigger heap, more driver instances—and every one would have failed under real cluster traffic."
+    ],
+    "takeaways": [
+      "MERGE nodes separately before MERGEing relationships, and back every MERGE key with a UNIQUENESS or NODE KEY constraint.",
+      "Keep patterns connected in MATCH and always verify new queries with PROFILE db hits.",
+      "Pick the right index for the predicate: RANGE for exact/prefix/range, TEXT for CONTAINS/ENDS WITH, VECTOR for similarity.",
+      "Tame supernodes by bucketing dense hubs by time or splitting relationship types.",
+      "Use one long-lived neo4j:// driver, execute_read/execute_write, and BookmarkManager for causal consistency.",
+      "Batch bulk writes with UNWIND $rows and batch bulk deletes with CALL ... IN TRANSACTIONS."
+    ]
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "name": "Fixed Income and Structured Finance for Engineers",
+  "slug": "fixed-income-structured-finance",
+  "sub": "Fixed income pricing, interest-rate risk, and structured finance engineering from first principles: bond anatomy and clean vs dirty pricing, day-count conventions and business-day rolls, yield to maturity, zero-curve bootstrapping, duration, DV01, convexity and key rate durations, Z-spread vs OAS, securitization SPVs, tranching and CLO waterfalls with OC/IC triggers, MBS prepayment risk and negative convexity, and exact deterministic valuation. Twelve concepts, a ten-step worked walkthrough with representative outputs, a valuation-and-waterfall sequence trace, an eight-decision scenario quiz, twenty quiz questions, and ten production failure cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#7F1D3A; --on-accent:#FFFFFF; --tint:#F9E3EA; --tag:#61132A;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#EB7E9E; --on-accent:#2B0511; --tint:#3A1320; --tag:#F2A4BB;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts from bond cashflow schedules to structured credit waterfalls: clean vs dirty prices, day-count conventions, yield to maturity, zero-curve bootstrapping, duration and DV01, convexity and key rate durations, Z-spread vs OAS, SPVs and securitization, tranching and coverage tests, MBS prepayment and negative convexity, exact decimal arithmetic, and immutable valuation snapshots.",
+    "build": "Walk through ten progressive modules of a fixed-income pricing and waterfall engine and predict each result before revealing the representative output: day-count schedules, accrued interest, YTM root-finding, zero-curve bootstrapping, duration and convexity, key rate durations, Z-spread vs callable OAS, MBS PSA prepayments, CLO waterfall triggers, and deterministic penny-reconciled snapshots.",
+    "quiz": "Twenty questions spanning bond math, day-count conventions, curve construction, rate sensitivity, option-adjusted spreads, securitization waterfalls, prepayment risk, and valuation system invariants. Pick an answer to see why.",
+    "debug": "Ten production failures from real-world fixed-income platforms: clean/dirty invoice mismatches, 30/360 vs ACT/ACT accrual bugs, non-converging YTM solvers, negative forward rates from bad curve interpolation, unhedged steepener exposure, Z-spread mispricing on callable bonds, MBS duration drift, broken CLO OC waterfall cures, IEEE 754 float drift, and non-deterministic curve reads."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Engineering analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk through the engine",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug the failures",
+  "verdicts": [
+    "Ready to build, review, and debug fixed-income and structured finance engines.",
+    "Solid grasp of the mechanics. Review the concepts behind the questions you missed.",
+    "Revisit Learn and the Build walkthrough, then try the quiz again."
+  ],
+  "ranks": [
+    "Principal quant engineer",
+    "Senior fixed-income engineer",
+    "Fixed-income developer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "End-to-end lifecycle of an end-of-day valuation and CLO quarterly payment date: freezing an immutable market snapshot, bootstrapping the zero curve, computing dirty prices and key rate durations, evaluating collateral OC/IC tests, diverting interest on breach, and settling exact tranche payouts. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural and quantitative decisions as lead engineer for a fixed-income pricing and structured-credit platform: arithmetic precision, curve snapshotting, day-count calendars, spread choice on callables, curve-twist hedging, MBS convexity, waterfall diversion order, and reconciliation. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "ICMA Rule Book (Secondary Markets & Accrued Interest)",
+      "url": "https://www.icmagroup.org/market-practice-and-regulatory-policy/secondary-markets/icma-rule-book/",
+      "note": "ACT/ACT ICMA day-count and settlement conventions"
+    },
+    {
+      "label": "U.S. Treasury Yield Curve Methodology",
+      "url": "https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics/treasury-yield-curve-methodology",
+      "note": "par yields, interpolation, and benchmark rates"
+    },
+    {
+      "label": "QuantLib Documentation",
+      "url": "https://www.quantlib.org/docs.shtml",
+      "note": "open-source fixed-income schedules, curves, and pricing engines"
+    },
+    {
+      "label": "SIFMA US Mortgage-Backed Securities Resources",
+      "url": "https://www.sifma.org/resources/research/us-mortgage-backed-securities-statistics/",
+      "note": "PSA prepayment standards and MBS market conventions"
+    }
+  ]
+}

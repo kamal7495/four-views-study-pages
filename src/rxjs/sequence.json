@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One live search through RxJS, NgRx and Signals",
+  "subtitle": "A user keystroke travels from an Angular view into the NgRx action bus, updates immutable state, triggers switchMap cancellation and retry backoff inside an Effect, writes normalized Entity state and renders through a memoized selector and toSignal.",
+  "theme": "slate",
+  "zones": [
+    { "id": "ui", "name": "UI & Event Bus" },
+    { "id": "state-io", "name": "NgRx Store & API" }
+  ],
+  "participants": [
+    { "id": "comp", "name": "OrderDeskView", "role": "template, Signal UI", "kind": "browser", "zone": "ui" },
+    { "id": "actions", "name": "Actions bus", "role": "typed event stream", "kind": "app", "zone": "ui" },
+    { "id": "reducer", "name": "Reducer & Store", "role": "pure Entity state", "kind": "app", "zone": "state-io" },
+    { "id": "effect", "name": "OrdersEffects", "role": "switchMap, catchError", "kind": "service", "zone": "state-io" },
+    { "id": "api", "name": "Orders API", "role": "HTTP backend", "kind": "server", "zone": "state-io" }
+  ],
+  "channels": [
+    { "id": "action", "name": "Action", "color": "blue" },
+    { "id": "http", "name": "Async I/O", "color": "amber" },
+    { "id": "state", "name": "State / Signal", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "comp", "to": "actions", "channel": "action",
+      "payload": "searchChanged('inv')",
+      "title": "The view dispatches a typed event action",
+      "wire": "store.dispatch(OrdersPageActions.searchChanged({ query: 'inv' }));",
+      "why": "Components describe what happened rather than mutating state directly. Using event-named actions from createActionGroup keeps multiple consumers decoupled."
+    },
+    {
+      "from": "actions", "to": "reducer", "channel": "action",
+      "payload": "loading = true, query",
+      "title": "The pure reducer creates the next immutable state snapshot",
+      "wire": "on(OrdersPageActions.searchChanged, (state, { query }) => ({\n  ...state, query, loading: true, error: null\n}))",
+      "why": "Reducers run synchronously before Effects emit results. Returning a fresh object reference without mutating the old state lets OnPush views and selectors detect the change."
+    },
+    {
+      "from": "actions", "to": "effect", "channel": "action",
+      "payload": "ofType(searchChanged)",
+      "title": "The Effect debounces and flattens with switchMap",
+      "wire": "actions$.pipe(\n  ofType(OrdersPageActions.searchChanged),\n  debounceTime(250),\n  switchMap(({ query }) => api.search(query).pipe(...))\n)",
+      "why": "Using ((higher-order mapping)) with switchMap ensures that if the user types 'inv-9' while 'inv' is still in flight, RxJS unsubscribes from the earlier HTTP Observable and aborts the stale request.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does live search use switchMap instead of mergeMap here?",
+        "options": [
+          { "text": "switchMap cancels the stale in-flight request so an older response cannot overwrite newer results", "correct": true, "why": "Right. With mergeMap, a slow first response can arrive after a fast second response and show stale rows." },
+          { "text": "mergeMap cannot emit more than one HTTP response per subscription", "why": "mergeMap runs all inner Observables concurrently and emits every response in arrival order." },
+          { "text": "switchMap queues every keystroke in strict FIFO order until each finishes", "why": "FIFO queuing is concatMap; switchMap cancels the previous inner Observable immediately." }
+        ]
+      }
+    },
+    {
+      "from": "effect", "to": "api", "channel": "http",
+      "payload": "GET /orders?q=inv-9",
+      "title": "The cancelled request aborts and only the latest query runs",
+      "wire": "ABORT  GET /api/orders?q=inv\nSEND   GET /api/orders?q=inv-9",
+      "why": "Angular's HttpClient hooks Observable teardown into XHR/fetch abort, so unsubscribing genuinely cancels the in-flight network request instead of merely ignoring its callback."
+    },
+    {
+      "from": "api", "to": "effect", "channel": "http",
+      "payload": "503 -> retry -> 200",
+      "title": "Transient failure retries with backoff; inner catchError protects the Effect",
+      "wire": "api.search(query).pipe(\n  retry({ count: 2, delay: (_, n) => timer(200 * 2 ** (n - 1)) }),\n  map((orders) => OrdersApiActions.searchSucceeded({ orders })),\n  catchError((err) => of(OrdersApiActions.searchFailed({ error: err.message })))\n)",
+      "why": "Putting retry and catchError inside the inner switchMap pipe means even if all retries fail, the Effect emits a failure action instead of erroring and terminating the outer actions$ subscription.",
+      "check": {
+        "type": "choice",
+        "prompt": "What breaks if catchError is moved outside switchMap onto the outer actions$ pipe?",
+        "options": [
+          { "text": "After the first error, the outer Effect completes and ignores all future searchChanged actions", "correct": true, "why": "Right. An error reaching the outer pipe terminates the source subscription, so the Effect silently dies until reload." },
+          { "text": "TypeScript rejects the code because catchError is invalid on Actions", "why": "It compiles cleanly—that is why misplaced catchError is a classic production bug." },
+          { "text": "The reducer automatically retries the failed HTTP call", "why": "Reducers are pure synchronous functions and never perform or retry I/O." }
+        ]
+      }
+    },
+    {
+      "from": "effect", "to": "actions", "channel": "action",
+      "payload": "searchSucceeded(list)",
+      "title": "The Effect dispatches the result action onto the bus",
+      "wire": "OrdersApiActions.searchSucceeded({ orders: [{ id: 'o-42', total: 120 }] })",
+      "why": "Effects never mutate the store directly. They translate asynchronous side-effect outcomes back into plain, serializable actions that flow through the same reducer pipeline."
+    },
+    {
+      "from": "actions", "to": "reducer", "channel": "state",
+      "payload": "adapter.setAll(list)",
+      "title": "NgRx Entity writes normalized ids and dictionary entries",
+      "wire": "on(OrdersApiActions.searchSucceeded, (state, { orders }) =>\n  ordersAdapter.setAll(orders, { ...state, loading: false })\n)",
+      "why": "NgRx Entity stores an ordered ids array alongside an O(1) entities dictionary, keeping updates fast and eliminating duplicate record copies across feature slices."
+    },
+    {
+      "from": "reducer", "to": "comp", "channel": "state",
+      "payload": "selector -> toSignal",
+      "title": "A memoized selector projects data into a component Signal",
+      "wire": "readonly orders = toSignal(store.select(selectVisibleOrders), { initialValue: [] });",
+      "why": "A ((memoized selector)) recomputes only when its input references change, and ((toSignal)) subscribes automatically and tears down on component destroy with zero manual subscriptions.",
+      "check": {
+        "type": "choice",
+        "prompt": "An unrelated Auth action updates the root store. What does selectVisibleOrders do?",
+        "options": [
+          { "text": "Returns its cached array reference without re-running the projector", "correct": true, "why": "Right. Input selectors return unchanged references, so memoization short-circuits and OnPush views skip work." },
+          { "text": "Re-sorts the entire orders list on every root store action", "why": "Only unmemoized projections re-run on unrelated state changes." },
+          { "text": "Unsubscribes toSignal until the next searchChanged action arrives", "why": "The selector stays subscribed and simply avoids redundant recomputation." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "higher-order mapping", "definition": "Operators (switchMap, mergeMap, concatMap, exhaustMap) that map each outer emission to an inner Observable and flatten its values under a chosen concurrency policy." },
+    { "term": "memoized selector", "definition": "A pure derived-state function created with createSelector that caches its last result and skips recomputation when input arguments remain reference-equal." },
+    { "term": "toSignal", "definition": "An Angular RxJS interop function that subscribes to an Observable inside an injection context, exposes its latest value as a read-only Signal, and unsubscribes automatically on destroy." }
+  ],
+  "closing": [
+    "Unidirectional data flow separates event capture (Actions), synchronous state transitions (Reducers), async orchestration (Effects) and derived views (Selectors and Signals). Each boundary has one job and can be tested in isolation.",
+    "Choosing the right flattening operator, keeping catchError on the inner Observable, normalizing with Entity and bridging cleanly to Signals prevents the four most common reactive bugs: race conditions, silent stream death, stale copies and memory leaks."
+  ]
+}

@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Lead engineer, real-time trading blotter",
+  "subtitle": "Eight architecture decisions scaling a GraphQL, Apollo Client and AG Grid desk platform.",
+  "theme": "lavender",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You lead the engineering team rebuilding an institutional equity order blotter serving 600 traders. The legacy app polls six REST endpoints and dumps 50,000 rows into a plain React table, causing five-second freezes whenever markets open.",
+      "You are migrating the stack to a GraphQL API over Postgres, Apollo Client in React with TypeScript, and AG Grid for the order blotter. Traffic peaks at 150 live price/fill updates per second per trader."
+    ],
+    "role": {
+      "title": "You are the staff full-stack lead",
+      "description": "You set the GraphQL schema rules, server performance guards, Apollo caching strategy and AG Grid rendering architecture."
+    },
+    "goal": "Deliver sub-second initial loads, zero N+1 database meltdowns, type-safe schema evolution and silky 60 fps scrolling under live market ticks."
+  },
+  "questions": [
+    {
+      "id": "schema-nullability",
+      "situation": "You are designing the Order type. Every order always has an id and symbol in Postgres, while liveRiskScore comes from a separate microservice that occasionally times out. A teammate suggests marking every field non-null (!) for cleaner TypeScript.",
+      "prompt": "How should you model nullability on Order and its mutation errors?",
+      "options": [
+        {
+          "text": "Mark every field on Order as non-null (!) so TypeScript never needs null checks",
+          "tempting": "Eliminating optional chaining in React feels ergonomic.",
+          "why": "In GraphQL, an error in a non-null field bubbles up and nulls out the enclosing Order—or the entire orders list if items are non-null—turning one flaky risk timeout into a blank blotter.",
+          "trap": true
+        },
+        {
+          "text": "Make core DB fields non-null, keep external liveRiskScore nullable, and model expected mutation errors as union payloads",
+          "correct": true,
+          "why": "Keeping remote or failure-prone fields nullable confines failures to a single cell while the rest of the blotter renders, and typed union results let the UI handle domain errors cleanly."
+        },
+        {
+          "text": "Make every field including id nullable and return all errors as HTTP 500 responses",
+          "tempting": "Uniform nullability avoids ever having to debate each field.",
+          "why": "Nullable IDs break cache normalization guarantees, and HTTP 500s prevent GraphQL partial-data responses from reaching the client."
+        },
+        {
+          "text": "Put liveRiskScore in a JSON string scalar so resolver errors never trigger GraphQL null bubbling",
+          "tempting": "An opaque string bypasses GraphQL's type system.",
+          "why": "Opaque JSON blobs forfeit GraphQL validation, field selection, deprecation tracking and generated TypeScript types."
+        }
+      ],
+      "takeaway": "Keep failure-prone fields nullable to contain GraphQL error bubbling, and use typed union payloads for domain mutation errors."
+    },
+    {
+      "id": "n-plus-one",
+      "situation": "Load testing shows a single blotter query for 100 orders executes 101 SQL queries: 1 for orders and 100 separate SELECT statements in the Order.desk resolver. Someone suggests caching a single DataLoader in a module-level constant.",
+      "prompt": "How do you eliminate the N+1 queries safely?",
+      "options": [
+        {
+          "text": "Create a single module-level deskLoader singleton so batches and caches are shared across all users",
+          "tempting": "A global singleton looks like a free cross-request cache.",
+          "why": "DataLoader caches keys indefinitely in memory with no TTL or auth check; a module-level instance leaks private data across users, serves stale rows forever and leaks memory.",
+          "trap": true
+        },
+        {
+          "text": "Instantiate fresh DataLoaders inside the GraphQL context factory for every incoming request",
+          "correct": true,
+          "why": "Per-request DataLoaders collapse 100 resolver calls in one request into a single batched SQL query (WHERE id = ANY($1)) while keeping memoization strictly scoped to that request and caller."
+        },
+        {
+          "text": "Write a custom SQL JOIN in the root orders resolver that always joins every possible child table",
+          "tempting": "One giant SQL query seems simple.",
+          "why": "Always joining every relation wastes database work when clients do not select those fields and couples root resolvers tightly to nested schema structure."
+        },
+        {
+          "text": "Limit the blotter page size to 10 rows so 11 SQL queries are fast enough",
+          "tempting": "Smaller pages shrink the multiplier without changing resolver code.",
+          "why": "Reducing page size only masks the N+1 bug; deeper nested fields still explode query counts and traders need 100-row blocks."
+        }
+      ],
+      "takeaway": "Always create DataLoader instances per request in GraphQL context to batch N+1 lookups without cross-request cache leaks."
+    },
+    {
+      "id": "pagination",
+      "situation": "Traders scroll through live orders while dozens of new fills arrive each second. The first prototype used offset pagination (limit, offset), and traders complain that orders appear twice or vanish when loading the next page.",
+      "prompt": "Which GraphQL pagination pattern should you standardize on?",
+      "options": [
+        {
+          "text": "Keep offset pagination and increase page size from 50 to 2,000 rows",
+          "tempting": "Larger pages mean fewer page boundaries.",
+          "why": "Offset drift still duplicates or skips rows whenever inserts shift row positions, and 2,000-row JSON payloads bloat network transfer and parsing.",
+          "trap": true
+        },
+        {
+          "text": "Adopt Relay Cursor Connections (first/after, edges, node, cursor, pageInfo) backed by stable keyset SQL",
+          "correct": true,
+          "why": "Opaque cursors anchored on a deterministic sort key (plus tie-breaker ID) prevent skipped or duplicate rows under concurrent inserts and avoid slow OFFSET scans in Postgres."
+        },
+        {
+          "text": "Fetch all matching order IDs once in a single query, then page through them in the browser",
+          "tempting": "A snapshot of IDs will not drift while scrolling.",
+          "why": "Fetching 400,000 IDs on every sort or filter change saturates memory and network bandwidth and goes stale immediately."
+        },
+        {
+          "text": "Sort by RANDOM() on offset queries so missing rows are evenly distributed",
+          "tempting": "No single trader always misses the top order.",
+          "why": "Non-deterministic ordering breaks pagination completely and makes every page overlap unpredictably."
+        }
+      ],
+      "takeaway": "Use Relay Cursor Connections with deterministic keyset SQL for stable, index-friendly pagination over live datasets."
+    },
+    {
+      "id": "schema-governance",
+      "situation": "An internal analytics script accidentally sent a 9-level recursive query (desk { orders { desk { orders ... } } }) that exhausted server memory. Meanwhile, another team wants to rename Order.px to Order.limitPrice without breaking mobile clients.",
+      "prompt": "How do you protect the server and evolve the field safely?",
+      "options": [
+        {
+          "text": "Expose a new /graphql/v2 endpoint for the renamed field and rely on HTTP timeouts to kill deep queries",
+          "tempting": "URL versioning is familiar from REST.",
+          "why": "HTTP timeouts only fire after the server has already burned CPU and RAM, and parallel /v2 GraphQL graphs double schema maintenance.",
+          "trap": true
+        },
+        {
+          "text": "Add limitPrice beside @deprecated px, and enforce static query depth and complexity limits before execution",
+          "correct": true,
+          "why": "GraphQL evolves additively using @deprecated with field usage telemetry, while static depth and cost analysis rejects abusive queries during validation before resolvers run."
+        },
+        {
+          "text": "Disable introspection in production and rename px directly to limitPrice on a weekend release",
+          "tempting": "Hiding introspection feels like security.",
+          "why": "Disabling introspection does not stop known recursive queries from crashing the server, and renaming a field in place breaks every un-updated client."
+        },
+        {
+          "text": "Rate-limit every IP to 10 requests per minute so deep queries cannot happen often",
+          "tempting": "Rate limits cap request frequency.",
+          "why": "A single malicious or buggy exponential query can OOM a Node process in one request regardless of requests-per-minute limits."
+        }
+      ],
+      "takeaway": "Evolve GraphQL schemas additively with @deprecated, and block expensive graphs at validation time using depth and cost limits."
+    },
+    {
+      "id": "apollo-cache",
+      "situation": "You add a PositionSummary type that has no global id field—instead it is uniquely identified by accountId and symbol. After fetching two accounts' AAPL positions, Apollo silently overwrites one with the other, and creating a new Order does not show up in the cached blotter until reload.",
+      "prompt": "How do you configure Apollo InMemoryCache to fix both issues?",
+      "options": [
+        {
+          "text": "Switch every query in the app to fetchPolicy: 'no-cache' so Apollo never caches anything",
+          "tempting": "Bypassing the cache immediately stops cache bugs.",
+          "why": "Disabling the cache throws away cross-component consistency, instant navigation and optimistic UI, turning every view transition into a network waterfall.",
+          "trap": true
+        },
+        {
+          "text": "Define keyFields: ['accountId', 'symbol'] in typePolicies and update the orders list in the mutation update callback with cache.modify",
+          "correct": true,
+          "why": "Composite keyFields give PositionSummary a unique normalized cache ID, and cache.modify (or evict) inserts newly created order references into cached list queries immediately."
+        },
+        {
+          "text": "Call client.resetStore() after every mutation so the entire browser refetches from scratch",
+          "tempting": "Resetting the whole store guarantees fresh data.",
+          "why": "resetStore clears every cached entity and refetches every active query on screen, causing visible flicker and unnecessary load on Postgres."
+        },
+        {
+          "text": "Pass errorPolicy: 'ignore' on ApolloClient so cache merge warnings are suppressed",
+          "tempting": "Clean consoles look healthy.",
+          "why": "errorPolicy controls GraphQL execution errors, not cache normalization keys or missing list insertions."
+        }
+      ],
+      "takeaway": "Declare explicit keyFields for non-id entities and use cache.modify or cache.evict to keep list queries in sync after mutations."
+    },
+    {
+      "id": "codegen",
+      "situation": "Three engineers hand-write TypeScript interfaces for GraphQL responses and AG Grid ColDef<OrderRow> fields. Twice this month a schema change passed PR review and rendered blank cells in production because the hand-written interface drifted.",
+      "prompt": "How do you guarantee end-to-end type safety from SDL to AG Grid columns?",
+      "options": [
+        {
+          "text": "Run GraphQL Code Generator (client preset) against the schema in CI and derive AG Grid row types from the generated fragment types",
+          "correct": true,
+          "why": "Generated TypedDocumentNode operations and fragment types ensure every query variable, Apollo hook result and AG Grid ColDef<T> field fails compilation the instant the schema drifts."
+        },
+        {
+          "text": "Add a runtime Zod schema validator inside every AG Grid valueGetter to catch missing fields",
+          "tempting": "Runtime validation sounds defensive.",
+          "why": "Validating every cell during scroll destroys frame rates and still only discovers schema drift after deployment instead of at compile time.",
+          "trap": true
+        },
+        {
+          "text": "Require reviewers to manually diff schema.graphql against src/types/order.ts on every PR",
+          "tempting": "Code review needs no new build tooling.",
+          "why": "Manual type synchronization fails as soon as queries multiply across dozens of components and fragments."
+        },
+        {
+          "text": "Type all Apollo responses as Record<string, any> so schema changes never break builds",
+          "tempting": "Zero type errors means fast merges.",
+          "why": "Casting to any completely disables TypeScript protection and shifts every rename bug straight to production users."
+        }
+      ],
+      "takeaway": "Generate TypeScript types directly from the GraphQL schema and operations in CI so column and resolver drift fails at compile time."
+    },
+    {
+      "id": "row-model",
+      "situation": "The Historical Orders tab must let compliance officers sort, filter and scroll across 600,000 orders stored in Postgres. Meanwhile, the Today's Watchlist widget holds 80 symbols that traders filter instantaneously.",
+      "prompt": "Which AG Grid row models should you choose for these two grids?",
+      "options": [
+        {
+          "text": "Use Client-Side Row Model for both and stream all 600,000 historical rows into browser memory on login",
+          "tempting": "One grid configuration is simpler to maintain.",
+          "why": "Loading 600,000 objects into browser RAM causes multi-second JSON parsing stalls, gigabytes of heap usage and tab crashes.",
+          "trap": true
+        },
+        {
+          "text": "Use Client-Side Row Model for the 80-row watchlist and Server-Side Row Model (SSRM) backed by GraphQL sorting, filtering and paging for the 600,000-row archive",
+          "correct": true,
+          "why": "Client-Side Row Model gives instant zero-latency sorting/filtering for small datasets, while SSRM fetches only visible blocks on demand and pushes heavy sort/filter work to indexed SQL."
+        },
+        {
+          "text": "Use SSRM for the 80-row watchlist too so every keystroke in quick-filter hits Postgres",
+          "tempting": "Standardizing on SSRM everywhere sounds consistent.",
+          "why": "Sending network round trips to sort or filter 80 rows adds needless latency and database load when Client-Side Row Model handles it in under 1 ms."
+        },
+        {
+          "text": "Render the 600,000 rows in a plain HTML table with CSS overflow: auto and disable sorting",
+          "tempting": "Avoiding a grid library removes dependencies.",
+          "why": "600,000 DOM nodes freeze any browser immediately; AG Grid's DOM virtualization and SSRM block caching exist specifically to avoid this."
+        }
+      ],
+      "takeaway": "Match the row model to dataset scale: Client-Side for small interactive sets, SSRM backed by GraphQL for large server-indexed datasets."
+    },
+    {
+      "id": "live-ticks",
+      "situation": "During market open, a GraphQL subscription delivers 150 price and fill updates per second. Currently, each message calls setRows(prev => ...) in React state and passes a freshly created columnDefs array to <AgGridReact>. Scrolling drops to 8 fps and selected rows keep deselecting.",
+      "prompt": "How do you achieve smooth 60 fps live updates without losing row selection?",
+      "options": [
+        {
+          "text": "Wrap the entire <AgGridReact> component in React.memo and keep calling setRows on every tick",
+          "tempting": "React.memo is the usual reflex for slow React components.",
+          "why": "Because rowData changes on every tick, React.memo still re-renders 150 times per second, and without getRowId or async transactions the grid still thrashes.",
+          "trap": true
+        },
+        {
+          "text": "Provide a stable getRowId, memoize columnDefs with useMemo, and feed subscription ticks into gridApi.applyTransactionAsync",
+          "correct": true,
+          "why": "getRowId preserves selection and enables O(1) row lookup, memoized columnDefs stop column resets, and applyTransactionAsync batches updates every ~50 ms outside React's render loop."
+        },
+        {
+          "text": "Drop the GraphQL subscription and poll the entire blotter every 2 seconds with network-only",
+          "tempting": "Polling avoids high-frequency WebSocket bursts.",
+          "why": "Full-blotter polling misses sub-second price moves traders require and still replaces the whole dataset repeatedly."
+        },
+        {
+          "text": "Switch cellRenderers to setInterval timers that mutate innerHTML directly outside AG Grid",
+          "tempting": "Direct DOM mutation skips React.",
+          "why": "Bypassing AG Grid breaks row virtualization, sorting, filtering and CSV export because the grid's internal row model becomes stale."
+        }
+      ],
+      "takeaway": "Combine getRowId, memoized columnDefs and applyTransactionAsync to absorb high-frequency GraphQL ticks without React re-render stalls."
+    }
+  ],
+  "summary": {
+    "heading": "A high-throughput GraphQL, Apollo and AG Grid architecture",
+    "closing": [
+      "You designed a resilient GraphQL schema with intentional nullability and error unions, eliminated N+1 queries using per-request DataLoaders, stabilized live scrolling with Relay cursor connections, and guarded Postgres with static depth and complexity limits plus additive @deprecated evolution.",
+      "On the client, you locked down entity identity with composite keyFields and cache.modify, prevented drift with GraphQL Codegen, matched Client-Side vs SSRM to dataset scale, and streamed 150 ticks/sec smoothly using getRowId, memoized columnDefs and applyTransactionAsync."
+    ],
+    "takeaways": [
+      "Keep failure-prone fields nullable so resolver errors stay localized instead of bubbling up to null an entire list.",
+      "Always instantiate DataLoader per GraphQL request in context to batch SQL safely without cross-user cache leaks.",
+      "Use Relay Cursor Connections over deterministic keyset SQL for stable paging on live-changing data.",
+      "Enforce static query depth and complexity limits during validation, and evolve fields additively with @deprecated.",
+      "Configure custom keyFields and explicit cache.modify/evict updates rather than disabling Apollo InMemoryCache.",
+      "Combine getRowId, memoized columnDefs, SSRM for large tables, and applyTransactionAsync for smooth high-frequency grids."
+    ]
+  }
+}

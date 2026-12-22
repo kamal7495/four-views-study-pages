@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Staff engineer, Java 21 billing platform",
+  "subtitle": "Eight pattern decisions that keep a growing Java codebase clean instead of over-engineered.",
+  "theme": "midnight",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the staff Java engineer refactoring a four-year-old billing platform migrating from Java 11 to Java 21. Over the years, different teams added telescoping constructors, five-level inheritance hierarchies, hand-rolled Singletons, and a fragile Visitor tree over payment events.",
+      "Recent incidents include a cache wrapper leaking another tenant's invoice, a Spring @Transactional method silently skipped on self-invocation, a double-checked Singleton race under load, and two weeks lost adding one new payment state."
+    ],
+    "role": {
+      "title": "You are the staff Java engineer",
+      "description": "You choose which classic GoF patterns to keep, which to modernize with Java 17/21 features, and which abstractions to delete."
+    },
+    "goal": "Make the billing core readable, testable, type-safe, and free of both brittle coupling and patternitis."
+  },
+  "questions": [
+    {
+      "id": "builder-vs-constructors",
+      "situation": "InvoiceRequest has 3 required fields (tenantId, currency, lines) and 7 optional ones (memo, dueDays, taxExempt, poNumber, locale, metadata, discount). Callers keep swapping two adjacent String parameters in the 10-arg constructor.",
+      "prompt": "How do you redesign InvoiceRequest construction?",
+      "options": [
+        {
+          "text": "Add six overloaded telescoping constructors covering the most common combinations",
+          "tempting": "Overloads require no extra classes.",
+          "why": "Telescoping constructors still let adjacent String or boolean arguments get transposed silently and explode as optional fields grow.",
+          "trap": true
+        },
+        {
+          "text": "Expose a public no-arg constructor with JavaBean setters for every field",
+          "tempting": "Setters name every parameter clearly.",
+          "why": "Setters leave the object mutable and allow partially initialised requests with missing required fields to escape into the service."
+        },
+        {
+          "text": "Make InvoiceRequest an immutable record with a fluent or stepped Builder that copies collections",
+          "correct": true,
+          "why": "A stepped or validated Builder names every optional field, prevents missing required fields at compile or build time, and keeps the built record immutable via List.copyOf()."
+        },
+        {
+          "text": "Pass a Map<String, Object> instead of a typed request class so fields stay flexible",
+          "tempting": "A map handles any optional key.",
+          "why": "Stringly typed maps erase compile-time checking, hide typos until runtime, and force casts everywhere."
+        }
+      ],
+      "takeaway": "Use an immutable record plus a Builder (stepped when required fields must be enforced at compile time) instead of telescoping constructors or mutable setters."
+    },
+    {
+      "id": "strategy-modern-java",
+      "situation": "Tax calculation varies across 9 jurisdictions. Currently there is a TaxStrategy interface, 9 top-level classes with one 4-line method each, and a TaxStrategyFactory switch that instantiates them.",
+      "prompt": "How do you simplify this in idiomatic Java 21?",
+      "options": [
+        {
+          "text": "Keep all 9 classes and add an AbstractTaxStrategyFactoryProvider for future regions",
+          "tempting": "Extra layers feel enterprise-ready.",
+          "why": "Adding another factory layer increases indirection without solving the boilerplate of 9 trivial one-method classes.",
+          "trap": true
+        },
+        {
+          "text": "Use a @FunctionalInterface TaxCalculator (or enum with method references/lambdas) for stateless rules",
+          "correct": true,
+          "why": "When strategies are stateless functions, lambdas, method references, or an enum implementing the functional interface deliver the full Strategy pattern with a fraction of the boilerplate."
+        },
+        {
+          "text": "Merge all 9 tax formulas into one 300-line if-else chain inside InvoiceService",
+          "tempting": "One file is quick to edit.",
+          "why": "Inlining every jurisdiction directly into InvoiceService couples billing orchestration to regional tax changes and hurts testability."
+        },
+        {
+          "text": "Use Java reflection to invoke private tax methods by jurisdiction string name",
+          "tempting": "Reflection removes the switch statement.",
+          "why": "Reflective dispatch breaks IDE refactoring, hides missing jurisdictions until runtime, and fails under strict module encapsulation."
+        }
+      ],
+      "takeaway": "In modern Java, stateless Strategy is a functional interface backed by lambdas, method references, or an enum—not a directory of boilerplate classes."
+    },
+    {
+      "id": "decorator-ordering",
+      "situation": "InvoiceGateway is wrapped by AuthzDecorator (checks tenant ownership), CacheDecorator (caches by invoiceId), and MetricsDecorator (records latency). Last week tenant B received tenant A's cached invoice.",
+      "prompt": "What caused the leak, and how do you fix the decorator stack?",
+      "options": [
+        {
+          "text": "CacheDecorator wrapped AuthzDecorator, serving cache hits before authorisation ran; put Authz outermost and key caches by tenant",
+          "correct": true,
+          "why": "Decorator order controls execution order. Placing Cache outside Authz short-circuits security on cache hits; authorisation must run first and cache keys must include tenant identity."
+        },
+        {
+          "text": "Replace all decorators with a single deep inheritance tree: AuthzCachedMetricsGateway",
+          "tempting": "Inheritance fixes the order permanently.",
+          "why": "Subclass combinations explode factorially (2^N variants) whenever a caller needs caching without metrics or retries without caching.",
+          "trap": true
+        },
+        {
+          "text": "Move the cache lookup into a static ThreadLocal inside InvoiceGateway",
+          "tempting": "ThreadLocal isolates each request.",
+          "why": "ThreadLocal caches leak across pooled threads, defeat cross-request caching, and still fail if authorisation is bypassed."
+        },
+        {
+          "text": "Synchronize every decorator method so only one tenant can query at a time",
+          "tempting": "Locks prevent concurrency bugs.",
+          "why": "This is an ordering bug, not a race condition; global locking destroys throughput while still serving tenant A's cached entry to tenant B."
+        }
+      ],
+      "takeaway": "Decorator nesting order is semantic: security and tenant scoping must wrap caching, never sit behind it."
+    },
+    {
+      "id": "proxy-self-invocation",
+      "situation": "BillingService.processBatch() loops over invoices and calls this.chargeSingle(inv), which is annotated with @Transactional (implemented via Spring AOP proxy). When invoice #4 fails, invoices #1–#3 stay half-committed and no rollback occurs.",
+      "prompt": "Why was @Transactional ignored, and what is the clean fix?",
+      "options": [
+        {
+          "text": "Make chargeSingle() final and private so the proxy can inline it faster",
+          "tempting": "Final methods optimize dispatch.",
+          "why": "CGLIB proxies subclass the target and cannot override final or private methods at all, making proxy interception impossible.",
+          "trap": true
+        },
+        {
+          "text": "Internal this.chargeSingle() bypasses the proxy; extract SingleInvoiceCharger as an injected collaborator (or use programmatic TransactionTemplate)",
+          "correct": true,
+          "why": "Both JDK and CGLIB proxies intercept calls entering through the proxy reference. Calling this.method() jumps directly inside the target object; moving the transactional boundary to an injected bean restores proxy dispatch."
+        },
+        {
+          "text": "Switch from CGLIB proxies to JDK dynamic proxies because JDK proxies intercept internal this calls",
+          "tempting": "JDK proxies use reflection.",
+          "why": "Neither JDK nor CGLIB proxies intercept self-invocation on this; only bytecode weaving (AspectJ) or routing through a separate bean does."
+        },
+        {
+          "text": "Catch RuntimeException inside chargeSingle() and return false so Spring knows to roll back",
+          "tempting": "Handling exceptions looks safer.",
+          "why": "Swallowing an exception prevents Spring's transaction interceptor from ever seeing a rollback trigger, even when the proxy is active."
+        }
+      ],
+      "takeaway": "Proxy-based AOP only intercepts external calls through the proxy—never self-invocation on this and never final methods under subclass proxies."
+    },
+    {
+      "id": "state-machine-sealed",
+      "situation": "Subscription uses an enum status plus four nullable fields (trialEnd, cancelledAt, suspensionReason, paidThrough). Bugs keep appearing where a CANCELLED subscription has a non-null suspensionReason or transitions back to TRIAL.",
+      "prompt": "How do you model Subscription states in Java 21?",
+      "options": [
+        {
+          "text": "Keep the nullable fields and add a 90-line validateInvariants() method called in every setter",
+          "tempting": "Validation catches bad states without changing the class.",
+          "why": "Runtime checks miss callers who forget to invoke them and still let the type system represent contradictory field combinations.",
+          "trap": true
+        },
+        {
+          "text": "Model SubscriptionState as a sealed interface with one immutable record per state holding only its valid fields, transitioned via an exhaustive switch",
+          "correct": true,
+          "why": "Sealed interfaces plus records make illegal field combinations unrepresentable and turn missing transitions into compile-time errors whenever a new state is introduced."
+        },
+        {
+          "text": "Store all state fields in a single JSON string column and parse them only when needed",
+          "tempting": "JSON avoids rigid Java types.",
+          "why": "Deferring structure to untyped JSON strings pushes every schema and transition bug into production runtime."
+        },
+        {
+          "text": "Create an open interface SubscriptionState with no permits clause so any module can add states freely",
+          "tempting": "Open interfaces maximize extensibility.",
+          "why": "An open hierarchy forces a default branch in every switch, forfeiting compiler exhaustiveness checks when states change."
+        }
+      ],
+      "takeaway": "Sealed interfaces with state-specific records make illegal states unrepresentable and let javac verify every transition."
+    },
+    {
+      "id": "singleton-vs-di",
+      "situation": "CurrencyRateCache is a hand-rolled Singleton using double-checked locking without volatile. Unit tests bleed exchange rates between tests, and under load one thread occasionally sees an uninitialised map inside the instance.",
+      "prompt": "How should you fix CurrencyRateCache?",
+      "options": [
+        {
+          "text": "Add volatile to the static field and keep calling CurrencyRateCache.getInstance() across 40 classes",
+          "tempting": "Adding volatile fixes the memory visibility bug in one word.",
+          "why": "Volatile fixes publication safety, but static global access still hides dependencies and leaks mutable cache state across unit tests.",
+          "trap": true
+        },
+        {
+          "text": "Convert CurrencyRateCache into a regular class managed as a single instance by the DI container and injected via constructors",
+          "correct": true,
+          "why": "Constructor injection keeps dependencies explicit, lets every test construct an isolated instance or stub, and delegates lifecycle management to the DI container (or a composition root)."
+        },
+        {
+          "text": "Synchronize getInstance() on every call and add a public static resetForTests() method",
+          "tempting": "resetForTests() solves test isolation.",
+          "why": "Exposing a global reset hook creates fragile test ordering bugs under parallel test execution and adds lock contention on every lookup."
+        },
+        {
+          "text": "Make CurrencyRateCache an enum so it cannot be reflected, and store mutable HTTP clients inside the enum constant",
+          "tempting": "Effective Java recommends enum singletons.",
+          "why": "An enum is the safest hand-rolled singleton when a global constant is genuinely needed, but putting mutable stateful I/O services in an enum still prevents mocking and parallel test isolation."
+        }
+      ],
+      "takeaway": "Prefer DI-managed single instances with constructor injection over static Singletons; reserve enum Singletons for small, stateless global values."
+    },
+    {
+      "id": "visitor-vs-pattern-matching",
+      "situation": "BillingEvent has 6 closed event types (Charge, Refund, Dispute, Payout, Fee, Adjustment). Today every new report requires adding a method to BillingEventVisitor and implementing accept() in all 6 classes.",
+      "prompt": "How do you refactor event reporting on Java 21?",
+      "options": [
+        {
+          "text": "Replace the Visitor interface and accept() boilerplate with a sealed BillingEvent hierarchy and exhaustive switch pattern matching",
+          "correct": true,
+          "why": "When the data types are a closed set and operations grow frequently, sealed types with Java 21 switch pattern matching provide the same compile-time exhaustiveness as Visitor with zero double-dispatch boilerplate."
+        },
+        {
+          "text": "Keep Visitor and add a default no-op method for every visit() method on the interface",
+          "tempting": "Default methods reduce boilerplate in reports.",
+          "why": "No-op defaults silently swallow newly added event types instead of failing compilation—destroying Visitor's main safety guarantee.",
+          "trap": true
+        },
+        {
+          "text": "Use instanceof chains with an else throw AssertionError() in every report class",
+          "tempting": "instanceof is familiar to every Java developer.",
+          "why": "Manual instanceof chains cannot verify exhaustiveness at compile time; a missing event type only blows up in production."
+        },
+        {
+          "text": "Put all reporting methods (toCsv, toAuditJson, toLedgerEntries, toTaxSummary) directly onto BillingEvent",
+          "tempting": "Polymorphism avoids Visitor.",
+          "why": "Stuffing every downstream report onto core domain records couples the domain model to CSV, JSON, ledger, and tax formatting libraries."
+        }
+      ],
+      "takeaway": "For closed data hierarchies in Java 21, sealed types plus exhaustive switch pattern matching replace classic Visitor cleanly."
+    },
+    {
+      "id": "curbing-patternitis",
+      "situation": "A pull request adds an EmailValidatorInterface, DefaultEmailValidatorImpl, EmailValidatorFactory, EmailValidatorFactoryProvider, and EmailValidatorAdapter for a single regex check that has one implementation and no plans for a second.",
+      "prompt": "What review feedback do you give?",
+      "options": [
+        {
+          "text": "Approve it as good defensive architecture because you might need a second validator next year",
+          "tempting": "Speculative interfaces look clean on UML diagrams.",
+          "why": "Speculative abstractions multiply navigation jumps and boilerplate for variation that never arrives—textbook patternitis.",
+          "trap": true
+        },
+        {
+          "text": "Delete the speculative interfaces and factories; keep a focused value type or pure function and introduce an interface only when a second real implementation or boundary appears",
+          "correct": true,
+          "why": "Patterns exist to manage real axes of variation or external boundaries. Deleting premature indirection keeps the code readable and makes extracting an interface trivial later when a real second implementation exists."
+        },
+        {
+          "text": "Keep the interface and factory, but mark them @Deprecated until a second implementation arrives",
+          "tempting": "Deprecation warns future readers.",
+          "why": "Shipping dead abstractions as deprecated adds compiler warnings and confusion without removing the unnecessary complexity."
+        },
+        {
+          "text": "Convert the five classes into a single Chain of Responsibility with one handler so it is easier to extend",
+          "tempting": "Chain of Responsibility is cleaner than FactoryProvider.",
+          "why": "Trading one unneeded pattern for another still adds ceremonial indirection around a single stateless check."
+        }
+      ],
+      "takeaway": "Apply patterns to real variation and architectural boundaries—never speculatively for one implementation."
+    }
+  ],
+  "summary": {
+    "heading": "Idiomatic Java 21 patterns, in eight decisions",
+    "closing": [
+      "You replaced telescoping constructors with immutable records and Builders, turned boilerplate Strategy trees into functional interfaces and enums, fixed Decorator ordering so security wraps caching, eliminated proxy self-invocation traps, made illegal states unrepresentable with sealed hierarchies, swapped static Singletons for DI constructor injection, replaced Visitor with exhaustive switch pattern matching, and trimmed speculative patternitis.",
+      "Every trap—telescoping overloads, deep inheritance trees, default no-op visitors, static reset hooks, and speculative factory providers—looked tidy on paper until concurrency, security, or a new requirement exposed its cost."
+    ],
+    "takeaways": [
+      "Prefer immutable records with fluent or stepped Builders over telescoping constructors and mutable setters.",
+      "Use lambdas, method references, and enums for stateless Strategy instead of one-method class hierarchies.",
+      "Decorator nesting order is semantic: authorisation and tenant isolation must wrap caching.",
+      "JDK and CGLIB proxies only intercept external calls through the proxy—extract a collaborator to avoid self-invocation bypasses.",
+      "Model finite state machines and closed event sets with Java 17/21 sealed interfaces, records, and exhaustive switch pattern matching.",
+      "Use DI-managed instances with constructor injection over static Singletons; reserve patterns for real variation, never speculation."
+    ]
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "name": "GraphQL, Apollo and AG Grid",
+  "slug": "graphql-apollo-ag-grid",
+  "sub": "Full-stack typed data platforms with GraphQL, Apollo Client and AG Grid: SDL design, resolvers and DataLoader batching, Relay cursor connections, schema evolution and query cost limits, Apollo InMemoryCache normalization, fetch policies and optimistic UI, GraphQL Codegen, AG Grid column definitions and cell renderers, Client-Side vs Server-Side Row Model (SSRM) and high-frequency updates with applyTransactionAsync. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a request-to-grid sequence trace, an eight-decision scenario quiz, 20 quiz questions and ten production failure cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#A8246A; --on-accent:#FFFFFF; --tint:#FAE3F0; --tag:#821A51;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#F284BF; --on-accent:#2E061C; --tint:#3B152A; --tag:#F6A8D2;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts spanning the full query-to-grid stack: GraphQL SDL and nullability, operations, resolvers and DataLoader, Relay cursor connections, schema evolution and cost guards, Apollo InMemoryCache, fetch policies and optimistic UI, cache updates and eviction, GraphQL Codegen, AG Grid fundamentals, Client-Side vs SSRM, and high-frequency applyTransactionAsync updates.",
+    "build": "A ten-step worked walkthrough of an equity order blotter built with GraphQL, Apollo Client and AG Grid: designing the SDL, fixing N+1 with DataLoader, cursor paging, depth and cost guards, TypeScript codegen, normalized caching, optimistic mutations, column definitions, SSRM paging and live subscription streaming. Predict each step's behavior against the representative terminal outputs.",
+    "quiz": "Twenty questions covering GraphQL SDL, DataLoader batching, Relay connections, schema evolution, Apollo caching and optimistic updates, codegen, AG Grid colDefs, SSRM and high-frequency rendering. Pick an answer to see why.",
+    "debug": "Ten production incidents across GraphQL servers, Apollo caches and AG Grid tables: N+1 query storms, cross-request DataLoader leaks, null bubbling, missing cache keys, stale mutation lists, recursive query OOMs, lost row selection, main-thread tick freezes, broken SSRM pagination and inline colDef resets."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the stack",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Debug the incidents",
+  "verdicts": [
+    "Ready to architect, tune and debug GraphQL, Apollo and AG Grid systems.",
+    "Solid grasp. Review the concepts behind the questions you missed.",
+    "Revisit Learn and the Build walkthrough, then try again."
+  ],
+  "ranks": [
+    "Full-stack architect",
+    "Senior engineer",
+    "Engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One order blotter lifecycle end-to-end: an AG Grid SSRM block request through Apollo Client to GraphQL, DataLoader batching against Postgres, normalized cache hydration, an optimistic mutation and a live subscription tick applied via applyTransactionAsync."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural decisions as the lead engineer scaling a real-time trading blotter: nullability and error unions, DataLoader scoping, cursor connections, schema evolution and cost guards, Apollo cache identity, GraphQL Codegen, SSRM vs client-side rows and high-frequency tick rendering."
+    }
+  ],
+  "further": [
+    {
+      "label": "GraphQL Specification",
+      "url": "https://spec.graphql.org/",
+      "note": "SDL, type system, execution, null bubbling and validation rules"
+    },
+    {
+      "label": "Relay GraphQL Cursor Connections Specification",
+      "url": "https://relay.dev/graphql/connections.htm",
+      "note": "edges, node, cursor and pageInfo contract"
+    },
+    {
+      "label": "Apollo Client Documentation",
+      "url": "https://www.apollographql.com/docs/react/",
+      "note": "InMemoryCache normalization, keyFields, fetch policies and optimistic UI"
+    },
+    {
+      "label": "GraphQL Code Generator",
+      "url": "https://the-guild.dev/graphql/codegen/docs/getting-started",
+      "note": "client preset and end-to-end TypeScript typing"
+    },
+    {
+      "label": "AG Grid Documentation",
+      "url": "https://www.ag-grid.com/react-data-grid/",
+      "note": "ColumnDefs, Server-Side Row Model and applyTransactionAsync"
+    }
+  ]
+}

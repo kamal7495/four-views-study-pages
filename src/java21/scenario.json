@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "title": "Staff Java Engineer: 17 to 21 LTS upgrade",
+  "subtitle": "Eight architecture and migration decisions as you upgrade a high-throughput order platform from Java 17 to Java 21 LTS.",
+  "theme": "sunrise",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the Staff Java Engineer leading the migration of an e-commerce order platform from Java 17 to Java 21 LTS. The platform serves 12,000 requests per second across Tomcat/Spring Boot services, talks to PostgreSQL via a 30-connection HikariCP pool, calls three external HTTP partners, and imports legacy partner CSVs.",
+      "Your goals are higher I/O concurrency with virtual threads, lower p99 GC latency on 32 GB heaps, cleaner domain modeling, and a zero-downtime rollout with no subtle runtime regressions."
+    ],
+    "role": {
+      "title": "You are the Staff Java Engineer",
+      "description": "You set concurrency guardrails, review migration PRs, pick JVM flags and sign off on production rollout readiness."
+    },
+    "goal": "Unlock Java 21's concurrency, language and GC gains while catching pinning, pool exhaustion, encoding and locale regressions before production."
+  },
+  "questions": [
+    {
+      "id": "vt-pool-sizing",
+      "situation": "You enable virtual-thread-per-request handling on the Order API. Under a load test with 4,000 concurrent callers, HikariCP immediately throws SQLTransientConnectionException timeouts while CPU sits at 15%.",
+      "prompt": "How should you control concurrency into the 30-connection database?",
+      "options": [
+        {
+          "text": "Wrap the virtual threads inside a fixed pool of 30 virtual threads so only 30 tasks run at once",
+          "tempting": "Fixed thread pools worked well in Java 17.",
+          "why": "Pooling virtual threads is an anti-pattern: they are cheap single-use tasks, and pooling risks leaking thread-local state and obscures stack intent.",
+          "trap": true
+        },
+        {
+          "text": "Keep one virtual thread per request and guard the database section with a Semaphore(30)",
+          "correct": true,
+          "why": "Virtual threads decouple request concurrency from resource limits; a Semaphore throttles downstream contention while letting blocked virtual threads unmount cheaply."
+        },
+        {
+          "text": "Raise HikariCP maximumPoolSize from 30 to 4,000 so every virtual thread gets its own socket",
+          "tempting": "More connections eliminate waiting on the pool.",
+          "why": "PostgreSQL backends consume substantial memory and lock contention spikes sharply at thousands of active connections, crashing the database."
+        },
+        {
+          "text": "Disable virtual threads on database endpoints and rewrite all repositories with reactive R2DBC",
+          "tempting": "Reactive drivers avoid blocking calls entirely.",
+          "why": "A full reactive rewrite throws away the exact simplicity virtual threads provide when a simple Semaphore solves the backpressure issue."
+        }
+      ],
+      "takeaway": "Never pool virtual threads; bound scarce downstream resources with a Semaphore."
+    },
+    {
+      "id": "pinning-fix",
+      "situation": "Throughput on the fraud-check endpoint stalls at 8 requests/sec on an 8-core container. Adding -Djdk.tracePinnedThreads=full prints a stack trace pointing to a synchronized method calling an external HTTPS client.",
+      "prompt": "What is the right fix in Java 21?",
+      "options": [
+        {
+          "text": "Increase -Djdk.virtualThreadScheduler.parallelism to 256 so more carrier threads can sit pinned",
+          "tempting": "More carriers absorb more pinned threads without touching code.",
+          "why": "Inflating the carrier ForkJoinPool recreates platform-thread memory overhead and context-switching thrash instead of fixing the root cause.",
+          "trap": true
+        },
+        {
+          "text": "Replace the synchronized block around the blocking I/O with a ReentrantLock (or move I/O outside the lock)",
+          "correct": true,
+          "why": "In Java 21, ReentrantLock parks virtual threads cleanly without pinning the carrier—and keeping I/O outside critical sections eliminates contention altogether."
+        },
+        {
+          "text": "Remove the synchronized keyword completely so threads never wait on each other",
+          "tempting": "No lock means zero pinning.",
+          "why": "Dropping synchronization around shared mutable state introduces race conditions and silent data corruption."
+        },
+        {
+          "text": "Switch the external HTTPS call from java.net.http.HttpClient to synchronized HttpURLConnection",
+          "tempting": "Older JDK HTTP APIs are battle-tested.",
+          "why": "Older synchronized I/O paths can introduce even more monitor contention and pinning on Java 21."
+        }
+      ],
+      "takeaway": "In Java 21, replace blocking synchronized sections with ReentrantLock and verify with JFR jdk.VirtualThreadPinned."
+    },
+    {
+      "id": "context-propagation",
+      "situation": "A legacy filter stores both the authenticated TenantContext and a reusable 128 KB byte[] scratch buffer inside static ThreadLocal fields. With 40,000 concurrent virtual threads, heap usage jumps by 5 GB and triggers OOM.",
+      "prompt": "How do you redesign both pieces of state?",
+      "options": [
+        {
+          "text": "Call ThreadLocal.remove() in a finally block on the byte[] buffer so memory is freed after requests",
+          "tempting": "Missing remove() is the classic ThreadLocal bug.",
+          "why": "Even with remove(), 40,000 concurrent in-flight virtual threads still hold 40,000 buffers simultaneously—5 GB of live heap!",
+          "trap": true
+        },
+        {
+          "text": "Stop caching per-thread byte[] buffers (allocate or pool centrally) and move immutable TenantContext toward ScopedValue (or small bounded context)",
+          "correct": true,
+          "why": "ThreadLocal object caches assume a small fixed thread count. Dropping per-thread buffers eliminates the 5 GB blowup, and ScopedValue models immutable request context cleanly without leaks."
+        },
+        {
+          "text": "Switch both fields to InheritableThreadLocal so child threads share the same buffer reference",
+          "tempting": "Sharing avoids duplicate allocations.",
+          "why": "InheritableThreadLocal copies the ThreadLocal map on every thread creation and sharing a mutable byte[] across threads causes data races."
+        },
+        {
+          "text": "Set -Xmx24g so the JVM can hold 128 KB per virtual thread comfortably",
+          "tempting": "Buying RAM avoids refactoring legacy filters.",
+          "why": "Memory scales linearly with peak concurrency; a traffic spike to 150,000 requests will still OOM the container."
+        }
+      ],
+      "takeaway": "Never cache heavy mutable objects in ThreadLocal with virtual threads; prefer ScopedValue for immutable request context."
+    },
+    {
+      "id": "fanout-cancellation",
+      "situation": "The checkout handler fans out to pricing, tax and inventory services. Currently it submits three tasks to an executor and calls Future.get() sequentially. When tax fails in 20 ms, pricing still runs for 2 seconds and leaks work.",
+      "prompt": "Which concurrency design fixes both latency and orphan tasks?",
+      "options": [
+        {
+          "text": "Use StructuredTaskScope.ShutdownOnFailure inside try-with-resources so any failure cancels sibling subtasks before exiting",
+          "correct": true,
+          "why": "StructuredTaskScope enforces lexical task lifetimes, interrupts siblings immediately on the first failure, and guarantees zero leaked threads."
+        },
+        {
+          "text": "Call Future.get(500, MILLISECONDS) on each future and ignore TimeoutException on cleanup",
+          "tempting": "Timeouts bound how long the caller waits.",
+          "why": "Timing out on get() returns early to the caller but leaves the underlying task running unless explicitly cancelled and awaited.",
+          "trap": true
+        },
+        {
+          "text": "Mark the pricing task thread as a daemon thread so the JVM cancels it when the request ends",
+          "tempting": "Daemon threads clean themselves up automatically.",
+          "why": "Daemon threads only stop when the entire JVM shuts down, not when an HTTP request finishes—and all virtual threads are already daemons."
+        },
+        {
+          "text": "Run pricing, tax and inventory sequentially on one virtual thread so failures stop immediately",
+          "tempting": "Sequential execution prevents orphan tasks.",
+          "why": "Running three independent RPCs serially triples tail latency when they could safely execute in parallel."
+        }
+      ],
+      "takeaway": "Use StructuredTaskScope to bind parallel subtasks to a single lexical scope with automatic sibling cancellation."
+    },
+    {
+      "id": "domain-modeling",
+      "situation": "Payment reconciliation uses a 120-line if/else instanceof chain with manual casts across CardPayment, BankTransfer and WalletRefund. Twice this year a new payment type shipped and silently fell into the final else branch.",
+      "prompt": "How should you refactor this in Java 21?",
+      "options": [
+        {
+          "text": "Model PaymentEvent as a sealed interface of record subtypes and use an exhaustive pattern-matching switch with record deconstruction and no default",
+          "correct": true,
+          "why": "Sealed types plus exhaustive switch with record patterns eliminate casts, extract fields cleanly, and turn any future unhandled subtype into a compile error."
+        },
+        {
+          "text": "Convert the if/else chain into a pattern-matching switch with a default branch that logs a warning",
+          "tempting": "Adding default keeps the switch safe from unexpected inputs.",
+          "why": "A catch-all default suppresses compiler exhaustiveness checks, allowing new subtypes to slip into production silently again.",
+          "trap": true
+        },
+        {
+          "text": "Keep a single PaymentEvent class with nullable fields and switch on a String eventType field",
+          "tempting": "String switches are concise and require no extra classes.",
+          "why": "String switches cannot be verified for exhaustiveness by the compiler and allow invalid combinations of nullable fields."
+        },
+        {
+          "text": "Use reflection to inspect field names dynamically so new subclasses work automatically",
+          "tempting": "Reflection avoids updating switch statements.",
+          "why": "Reflection sacrifices compile-time type safety, hurts readability, and moves errors to runtime."
+        }
+      ],
+      "takeaway": "Pair sealed interfaces, records and exhaustive switch (without default) so missing cases fail at compile time."
+    },
+    {
+      "id": "sequenced-cache",
+      "situation": "An in-memory recent-orders view stores entries in a LinkedHashMap. Today it copies all entries into a new ArrayList and calls Collections.reverse() on every read just to display newest-first, and iterates to find the last element.",
+      "prompt": "How can Java 21 simplify this with zero extra allocation?",
+      "options": [
+        {
+          "text": "Use LinkedHashMap's SequencedMap API: putFirst/putLast for order, firstEntry/lastEntry for ends, and reversed() for a live reverse-order view",
+          "correct": true,
+          "why": "JEP 431 retrofits LinkedHashMap with SequencedMap, giving O(1) endpoint access and a non-copying live reversed() view."
+        },
+        {
+          "text": "Replace LinkedHashMap with a TreeMap and call addFirst() whenever a new order arrives",
+          "tempting": "TreeMap is sorted and implements SequencedMap.",
+          "why": "Sorted maps derive order from keys, so putFirst/putLast throw UnsupportedOperationException at runtime.",
+          "trap": true
+        },
+        {
+          "text": "Store two synchronized copies of the map—one forward and one reversed—updated on every write",
+          "tempting": "Pre-built copies make reads fast.",
+          "why": "Maintaining duplicate maps doubles memory usage and complicates concurrency for something reversed() provides for free."
+        },
+        {
+          "text": "Use HashMap and call SequencedMap.reversed() after casting it",
+          "tempting": "Most maps implement SequencedMap in Java 21.",
+          "why": "HashMap has no defined encounter order and does not implement SequencedMap; casting fails with ClassCastException."
+        }
+      ],
+      "takeaway": "Use SequencedCollection and SequencedMap for O(1) first/last access and live non-copying reversed() views."
+    },
+    {
+      "id": "gc-selection",
+      "situation": "Your pricing cache runs on a 32 GB heap with G1GC and sees 45 ms p99 GC pauses during traffic bursts. Switching to single-generation ZGC earlier cut pauses below 1 ms but increased CPU usage by 25% and risked allocation stalls.",
+      "prompt": "Which Java 21 GC configuration best addresses both pause times and CPU/allocation overhead?",
+      "options": [
+        {
+          "text": "Enable Generational ZGC with -XX:+UseZGC -XX:+ZGenerational",
+          "correct": true,
+          "why": "JEP 439 separates young and old generations inside ZGC, retaining sub-millisecond pauses while reclaiming short-lived objects with far lower CPU and headroom overhead."
+        },
+        {
+          "text": "Switch to ParallelGC (-XX:+UseParallelGC) for maximum throughput",
+          "tempting": "ParallelGC has the lowest CPU overhead.",
+          "why": "ParallelGC performs long stop-the-world pauses that worsen p99 latency far beyond G1's 45 ms.",
+          "trap": true
+        },
+        {
+          "text": "Keep G1GC and set -XX:MaxGCPauseMillis=1 so G1 matches ZGC pause times",
+          "tempting": "MaxGCPauseMillis is an easy one-flag tweak.",
+          "why": "MaxGCPauseMillis is only a soft goal; G1 still relies on stop-the-world evacuation pauses and cannot guarantee sub-millisecond pauses on a 32 GB heap."
+        },
+        {
+          "text": "Use -XX:+UseZGC without extra flags because Generational ZGC is already the default in Java 21",
+          "tempting": "Java 21 shipped Generational ZGC so it should be on by default.",
+          "why": "In Java 21, -XX:+UseZGC alone still selects non-generational ZGC; Generational ZGC requires -XX:+ZGenerational (it became default in Java 23)."
+        }
+      ],
+      "takeaway": "In Java 21, opt into Generational ZGC explicitly with -XX:+UseZGC -XX:+ZGenerational for low latency and lower CPU overhead."
+    },
+    {
+      "id": "upgrade-rollout",
+      "situation": "Two weeks before production cutover from Java 17 to Java 21, staging shows three subtle signals: a partner CSV import from Windows garbles accented names, a Mockito test logs a dynamic agent warning, and a US time-format test fails on \"2:30 PM\".",
+      "prompt": "What is the right pre-cutover action plan?",
+      "options": [
+        {
+          "text": "Specify explicit Charsets on legacy I/O (not relying on JEP 400 UTF-8 default), attach test agents via -javaagent (JEP 451), and fix locale assertions for CLDR narrow no-break space (\\u202F)",
+          "correct": true,
+          "why": "Every one of those signals is a known Java 18–21 behavioral change: fixing the root causes ensures a clean, forward-compatible LTS upgrade."
+        },
+        {
+          "text": "Ship with -Dfile.encoding=COMPAT and -Djava.locale.providers=COMPAT forever so no application code changes",
+          "tempting": "Compatibility flags make all staging tests green today.",
+          "why": "COMPAT flags are temporary migration bridges (and legacy COMPAT locale data is slated for removal in later JDKs); relying on them indefinitely hides technical debt.",
+          "trap": true
+        },
+        {
+          "text": "Ignore the dynamic agent warning and patch the CSV importer by stripping non-ASCII characters",
+          "tempting": "Warnings do not fail builds and ASCII is simple.",
+          "why": "Stripping accents corrupts customer names, and future JDK releases will disallow dynamic agent loading by default unless configured."
+        },
+        {
+          "text": "Pin the compiler to --release 17 while running on the Java 21 JVM so Java 21 runtime changes stay disabled",
+          "tempting": "Compiling for 17 should preserve 17 behavior.",
+          "why": "--release 17 only targets Java 17 bytecode and APIs; runtime defaults like UTF-8 (JEP 400), CLDR 42 data, and JEP 451 warnings still apply on a Java 21 JVM."
+        }
+      ],
+      "takeaway": "Audit default charsets, dynamic agents, CLDR locale formatting and removed Thread methods before cutting over to Java 21."
+    }
+  ],
+  "summary": {
+    "heading": "Java 21 LTS in production, in eight decisions",
+    "closing": [
+      "You adopted virtual threads safely by bounding PostgreSQL with a Semaphore, eliminated carrier pinning by replacing blocking synchronized monitors with ReentrantLock, dropped per-thread buffer caches in favor of ScopedValue, prevented orphan tasks with StructuredTaskScope, and enforced compile-time completeness with sealed records and exhaustive switch.",
+      "You also replaced wasteful collection copies with SequencedMap.reversed(), enabled Generational ZGC explicitly, and resolved real-world Java 17 to 21 migration traps—UTF-8 defaults, JEP 451 agent warnings and CLDR narrow no-break spaces—before production cutover."
+    ],
+    "takeaways": [
+      "Never pool virtual threads; create one per task and throttle scarce downstream resources with a Semaphore.",
+      "In Java 21, replace blocking synchronized blocks with ReentrantLock and monitor pinning via JFR jdk.VirtualThreadPinned.",
+      "Avoid caching large mutable objects in ThreadLocal across virtual threads; prefer ScopedValue for immutable request context.",
+      "Use StructuredTaskScope to bind parallel subtasks to a try-with-resources lifetime with automatic sibling cancellation.",
+      "Pair sealed interfaces, records and exhaustive switch (without default) to catch missing domain cases at compile time.",
+      "Use SequencedCollection and SequencedMap for O(1) first/last access and live non-copying reversed() views.",
+      "Opt into Generational ZGC in Java 21 with -XX:+UseZGC -XX:+ZGenerational for sub-millisecond pauses at lower CPU cost.",
+      "Audit explicit Charsets (JEP 400), -javaagent config (JEP 451), CLDR \\u202F spacing and Thread.stop() calls when upgrading from 17 to 21."
+    ]
+  }
+}

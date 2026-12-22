@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: with JUnit 5's default PER_METHOD lifecycle and two @Nested tests inside OrderPricingTest, how many times is OrderPricingTest instantiated and how many times does @BeforeEach run?",
+    "a": "Twice each. JUnit 5 creates a fresh test-class instance (and nested instance) per test method, running the outer @BeforeEach before each nested @BeforeEach so state never leaks across tests."
+  },
+  "1": {
+    "q": "Predict: a @ParameterizedTest uses @CsvSource with 4 rows and another uses @MethodSource returning 3 Arguments entries. How many test invocations does JUnit Jupiter report?",
+    "a": "7 distinct test invocations in total (4 + 3), each isolated with its own lifecycle and reported with its formatted arguments so a single failing boundary row is obvious immediately."
+  },
+  "2": {
+    "q": "Predict: InvoiceGenerator uses an injected Clock.fixed at 2026-03-15T10:00:00Z with a 30-day due window. What due date does it produce whether CI runs in Tokyo, UTC, or New York?",
+    "a": "2026-04-14 every single time. Because both the instant and ZoneOffset.UTC come from the fixed Clock rather than LocalDate.now(), host timezone and midnight rollovers never alter the result."
+  },
+  "3": {
+    "q": "Predict: an AssertJ SoftAssertions block has three failing assertions on one order summary. How many failures are reported in a single test run?",
+    "a": "All 3 failures together in one AssertionError summary. Standard assertions stop at the first failure, whereas SoftAssertions.assertSoftly collects every mismatch before failing."
+  },
+  "4": {
+    "q": "Predict: under @ExtendWith(MockitoExtension.class), a test stubs gateway.charge(...) in @BeforeEach, then tests an empty-cart guard that returns before calling the gateway. What happens?",
+    "a": "The test fails with UnnecessaryStubbingException. MockitoExtension enables strict stubbing by default, flagging unused stubs so tests stay clean and stub only what each scenario actually exercises."
+  },
+  "5": {
+    "q": "Predict: if you replace a mock repository with an in-memory fake implementing OrderRepository and then rename an internal helper method on OrderFulfillmentService, how many tests break?",
+    "a": "Zero. Because the tests assert persisted order state through the repository contract rather than mocking internal calls, internal refactoring keeps the suite green."
+  },
+  "6": {
+    "q": "Predict: a custom Extension stores a start timestamp in ExtensionContext.Store during beforeTestExecution and reads it in afterTestExecution. Why is Store safer than a field on the Extension class?",
+    "a": "Extension instances can be shared across parallel test executions. ExtensionContext.Store is scoped to the test's context namespace, keeping per-test state thread-safe and automatically cleaned up."
+  },
+  "7": {
+    "q": "Predict: in a @WebMvcTest(OrderController.class) slice test, are @Repository beans and the database connection pool loaded into the Spring ApplicationContext?",
+    "a": "No. @WebMvcTest loads only MVC infrastructure (controllers, filters, Jackson codecs, ControllerAdvice) and requires collaborators like OrderService to be supplied as @MockitoBean mocks, cutting startup to a fraction of a second."
+  },
+  "8": {
+    "q": "Predict: a @DataJpaTest with Testcontainers runs a PostgreSQL native upsert query (ON CONFLICT DO NOTHING) and a unique-constraint test. What happens if you run that same query against H2 in default mode?",
+    "a": "H2 rejects PostgreSQL-specific syntax or behaves differently on constraints and JSONB columns. Testcontainers executes the exact PostgreSQL engine and Flyway migrations that run in production."
+  },
+  "9": {
+    "q": "Predict: a suite has 240 unit tests (0.9 s total), 35 slice/Testcontainers tests (14 s), and 5 end-to-end journey tests (22 s). How long does the inner dev loop take when filtering with @Tag(\"unit\")?",
+    "a": "Under 1 second. Separating fast unit tests from tagged integration tests lets developers get near-instant feedback locally while CI runs the full pyramid."
+  }
+}

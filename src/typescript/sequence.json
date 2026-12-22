@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "title": "Compile-time types meet runtime data in Angular",
+  "subtitle": "Trace how strict TypeScript and Angular template checking guard an invoice screen from tsconfig.json down to ((structural typing)), ((type narrowing)) at the HTTP boundary, Signal state, and strict templates.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "compile", "name": "Compile Time" },
+    { "id": "runtime", "name": "Browser Runtime" }
+  ],
+  "participants": [
+    { "id": "dev", "name": "Developer", "role": "authors TS & templates", "kind": "person", "zone": "compile" },
+    { "id": "tsc", "name": "tsc + ngc", "role": "strict flags, templates", "kind": "service", "zone": "compile" },
+    { "id": "api", "name": "Billing API", "role": "untrusted JSON server", "kind": "server", "zone": "runtime" },
+    { "id": "svc", "name": "InvoiceService", "role": "inject(), guards, HTTP", "kind": "service", "zone": "runtime" },
+    { "id": "cmp", "name": "InvoiceComponent", "role": "Signals, forms, view", "kind": "app", "zone": "runtime" }
+  ],
+  "channels": [
+    { "id": "types", "name": "Type contract", "color": "blue" },
+    { "id": "data", "name": "Runtime data", "color": "green" },
+    { "id": "diag", "name": "Guard / diagnostic", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "dev", "to": "tsc", "channel": "types",
+      "payload": "strict tsconfig",
+      "title": "Compiler loads strict TypeScript and Angular template flags",
+      "wire": "\"strict\": true, \"noUncheckedIndexedAccess\": true,\n\"angularCompilerOptions\": { \"strictTemplates\": true }",
+      "why": "Every downstream check depends on this baseline. Strict mode enables strictNullChecks and noImplicitAny, while noUncheckedIndexedAccess stops unsafe array indexing and strictTemplates type-checks HTML bindings using the same TS checker."
+    },
+    {
+      "from": "tsc", "to": "dev", "channel": "diag",
+      "payload": "TS2345: branded ID",
+      "title": "Branded types block swapped string IDs at compile time",
+      "wire": "payInvoice(customerId, invoiceId)\n-> TS2345: 'CustomerId' is not assignable to 'InvoiceId'",
+      "why": "Because TypeScript uses ((structural typing)), two plain string aliases are interchangeable. Adding a phantom brand property lets tsc reject swapped arguments before any code ships, then erases completely from the emitted JavaScript.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens to a branded type's phantom __brand property in the compiled JavaScript bundle?",
+        "options": [
+          { "text": "It is completely erased; the runtime value stays a plain string", "correct": true, "why": "Right. Branded types exist purely in the type system, giving nominal safety at compile time with zero runtime cost." },
+          { "text": "TypeScript wraps the string in an object with a __brand key", "why": "TypeScript never transforms values based on type aliases or intersections; types are erased at emit time." },
+          { "text": "Angular's DI container attaches the brand symbol at bootstrap", "why": "Branded types are a pure TypeScript pattern independent of Angular's runtime injector." }
+        ]
+      }
+    },
+    {
+      "from": "cmp", "to": "svc", "channel": "types",
+      "payload": "inject(InvoiceService)",
+      "title": "Component resolves typed service and config via inject()",
+      "wire": "private readonly svc = inject(InvoiceService);\nprivate readonly cfg = inject(BILLING_CONFIG);",
+      "why": "Unlike constructor decorators where a missing type annotation falls back to Object or any, inject(Token) infers the exact return type directly from the class or InjectionToken<T>, including T | null when { optional: true } is passed."
+    },
+    {
+      "from": "svc", "to": "api", "channel": "data",
+      "payload": "GET /invoices/42",
+      "title": "HttpClient requests raw JSON as unknown, not an unchecked cast",
+      "wire": "this.http.get<unknown>('/api/invoices/42')\n  .pipe(map(parseInvoice))",
+      "why": "Writing http.get<Invoice>() only tells TypeScript to trust the network blindly — generic type arguments vanish at runtime. Requesting unknown forces the service to validate the JSON shape before it enters the typed application."
+    },
+    {
+      "from": "api", "to": "svc", "channel": "diag",
+      "payload": "guard checks JSON",
+      "title": "Type predicate narrows untrusted JSON into a verified Invoice",
+      "wire": "if (!isInvoice(raw)) throw new SchemaError('Bad invoice');\n// raw is now narrowed from unknown -> Invoice",
+      "why": "A custom ((type guard)) (raw is Invoice) pairs runtime checks on field presence and types with compile-time ((type narrowing)). If the backend renames totalCents to amount, the error surfaces cleanly at the boundary instead of rendering NaN.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is unknown safer than any for an unvalidated HttpClient response?",
+        "options": [
+          { "text": "unknown forces narrowing or validation before reading any property", "correct": true, "why": "Right. TypeScript blocks property access on unknown until a guard or parser proves its shape, whereas any silently disables checking." },
+          { "text": "unknown automatically validates JSON schemas at runtime in Angular", "why": "TypeScript types are erased at runtime; unknown only enforces that you write the runtime check." },
+          { "text": "unknown is faster to deserialize inside HttpClient", "why": "Both compile to the exact same JavaScript JSON.parse call at runtime." }
+        ]
+      }
+    },
+    {
+      "from": "svc", "to": "cmp", "channel": "data",
+      "payload": "LoadState<Invoice>",
+      "title": "Service emits a discriminated union into a WritableSignal",
+      "wire": "state.set({ status: 'ready', invoice });\n// or { status: 'error', message: err.message }",
+      "why": "Instead of three independent booleans and nullable fields that allow impossible combinations (loading: true with error set), a discriminated union makes each state self-contained and narrows cleanly on status."
+    },
+    {
+      "from": "cmp", "to": "tsc", "channel": "types",
+      "payload": "template @switch check",
+      "title": "Angular strictTemplates verifies HTML control-flow narrowing",
+      "wire": "@switch (state().status) {\n  @case ('ready') { {{ state().invoice.totalCents }} }\n}",
+      "why": "ngc translates Angular templates into TypeScript type-check blocks (TCBs). Inside @case ('ready'), Angular narrows the union so reading invoice.totalCents compiles, while reading error.message in that branch fails the build.",
+      "check": {
+        "type": "choice",
+        "prompt": "If a template reads state().invoice inside @case ('loading'), what catches it?",
+        "options": [
+          { "text": "Angular's strictTemplates compiler fails the build with TS2339", "correct": true, "why": "Right. strictTemplates runs full TypeScript control-flow narrowing over @if and @switch blocks at compile time." },
+          { "text": "RxJS catches it and substitutes an empty string", "why": "Signals and template type checking do not involve RxJS; the error is caught during ng build." },
+          { "text": "Nothing at build time; it only crashes when the user clicks", "why": "With strictTemplates enabled, invalid member access on narrowed unions fails compilation before deployment." }
+        ]
+      }
+    },
+    {
+      "from": "cmp", "to": "svc", "channel": "data",
+      "payload": "NonNullable form PATCH",
+      "title": "Typed Reactive Form submits a strict Partial DTO",
+      "wire": "const dto: Pick<Invoice, 'dueDate' | 'notes'> = form.getRawValue();\nthis.svc.update(invoiceId, dto);",
+      "why": "NonNullableFormBuilder guarantees reset() restores defaults instead of null, and getRawValue() includes disabled controls with exact field types — matching the service's Pick<Invoice, ...> contract end-to-end."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "structural typing",
+      "definition": "TypeScript's rule that two types are compatible if their shapes match, regardless of their names — unlike nominal languages where class or alias names must match."
+    },
+    {
+      "term": "type narrowing",
+      "definition": "The compiler refining a broad type (like unknown or a union) to a more specific type inside a branch after control-flow checks such as typeof, in, ===, or a guard."
+    },
+    {
+      "term": "type guard",
+      "definition": "A runtime check — built-in or a custom function returning `x is T` — that convinces TypeScript a value has type T in the true branch."
+    }
+  ],
+  "closing": [
+    "Type safety in Angular is a chain: strict compiler flags protect TypeScript files, strictTemplates extends those same checks into HTML, and runtime guards bridge the gap where erased types meet external JSON.",
+    "Break any link — an unchecked http.get<T>(), an unguarded any, or a loose FormGroup — and bugs cross silently into production. Keep every link tight and refactors become mechanical."
+  ]
+}

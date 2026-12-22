@@ -1,10 +1,10 @@
 # How to use this learning
 
-This is a set of 31 study pages and a review library. Each page teaches one subject in several "views". The pages are plain HTML files: open them in a browser, no install and no server needed. This guide is for the learner; `README.md` is for whoever maintains the pages.
+This is a set of 54 study pages and a review library. Each page teaches one subject in several "views". The pages are plain HTML files: open them in a browser, no install and no server needed. This guide is for the learner; `README.md` is for whoever maintains the pages.
 
 ## 1. Start here
 
-1. Open `index.html` (the library). It lists the 31 subjects in groups and has the spaced-repetition review.
+1. Open `index.html` (the library). It lists the 54 subjects in groups and has the spaced-repetition review.
 2. Pick one subject and open its page (for example `python-fundamentals.html`). Finish that page before starting a second one.
 3. Come back to the library each day for a short review of what you learned.
 
@@ -31,6 +31,7 @@ Every page has **Learn** and **Quiz**. The other tabs vary, so check which tabs 
 | Tabs | Pages |
 | :- | :- |
 | Learn, Lab, Flow, Decide, Quiz, Debug | AI Capstone Projects, AI Security and Evaluation, Classical ML, Data Engineering, Docker, FastAPI, Fine-Tuning, LangGraph, Linux and Shell, Maths for AI, MCP, Prompt Engineering, Python Fundamentals, REST API Design |
+| Learn, Build, Flow, Decide, Quiz, Debug | The 23 pages added in December 2026 (Data Vectorization through JNI; see section 5). Their Build tab is a worked walkthrough with illustrative output rather than a recorded lab run. |
 | Learn, Lab, Explore, Flow, Quiz, Debug | Data Structures and Algorithms, Java 5 to 17, RAG Systems, SQL and PostgreSQL, System Design, Zero to Hero |
 | Learn, Build, Flow, Quiz, Debug | Angular, DevOps, Git and Gerrit, Playwright, Spring |
 | Learn, Lab, Flow, Quiz, Debug | Cucumber BDD |
@@ -76,14 +77,15 @@ Your progress is stored in your browser. The Claude-hosted library also keeps it
 
 ## 5. The subjects
 
-**Java and Spring**: Spring and Spring Boot, Java 5 to 17, Cucumber BDD.
-**Front end and testing**: Angular, Playwright.
-**Platform and delivery**: Git and Gerrit, DevOps, REST API Design, FastAPI, Docker, Linux and Shell.
+**Java and Spring**: Spring and Spring Boot, Java 5 to 17, Java 18 to 21, Design Patterns in Java, Java Testing (JUnit, Mockito, AssertJ), Hibernate and JPA, Gradle for Multi-Module Java, Swing and the Event Dispatch Thread, JNI, SWIG and Native Libraries, Cucumber BDD.
+**Front end and testing**: Angular, TypeScript for Angular Developers, RxJS and NgRx, GraphQL, Apollo and AG Grid, Playwright.
+**Platform and delivery**: Git and Gerrit, GitLab CI, Jenkins and Gerrit, DevOps, Observability, REST API Design, FastAPI, Docker, AWS Serverless Core, Linux and Shell.
 **Architecture and design**: System Design, Software Architecture.
-**Certification and security**: AWS AI Practitioner, Cyber Security.
+**Certification and security**: AWS AI Practitioner, Cyber Security, OAuth 2.0, OIDC and JWT.
 **Communication**: Better English.
-**Algorithms and data**: Data Structures and Algorithms, SQL and PostgreSQL 17, Python Fundamentals, Data Engineering with NumPy and Pandas.
-**AI and agents**: Maths for AI, Classical Machine Learning, Neural Networks and LLMs (Zero to Hero), Fine-Tuning LLMs, Prompt Engineering, RAG Systems, Model Context Protocol, LangGraph, AI Security and Evaluation, AI Product Lifecycle, AI Capstone Projects.
+**Algorithms and data**: Data Structures and Algorithms, SQL and PostgreSQL 17, JDBC and Oracle SQL, Neo4j and Cypher, XML, XSD and XSLT, Python Fundamentals, Data Engineering with NumPy and Pandas.
+**AI and agents**: Maths for AI, Classical Machine Learning, Neural Networks and LLMs (Zero to Hero), Fine-Tuning LLMs, Prompt Engineering, Data Vectorization, Document Ingestion for RAG, RAG Systems, LangChain Essentials, Model Context Protocol, LangGraph, AI Coding Agents and Harness Engineering, AI Security and Evaluation, AI Product Lifecycle, AI Capstone Projects.
+**Finance and domain**: Collateral Management for Engineers, Fixed Income and Structured Finance for Engineers.
 
 ### Suggested orders
 
@@ -96,6 +98,7 @@ Your progress is stored in your browser. The Claude-hosted library also keeps it
 The pages say where each number comes from.
 
 - **Lab numbers** come from runs recorded in `src/labs/<name>/out/`. The library lists the tool version behind each subject ("Lab run on ..."), and each page's subtitle and Lab steps name the versions too.
+- **The 23 pages added in December 2026 have no lab run.** Their Build steps show illustrative output, written to be realistic but not recorded on a machine, and the library shows no "Lab run on" line for them. Check their numbers and version-specific details against the Further reading links.
 - **Scripted parts are labelled.** The Prompt Engineering, AI Security and Capstone labs use a scripted model and call no real LLM, so they teach the system around a model, not language quality.
 - **Doc-sourced notes are labelled** ("from the docs; not run in this lab"). Examples: Spring gRPC, Playwright's cookie-matching change, and streaming replication in PostgreSQL.
 - **Timings vary** by machine. Treat them as orders of magnitude.

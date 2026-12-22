@@ -1,0 +1,102 @@
+{
+  "name": "JNI, SWIG and Native Libraries on the JVM",
+  "slug": "jni-swig-jvm",
+  "sub": "Native interoperability on the JVM for systems and backend engineers: JNI method binding and library loading, per-thread JNIEnv vs JavaVM, local and global reference lifecycles, array pinning and Direct ByteBuffer zero-copy, cross-boundary exception safety, SWIG interface files, typemaps and directors, C++ object ownership, hs_err_pid crash forensics, off-heap memory leak hunting with NMT and ASan, cross-platform native packaging, and modern alternatives from JNA to Java 22 Project Panama FFM. Twelve concepts, a ten-step worked walkthrough with representative outputs, a native-call lifecycle trace, an eight-decision scenario, 20 quiz questions and ten production failure cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#334E68; --on-accent:#FFFFFF; --tint:#E4EBF2; --tag:#243B53;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#8AA8C7; --on-accent:#0C1824; --tint:#1B2A3A; --tag:#ADC4DC;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts across the JVM-to-native boundary: native declarations and library loading, JNIEnv and JavaVM threading rules, local/global/weak references, array copying vs Direct ByteBuffer zero-copy, cross-boundary exceptions, SWIG typemaps, directors and C++ ownership, native crash forensics, off-heap leak diagnosis, cross-platform packaging, JNA trade-offs, and Java 22+ Project Panama FFM. Each has a plain explanation, an analogy, an Instead-of and Try pair, and an interview takeaway.",
+    "build": "A ten-step worked walkthrough with representative commands and illustrative outputs: compiling JNI headers with javac -h, attaching native threads via JavaVM, avoiding local reference table overflows, benchmarking zero-copy Direct ByteBuffers, bridging C++ and Java exceptions safely, wrapping C++ with SWIG typemaps and directors, reading hs_err_pid crash dumps, hunting off-heap leaks with NMT and ASan, and calling C directly with Java 22 Project Panama FFM. Predict each outcome before revealing the output.",
+    "quiz": "Twenty questions covering JNI binding, JNIEnv threading, reference leaks, array pinning, Modified UTF-8, pending exceptions, SWIG typemaps and ownership, hs_err_pid forensics, signal chaining, NMT, ABI packaging, JNA, and Panama FFM. Pick an answer to see why.",
+    "debug": "Ten production native-interop failures: UnsatisfiedLinkError across platforms, crashing on a cached JNIEnv pointer, local reference table exhaustion, GC stall inside GetPrimitiveArrayCritical, silent abort on a pending exception, SWIG double-free after ownership transfer, director callback deadlocks, SIGSEGV in native C++, creeping RSS off-heap leaks, and glibc ABI mismatches."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Systems analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the code",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to build, audit, and debug native JVM integrations.",
+    "Solid grasp of the JNI boundary. Review the concepts behind the ones you missed.",
+    "Revisit Learn and the Build walkthrough, then retry."
+  ],
+  "ranks": [
+    "Native bridge architect",
+    "Senior JVM engineer",
+    "Systems engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Diagnosed",
+    "done": "Diagnosed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One native request from Java through JNI/SWIG into C++ and off-heap memory: library init, zero-copy Direct ByteBuffer passing, thread attachment, exception checking, and deterministic native cleanup. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural and operational decisions as the lead JVM engineer integrating a C++ media and compression engine: choosing FFM vs JNI vs SWIG, zero-copy buffers, reference safety, C++ ownership, crash hardening, off-heap memory limits, and multi-platform delivery. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "Java Native Interface (JNI) Specification",
+      "url": "https://docs.oracle.com/en/java/javase/22/docs/specs/jni/index.html",
+      "note": "official rules for JNIEnv, references, exceptions, and invocation API"
+    },
+    {
+      "label": "SWIG 4.2 Java Documentation",
+      "url": "https://www.swig.org/Doc4.2/Java.html",
+      "note": "typemaps, directors, C++ memory ownership, and exception handling"
+    },
+    {
+      "label": "JEP 454: Foreign Function & Memory API",
+      "url": "https://openjdk.org/jeps/454",
+      "note": "Project Panama Arena, MemorySegment, and Linker in Java 22+"
+    },
+    {
+      "label": "OpenJDK Native Memory Tracking & Crash Guide",
+      "url": "https://docs.oracle.com/en/java/javase/22/troubleshoot/native-memory-tracking.html",
+      "note": "diagnosing off-heap leaks with jcmd VM.native_memory and hs_err_pid"
+    }
+  ]
+}

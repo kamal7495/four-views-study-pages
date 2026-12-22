@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Principal test architect, Java billing platform",
+  "subtitle": "Eight engineering calls that turn a slow, flaky Java suite into a fast, trustworthy safety net.",
+  "theme": "ember",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You just joined a 25-engineer Java 21 / Spring Boot team running a subscription billing platform. Their CI build takes 34 minutes, fails randomly twice a day, and engineers have started skipping local test runs before pushing pull requests.",
+      "Half the codebase still runs JUnit 4, unit tests break whenever someone renames a private helper method, and last month a PostgreSQL migration bug shipped to production even though all H2 repository tests were green."
+    ],
+    "role": {
+      "title": "You are the principal test architect",
+      "description": "You set the team's testing patterns, CI strategy, and library conventions across JUnit 5, Mockito, AssertJ, Spring slices, and Testcontainers."
+    },
+    "goal": "Cut the local feedback loop to seconds, eliminate nondeterministic flakes, catch real SQL and HTTP regressions, and make refactors safe."
+  },
+  "questions": [
+    {
+      "id": "junit-migration",
+      "situation": "The repository has 900 legacy JUnit 4 tests using @Rule and @RunWith(SpringRunner.class), plus 300 new JUnit 5 tests. Leadership wants new tests in JUnit 5 immediately without halting feature delivery for a big-bang rewrite.",
+      "prompt": "How do you configure the build for an incremental migration?",
+      "options": [
+        {
+          "text": "Run JUnit 5 Platform with both junit-jupiter and junit-vintage-engine so old and new tests execute side by side",
+          "correct": true,
+          "why": "The JUnit Platform Launcher runs multiple TestEngines in one build: Jupiter executes JUnit 5 tests while Vintage executes legacy JUnit 4 tests until each module is migrated."
+        },
+        {
+          "text": "Freeze feature work for three sprints and mechanically search-and-replace every JUnit 4 import across all 900 files",
+          "tempting": "Finishes the migration in one clean sweep.",
+          "why": "A mechanical rewrite stalls delivery and breaks custom JUnit 4 @Rule and @RunWith runners that do not map one-to-one without thoughtful JUnit 5 Extension redesign.",
+          "trap": true
+        },
+        {
+          "text": "Keep writing all new tests in JUnit 4 until every legacy class is retired so the codebase uses only one API",
+          "tempting": "Consistency sounds cleaner than running two engines.",
+          "why": "Writing more JUnit 4 tests increases migration debt and gives up @Nested, @ParameterizedTest, and composable Extensions."
+        },
+        {
+          "text": "Disable the 900 JUnit 4 tests in CI and re-enable them one by one only after someone rewrites them",
+          "tempting": "Immediately makes the JUnit 5 build green.",
+          "why": "Turning off 900 existing tests removes regression coverage for the billing core while you are actively shipping changes."
+        }
+      ],
+      "takeaway": "Use JUnit Platform with Jupiter and Vintage engines to migrate incrementally without losing coverage."
+    },
+    {
+      "id": "flaky-clock",
+      "situation": "Three billing-cycle tests pass all afternoon in London but fail at 00:05 UTC in CI because InvoiceCalculator calls LocalDate.now() internally to check whether a grace period has expired.",
+      "prompt": "How do you eliminate this flakiness permanently?",
+      "options": [
+        {
+          "text": "Configure Gradle and Jenkins to automatically retry any failing test up to three times before failing the build",
+          "tempting": "Retries silence CI alerts in five minutes.",
+          "why": "Retries hide real bugs and still fail during the entire post-midnight window when every retry observes the same wall-clock date.",
+          "trap": true
+        },
+        {
+          "text": "Inject java.time.Clock into InvoiceCalculator, use Clock.systemUTC() in production, and pass Clock.fixed(...) in tests",
+          "correct": true,
+          "why": "An injected Clock makes time an explicit input. Every test runs against the exact same instant and timezone regardless of where or when CI executes."
+        },
+        {
+          "text": "Skip the grace-period tests between 23:00 and 01:00 UTC using JUnit Assumptions.assumeTrue",
+          "tempting": "Avoids the boundary window without editing production code.",
+          "why": "Skipping tests around midnight means your suite stops testing the exact boundary where real billing bugs happen."
+        },
+        {
+          "text": "Mock the static LocalDate.now() method using mockito-inline in every test class that touches dates",
+          "tempting": "Requires zero changes to production constructors.",
+          "why": "Static mocking couples tests to internal calls, complicates parallel execution, and hides a genuine design smell (ambient global time)."
+        }
+      ],
+      "takeaway": "Inject java.time.Clock so time-dependent logic is 100% deterministic in any timezone."
+    },
+    {
+      "id": "over-mocking",
+      "situation": "An engineer refactors DiscountEngine to split one private pricing method into two collaborator helper classes. Business outputs are identical, yet 38 unit tests fail on Mockito verify(...) and verifyNoMoreInteractions(...) checks.",
+      "prompt": "What rule do you establish for mocking across the codebase?",
+      "options": [
+        {
+          "text": "Keep mocking every collaborator, but replace verifyNoMoreInteractions with lenient stubs everywhere",
+          "tempting": "Stops strict-stubbing failures right away.",
+          "why": "Lenient stubs mask dead setup and still leave tests coupled to internal call sequences instead of observable behavior.",
+          "trap": true
+        },
+        {
+          "text": "Ban Mockito completely and run every single test against the full Spring Boot context and live Docker services",
+          "tempting": "Zero mocks means zero mock breakage.",
+          "why": "Running every domain rule through Spring and Docker collapses the test pyramid and makes the dev loop painfully slow."
+        },
+        {
+          "text": "Instantiate real domain objects and in-memory fakes for internal collaborators; mock only external I/O boundaries",
+          "correct": true,
+          "why": "Testing observable state and return values through real domain collaborators makes refactors safe, while reserving mocks for true boundaries like payment gateways and email senders."
+        },
+        {
+          "text": "Mark internal helper methods package-private and write dedicated Mockito spy tests for each helper",
+          "tempting": "Gives fine-grained line coverage on every helper.",
+          "why": "Spying on internal helpers locks tests to implementation structure and makes every future refactor even more brittle."
+        }
+      ],
+      "takeaway": "Mock architectural boundaries, not domain internals; assert observable behavior and state."
+    },
+    {
+      "id": "h2-vs-pg",
+      "situation": "A repository migration added a PostgreSQL partial unique index and an INSERT ... ON CONFLICT DO UPDATE query. All @DataJpaTest runs passed against H2 in PostgreSQL compatibility mode, but production threw PSQLException on deploy.",
+      "prompt": "How should repository tests run going forward?",
+      "options": [
+        {
+          "text": "Run @DataJpaTest against a real PostgreSQL container via Testcontainers with @ServiceConnection and Flyway migrations",
+          "correct": true,
+          "why": "Testcontainers exercises the real PostgreSQL engine, native SQL, indexes, and Flyway scripts, catching dialect and constraint bugs before merge."
+        },
+        {
+          "text": "Add more compatibility flags to the H2 JDBC URL and rewrite native queries in JPQL only",
+          "tempting": "H2 starts in milliseconds without Docker.",
+          "why": "H2 compatibility modes still diverge on JSONB, locking, partial indexes, and Postgres-specific upsert semantics.",
+          "trap": true
+        },
+        {
+          "text": "Mock the JpaRepository interface in all tests and rely on staging deployments to catch SQL errors",
+          "tempting": "Removes database setup from CI entirely.",
+          "why": "Mocking repositories proves nothing about your SQL, schema migrations, or JPA entity mappings."
+        },
+        {
+          "text": "Point every developer's local test run at a single shared staging PostgreSQL server in AWS",
+          "tempting": "Uses real PostgreSQL without running containers locally.",
+          "why": "A shared mutable database causes cross-developer race conditions, network latency, and unreproducible CI failures."
+        }
+      ],
+      "takeaway": "Never trust H2 to validate production SQL; run @DataJpaTest against Testcontainers PostgreSQL."
+    },
+    {
+      "id": "slice-speed",
+      "situation": "Your Spring Boot integration suite has 65 test classes. Almost every class uses @SpringBootTest, @DirtiesContext, and its own @MockitoBean combinations, causing Spring to boot 58 separate ApplicationContexts in CI.",
+      "prompt": "How do you cut the suite runtime dramatically without losing coverage?",
+      "options": [
+        {
+          "text": "Double the CI runner CPU and RAM while keeping @DirtiesContext on every test class for safety",
+          "tempting": "Buying hardware takes no code changes.",
+          "why": "Bigger runners mask context thrashing temporarily, while each new test class continues to add seconds of cold Spring startup.",
+          "trap": true
+        },
+        {
+          "text": "Move web and JPA tests to @WebMvcTest / @DataJpaTest slices, remove unnecessary @DirtiesContext, and share one base IT config",
+          "correct": true,
+          "why": "Slices load only the needed layer, and sharing a consistent Spring test configuration lets Spring's TestContext cache reuse one ApplicationContext across many classes."
+        },
+        {
+          "text": "Combine all 65 test classes into a single giant Java file with 400 test methods so only one context boots",
+          "tempting": "Guarantees a single ApplicationContext.",
+          "why": "A monolithic test file destroys modularity and still does not require @DirtiesContext removal; Spring already caches contexts across separate classes with matching configs."
+        },
+        {
+          "text": "Run integration tests only once a week on Sunday nights instead of on pull requests",
+          "tempting": "Pull request pipelines become fast immediately.",
+          "why": "Delayed feedback lets broken commits pile up for days, turning simple fixes into painful debugging sessions."
+        }
+      ],
+      "takeaway": "Use Spring test slices and preserve TestContext caching by avoiding unnecessary @DirtiesContext and divergent mock configurations."
+    },
+    {
+      "id": "param-matrix",
+      "situation": "TaxCalculatorTest has 16 copy-pasted @Test methods that differ only by country code, subtotal, VAT exemption flag, and expected tax amount. Last week someone missed updating 3 of them after a rule change.",
+      "prompt": "How do you refactor this test class?",
+      "options": [
+        {
+          "text": "Replace the 16 methods with one @ParameterizedTest backed by @CsvSource or @MethodSource with descriptive display names",
+          "correct": true,
+          "why": "@ParameterizedTest runs every case as an isolated JUnit invocation with its own lifecycle and clear failure reporting, while keeping the rule matrix in one readable place."
+        },
+        {
+          "text": "Put all 16 cases inside a single @Test method with a plain for-loop over a list of inputs",
+          "tempting": "Eliminates duplication with standard Java.",
+          "why": "A plain for-loop stops at the first failing row, hides remaining failures, and skips per-case @BeforeEach isolation.",
+          "trap": true
+        },
+        {
+          "text": "Keep all 16 methods because copy-pasted tests are always safer than parameterized ones",
+          "tempting": "Each method is standalone and obvious.",
+          "why": "Excessive copy-pasting bloats files, makes missing edge cases hard to spot, and causes drift when setup changes."
+        },
+        {
+          "text": "Generate 10,000 random tax inputs inside one @Test method and verify the result is never negative",
+          "tempting": "Tests far more inputs with less code.",
+          "why": "Weak oracle checks like '>= 0' miss wrong rates, and unseeded random inputs make failures unreproducible."
+        }
+      ],
+      "takeaway": "Use @ParameterizedTest with @CsvSource or @MethodSource for isolated, readable boundary matrices."
+    },
+    {
+      "id": "assertion-clarity",
+      "situation": "When InvoiceExporterTest fails in CI, the log prints only 'AssertionFailedError: expected: <true> but was: <false>' because the test checks multiple fields with assertTrue(a && b && c).",
+      "prompt": "How should the team rewrite these assertions?",
+      "options": [
+        {
+          "text": "Add System.out.println statements before every assertTrue so developers can inspect the raw object in CI logs",
+          "tempting": "Prints the values without learning a new assertion library.",
+          "why": "Console prints flood CI logs on passing runs and still force developers to diff expected and actual values manually.",
+          "trap": true
+        },
+        {
+          "text": "Use AssertJ fluent assertions with extracting/tuple, usingRecursiveComparison, and SoftAssertions.assertSoftly",
+          "correct": true,
+          "why": "AssertJ produces pinpointed field-level diffs, supports collection projection via extracting/tuple, and reports every mismatched field in one run when grouped with SoftAssertions."
+        },
+        {
+          "text": "Catch AssertionError inside the test and rethrow RuntimeException with a hardcoded message",
+          "tempting": "Guarantees a custom message appears in the stack trace.",
+          "why": "Swallowing AssertionError destroys IDE diff tooling and hides the actual mismatched values."
+        },
+        {
+          "text": "Compare the entire JSON string of the invoice using assertEquals(expectedJson, actualJson)",
+          "tempting": "Checks every field in one line.",
+          "why": "Raw string comparison is brittle against key ordering, formatting, and generated timestamps."
+        }
+      ],
+      "takeaway": "Use AssertJ fluent assertions and SoftAssertions so CI logs immediately pinpoint every field mismatch."
+    },
+    {
+      "id": "strict-mocks",
+      "situation": "A refund bug reached production because a test stubbed paymentGateway.refund(\"ord-1\", 500) using lenient Mockito settings. When code mistakenly passed 5000 cents instead of 500, the stub returned null instead of failing.",
+      "prompt": "How do you prevent silent stub mismatches and verify exact outgoing payloads?",
+      "options": [
+        {
+          "text": "Use any() and anyLong() in every stub so argument changes never cause stubbing errors",
+          "tempting": "Prevents stubbing exceptions when amounts change.",
+          "why": "Wildcard matchers everywhere defeat the point of verifying that the service computed the right refund amount.",
+          "trap": true
+        },
+        {
+          "text": "Enable MockitoExtension strict stubbing (default) and inspect outgoing boundary payloads with ArgumentCaptor plus AssertJ",
+          "correct": true,
+          "why": "Strict stubbing catches mismatched arguments immediately with PotentialStubbingProblem, and ArgumentCaptor lets AssertJ verify every field of the outgoing gateway request."
+        },
+        {
+          "text": "Wrap every mock return value in Optional.ofNullable inside production code so null mocks never throw",
+          "tempting": "Makes production code defensive against nulls.",
+          "why": "Masking a mismatched mock call in production code hides the exact bug the unit test was supposed to catch."
+        },
+        {
+          "text": "Remove all return-value assertions and only check verify(paymentGateway).refund(any(), any())",
+          "tempting": "Verifies the gateway was invoked.",
+          "why": "Checking only that refund was called without verifying the amount or currency would have missed the 10x refund bug completely."
+        }
+      ],
+      "takeaway": "Keep Mockito strict stubbing enabled and assert exact outgoing boundary payloads with ArgumentCaptor."
+    }
+  ],
+  "summary": {
+    "heading": "A fast, trustworthy Java test suite in eight decisions",
+    "closing": [
+      "You enabled incremental migration with JUnit Platform's Jupiter and Vintage engines, removed midnight flakes by injecting Clock, protected refactors by mocking only external boundaries, caught real SQL bugs with @DataJpaTest and Testcontainers, and restored CI speed through slices and Spring TestContext caching.",
+      "You also replaced duplicated tests with @ParameterizedTest, swapped opaque assertTrue checks for AssertJ fluent and soft assertions, and kept Mockito strict stubbing with ArgumentCaptor so mismatched boundary calls fail loudly."
+    ],
+    "takeaways": [
+      "Run Jupiter and Vintage engines side by side on JUnit Platform for incremental JUnit 4 migration.",
+      "Inject java.time.Clock and deterministic ID/random suppliers instead of calling static system clocks.",
+      "Use real domain objects and fakes internally; mock only external I/O boundaries.",
+      "Validate real SQL, indexes, and migrations with @DataJpaTest + Testcontainers PostgreSQL.",
+      "Protect Spring's TestContext cache by preferring slices and avoiding unnecessary @DirtiesContext.",
+      "Combine Mockito strict stubbing, ArgumentCaptor, and AssertJ fluent assertions for loud, clear failures."
+    ]
+  }
+}

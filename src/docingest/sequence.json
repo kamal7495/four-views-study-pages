@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One policy PDF through an incremental RAG ingestion pipeline",
+  "subtitle": "An updated multi-column policy PDF is fingerprinted, routed through layout and OCR extraction, deduplicated and redacted for PII, split into parent-child chunks, embedded, upserted with ACLs, reconciled with tombstone deletes and verified by a quality gate.",
+  "theme": "paper",
+  "zones": [
+    { "id": "ingest", "name": "Discovery & Parsing" },
+    { "id": "index", "name": "Embedding & Index" }
+  ],
+  "participants": [
+    { "id": "connector", "name": "Source connector", "role": "discovers & hashes files", "kind": "service", "zone": "ingest" },
+    { "id": "parser", "name": "Layout & OCR parser", "role": "extracts text, tables, blocks", "kind": "service", "zone": "ingest" },
+    { "id": "worker", "name": "Chunk & hygiene worker", "role": "chunks, redacts, enriches", "kind": "app", "zone": "ingest" },
+    { "id": "embedder", "name": "Embedding service", "role": "encodes child chunks", "kind": "service", "zone": "index" },
+    { "id": "store", "name": "Vector & doc store", "role": "upserts, tombstones, gates", "kind": "database", "zone": "index" }
+  ],
+  "channels": [
+    { "id": "data", "name": "Document flow", "color": "blue" },
+    { "id": "sync", "name": "Index write", "color": "green" },
+    { "id": "gate", "name": "Quality & control", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "connector", "to": "parser", "channel": "data",
+      "payload": "PDF + content hash",
+      "title": "Detect the updated PDF via content hash and pipeline version",
+      "wire": "doc_id=policy-42  sha256=9c4e..a1  pipeline_ver=v2.4\nmanifest_prev=4a1b..f0  -> status=CHANGED (skip 1,842 unchanged files)",
+      "why": "The connector computes a ((content hash)) combined with the parser and chunker version. Only changed or newly configured files enter the expensive extraction stage, keeping incremental syncs fast and deterministic.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why include pipeline_ver alongside the raw file SHA-256 in the fingerprint?",
+        "options": [
+          { "text": "So parser or chunker upgrades trigger re-ingestion even when source bytes did not change", "correct": true, "why": "Right. If you hash only file bytes, upgrading OCR or changing chunk size silently skips every existing document." },
+          { "text": "To make the vector embedding dimension larger on each release", "why": "The fingerprint controls change detection; embedding dimensions come from the embedding model." },
+          { "text": "Because SHA-256 cannot hash binary PDF files reliably", "why": "SHA-256 hashes arbitrary bytes deterministically; the version tag tracks transformation code changes." }
+        ]
+      }
+    },
+    {
+      "from": "parser", "to": "worker", "channel": "data",
+      "payload": "blocks + atomic tables",
+      "title": "Route native vs scanned pages and preserve reading order",
+      "wire": "pages 1..7: native 2-col layout sorted (col, y)\npage 8: 12 chars, 94% raster -> OCR (conf=0.95)\ntables: 2 Markdown blocks, headers preserved",
+      "why": "Born-digital pages use layout-aware column sorting so left and right columns never interleave. Page 8 is a scanned signature annex routed to OCR, and tables are emitted as structured Markdown blocks rather than flattened cell runs."
+    },
+    {
+      "from": "worker", "to": "worker", "channel": "gate",
+      "payload": "dedup + redact PII",
+      "title": "Drop near-duplicates and redact PII before embedding",
+      "wire": "minhash_sim(policy-42, mirror-copy)=0.96 -> drop mirror\npii_redacted: {EMAIL: 3, SSN: 1} -> [REDACTED_EMAIL], [REDACTED_SSN]",
+      "why": "Exact and near-duplicate mirrors are collapsed before embedding so identical copies never crowd top-k retrieval. Sensitive entities are redacted from both the child text to be embedded and the stored parent payload before any data leaves the trust boundary.",
+      "check": {
+        "type": "choice",
+        "prompt": "Where must PII redaction be applied during ingestion?",
+        "options": [
+          { "text": "Only on the vector embedding input, keeping raw PII in the parent text store", "why": "If raw PII stays in the parent text store, the retriever still feeds it straight into the LLM prompt and answer." },
+          { "text": "On the canonical text before both parent storage and child embedding", "correct": true, "why": "Right. Redacting before storage and embedding ensures neither the embedding API nor retrieved context ever sees raw PII." },
+          { "text": "Only after the LLM generates its final answer to the user", "why": "Output filtering does not stop raw PII from being sent to third-party embedding models or stored in the vector index." }
+        ]
+      }
+    },
+    {
+      "from": "worker", "to": "embedder", "channel": "data",
+      "payload": "enriched child chunks",
+      "title": "Build parent-child chunks with section breadcrumbs",
+      "wire": "parent_id=policy-42#p2 (860 tok) -> 4 child chunks (<=240 tok)\nchild[0]: \"[Travel Policy | Reimbursement > Flights | 2026-01] ...\"",
+      "why": "With ((parent-child)) chunking, compact child chunks match specific queries sharply while their parent_id points to the full surrounding section for LLM synthesis. Prepending the document title, section path and effective date resolves ambiguous pronouns."
+    },
+    {
+      "from": "embedder", "to": "worker", "channel": "data",
+      "payload": "vectors + model tag",
+      "title": "Return normalized vectors tagged with model version",
+      "wire": "batch=9 chunks  model=text-embed-v3  dim=1536  truncated=0\nlatency=140ms  tokens_total=2,084",
+      "why": "Every chunk was budgeted with the model's real tokenizer so truncated=0. Tagging vectors with the embedding model ID prevents mixing incompatible vector spaces during model migrations."
+    },
+    {
+      "from": "worker", "to": "store", "channel": "sync",
+      "payload": "upsert + ACL metadata",
+      "title": "Upsert deterministic chunk IDs with tenant and ACL filters",
+      "wire": "upsert 9 child vectors + 3 parent docs\nmetadata: {doc_id: policy-42, tenant: acme, groups: [fte, legal], effective: 2026-01-01}",
+      "why": "Deterministic IDs derived from doc_id, chunk index and content hash make retries idempotent—re-running the batch never creates duplicate rows. Stamping tenant and ACL groups enables mandatory pre-filtering at query time."
+    },
+    {
+      "from": "worker", "to": "store", "channel": "sync",
+      "payload": "delete stale chunks",
+      "title": "Reconcile previous chunk IDs and delete orphans",
+      "wire": "prev_ids=14  new_ids=9  stale_diff=5\nDELETE vector_ids=[policy-42:9..13]  tombstone_logged=true",
+      "why": "Because the revised policy shrank from 14 chunks to 9, five old chunks would survive a plain upsert as zombie citations. Comparing against the prior manifest and issuing ((tombstone)) deletes removes every obsolete clause atomically.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if an edited document shrinks from 14 chunks to 9 and the pipeline only runs upsert?",
+        "options": [
+          { "text": "The vector store automatically garbage-collects chunks 9 through 13", "why": "Vector stores do not know chunks 9..13 belong to an old revision unless the pipeline explicitly deletes them." },
+          { "text": "Chunks 9 through 13 remain live and can be retrieved as outdated policy answers", "correct": true, "why": "Right. Upserting 0..8 leaves 9..13 orphaned in the index until explicit diff-based deletion removes them." },
+          { "text": "The upsert fails with a schema conflict error", "why": "Upsert succeeds silently on the 9 supplied IDs, making stale-chunk drift easy to miss without reconciliation." }
+        ]
+      }
+    },
+    {
+      "from": "store", "to": "connector", "channel": "gate",
+      "payload": "eval gate + commit",
+      "title": "Verify ingestion quality metrics before advancing sync cursor",
+      "wire": "ocr_conf_p10=0.91 (>=0.80)  empty_pages=0.0%  pii_leaks=0\ngolden_recall_at_5=0.90 (>=0.85) -> GATE PASS, manifest committed",
+      "why": "Before advancing the incremental sync cursor or switching the production alias, automated checks verify OCR quality, token distributions, zero PII leakage and golden-set retrieval recall so silent parser regressions never reach users."
+    }
+  ],
+  "glossary": [
+    { "term": "content hash", "definition": "A deterministic digest (such as SHA-256) of normalized document bytes plus the parser/chunker version, used to skip unchanged files and trigger re-indexing when code changes." },
+    { "term": "parent-child", "definition": "A two-tier chunking pattern that embeds small child chunks for sharp retrieval matching while fetching their larger parent section for LLM generation." },
+    { "term": "tombstone", "definition": "An explicit deletion record or diff-driven delete issued for removed documents or orphaned chunk IDs so superseded text cannot survive in the index." }
+  ],
+  "closing": [
+    "Reliable RAG starts long before prompt engineering: every retrieval failure traced back to garbled columns, orphaned headers, leaked documents or zombie clauses is actually an ingestion bug.",
+    "By separating deterministic parsing and hygiene from model-dependent embedding—and enforcing content hashes, ACL metadata, tombstone cleanup and quality gates—incremental re-indexing becomes boring, repeatable and auditable."
+  ]
+}

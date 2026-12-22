@@ -1,0 +1,102 @@
+{
+  "name": "Design Patterns in Java",
+  "slug": "design-patterns-in-java",
+  "sub": "Modern idiomatic Gang of Four design patterns in Java 17 and 21: fluent and stepped Builders versus telescoping constructors, Factory Method and Abstract Factory, Strategy with lambdas and enums, Template Method versus composition, Decorator stacks, Adapter versus Facade, JDK and CGLIB Proxies, Observer event buses, Command and Chain of Responsibility, exhaustive State machines with sealed interfaces and records, Singleton pitfalls versus dependency injection, Visitor versus pattern matching, and avoiding patternitis. Twelve concepts, a ten-step worked Java walkthrough with illustrative outputs, a runtime dispatch trace, an architecture decision quiz, 20 quiz questions and ten production failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#2C4A6E; --on-accent:#FFFFFF; --tint:#E2EAF3; --tag:#1F3754;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#84B0E0; --on-accent:#0A1829; --tint:#18293E; --tag:#A7C8EC;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts covering classic GoF patterns as written in modern Java 17 and 21: Builders, Factories, Strategy lambdas, composition over Template Method, Decorator middleware, Adapter and Facade, Dynamic Proxies, Observer listeners, Command and Chain of Responsibility, sealed State machines, Singleton versus DI, and pattern matching over Visitor without patternitis.",
+    "build": "Walk through a realistic ten-step Java 21 checkout and payment subsystem, predicting each outcome before inspecting the representative output: stepped Builders, Abstract Factories, Strategy lambdas, composition hooks, Decorator stacks, Adapter and Facade, JDK dynamic proxies, Chain and Observer events, sealed State transitions, and replacing Visitor with pattern matching.",
+    "quiz": "Twenty questions on creational, structural, and behavioural patterns in Java 17 and 21, proxy mechanics, concurrency pitfalls, and when to skip a pattern. Pick an answer to see why.",
+    "debug": "Ten production Java failures rooted in misused patterns: leaked mutable builder lists, proxy self-invocation bypass, final methods breaking subclass proxies, listener memory leaks, double-checked locking without volatile, dropped chain links, inverted security and cache decorators, constructor hook calls, stateful strategy races, and default branches hiding sealed states."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Software analogy",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the code",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to choose, refactor, and review Java design patterns without over-engineering.",
+    "Solid grasp. Review the concepts behind the questions you missed.",
+    "Revisit Learn and the Build walkthrough, then try again."
+  ],
+  "ranks": [
+    "Principal architect",
+    "Senior Java engineer",
+    "Java engineer",
+    "Getting there"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One checkout request flowing through idiomatic Java patterns: Builder construction, a CheckoutFacade, a Chain of Responsibility, a JDK Dynamic Proxy wrapping a Decorator stack, an Adapter to a legacy SDK, a sealed State machine, and an Observer event bus. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural decisions as staff engineer refactoring a sprawling Java 21 billing platform: builders, strategies, proxies, decorators, state transitions, singletons, pattern matching, and curbing patternitis. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "JEP 409: Sealed Classes",
+      "url": "https://openjdk.org/jeps/409",
+      "note": "closed hierarchies for exhaustive state and domain modelling"
+    },
+    {
+      "label": "JEP 441: Pattern Matching for switch",
+      "url": "https://openjdk.org/jeps/441",
+      "note": "type patterns, guards, and exhaustive dispatch replacing Visitor"
+    },
+    {
+      "label": "JDK 21 java.lang.reflect.Proxy API",
+      "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/reflect/Proxy.html",
+      "note": "interface-based dynamic proxies and InvocationHandler rules"
+    },
+    {
+      "label": "Java Language Specification (SE 21)",
+      "url": "https://docs.oracle.com/javase/specs/jls/se21/html/index.html",
+      "note": "records, enums, lambdas, and the Java memory model"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "name": "RxJS and NgRx",
+  "slug": "rxjs-and-ngrx",
+  "sub": "Reactive streams and predictable state in Angular: cold vs hot Observables, Subjects, higher-order flattening (switchMap, mergeMap, concatMap, exhaustMap), combination operators, inner catchError and retry backoff, subscription teardown, NgRx unidirectional data flow, memoized selectors and createFeature, NgRx Entity, SignalStore, RxJS-Signal interop and marble testing. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a reactive lifecycle trace, an eight-decision scenario quiz, 20 quiz questions and ten production failure cases.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#8B2276; --on-accent:#FFFFFF; --tint:#F7E3F3; --tag:#6E185D;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#E882D3; --on-accent:#2B0624; --tint:#381531; --tag:#F0A8E1;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve core concepts from cold vs hot Observables to marble testing: Subjects, higher-order mapping operators, stream combination, error recovery and retry backoff, teardown with async pipe and takeUntilDestroyed, NgRx Actions, Reducers, Effects, memoized selectors, NgRx Entity, SignalStore and RxJS-Signal interop. Each concept pairs a plain explanation with an analogy, an Instead-of and Try comparison and an interview rule of thumb.",
+    "build": "Walk through ten progressive TypeScript steps building a reactive Order Desk feature—from cold Observables and Subjects to flattening operators, error resilience, subscription teardown, NgRx Actions, Reducers, Entity selectors, Effects, SignalStore interop and virtual-time marble tests. Predict each outcome before checking the representative terminal output.",
+    "quiz": "Twenty scenario and concept questions covering cold vs hot streams, Subjects, flattening and combination operators, error handling, teardown, NgRx Store, Entity, SignalStore, Signal interop and marble testing. Pick an answer to see why.",
+    "debug": "Ten production failures from real RxJS and NgRx apps: out-of-order search results, a dead Effect after one HTTP 500, a hanging forkJoin, a leaked shareReplay socket, duplicate checkout charges, an OnPush table ignoring mutated state, a blank combineLatest dashboard, an NG0203 DestroyRef error, coalesced toObservable writes and an infinite Effect loop."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Symptom",
+  "quizLink": "Work the failures",
+  "verdicts": [
+    "Ready to architect, review and debug RxJS and NgRx applications.",
+    "Solid grasp. Revisit the concepts behind any questions you missed.",
+    "Review Learn and the Build walkthrough, then run the quiz again."
+  ],
+  "ranks": [
+    "Reactive architect",
+    "Senior Angular engineer",
+    "Angular engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "One live search keystroke through RxJS, NgRx and Signals: action dispatch, pure reducer update, switchMap cancellation, retry and inner catchError, normalized Entity write, memoized selector and toSignal rendering. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architecture decisions as the frontend lead for a live order-desk platform: race conditions, double submits, surviving Effect errors, forkJoin hangs, socket leaks, global vs local state, selector memoization and deterministic marble tests. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "RxJS Official Documentation",
+      "url": "https://rxjs.dev/guide/overview",
+      "note": "Observables, Subjects, operators and marble testing"
+    },
+    {
+      "label": "NgRx Official Documentation",
+      "url": "https://ngrx.io/docs",
+      "note": "Store, Effects, Entity, createFeature and selectors"
+    },
+    {
+      "label": "NgRx SignalStore Guide",
+      "url": "https://ngrx.io/guide/signals",
+      "note": "signalStore, withState, withComputed and rxMethod"
+    },
+    {
+      "label": "Angular RxJS Interop Guide",
+      "url": "https://angular.dev/ecosystem/rxjs-interop",
+      "note": "toSignal, toObservable and takeUntilDestroyed"
+    }
+  ]
+}

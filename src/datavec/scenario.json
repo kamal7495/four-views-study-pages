@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Staff search engineer, multi-tenant RAG platform",
+  "subtitle": "Eight architecture decisions for a 100M-document vector retrieval system under strict latency and RAM budgets.",
+  "theme": "forest",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the staff search engineer for a B2B knowledge platform hosting 100 million chunks across 8,000 enterprise tenants. Each query must stay under 40 ms p95 with Recall@10 above 0.93 while strictly isolating tenant data.",
+      "So far, the prototype stores 1536d FP32 vectors in an unquantized HNSW cluster costing $28k/month in RAM, misses exact SKU and error-code lookups, returns empty pages for small tenants, and broke recall during its last embedding model update."
+    ],
+    "role": {
+      "title": "You are the staff search engineer",
+      "description": "You set the vectorization pipeline, quantization tier, index topology, filtering strategy, and migration workflow."
+    },
+    "goal": "Cut cluster memory by at least 6x while holding Recall@10 >= 0.93, fixing exact-term and small-tenant queries, and making model upgrades zero-downtime."
+  },
+  "questions": [
+    {
+      "id": "metric-norm",
+      "situation": "Your encoder outputs variable-norm embeddings depending on document length. Profiling shows cosine similarity spends extra cycles dividing by vector norms on every HNSW edge comparison.",
+      "prompt": "How do you configure the vector pipeline and distance metric?",
+      "options": [
+        {
+          "text": "Switch the index to raw inner product without changing the vectors",
+          "tempting": "Inner product skips the norm division immediately.",
+          "why": "Without L2 normalization, inner product biases rankings toward high-magnitude vectors rather than directional similarity.",
+          "trap": true
+        },
+        {
+          "text": "L2-normalize every document and query vector to unit length, then use inner product",
+          "correct": true,
+          "why": "On unit-norm vectors, inner product equals cosine similarity exactly while running on fast SIMD dot-product kernels."
+        },
+        {
+          "text": "Keep unnormalized vectors and switch to L1 Manhattan distance instead",
+          "tempting": "L1 avoids floating-point squares and square roots.",
+          "why": "L1 still depends on vector magnitude and does not match the angular geometry the embedding model was trained on."
+        },
+        {
+          "text": "Scale every vector by a fixed constant of 0.01 before indexing",
+          "tempting": "Smaller numbers look closer to unit scale.",
+          "why": "A fixed constant preserves relative magnitude ratios; only dividing each vector by its own L2 norm normalizes it."
+        }
+      ],
+      "takeaway": "L2-normalize once at encode time so fast inner-product kernels return exact cosine rankings."
+    },
+    {
+      "id": "dim-quant",
+      "situation": "100M vectors at 1536d FP32 require ~614 GB of raw RAM before HNSW graph links. Finance asks you to fit the hot index under 120 GB RAM while keeping Recall@10 >= 0.93.",
+      "prompt": "Which compression strategy meets both the RAM cap and recall target?",
+      "options": [
+        {
+          "text": "Use 1-bit binary quantization directly and return top-10 Hamming hits with no rescoring",
+          "tempting": "32x compression easily fits everything in 20 GB RAM.",
+          "why": "Direct binary Hamming search without oversampling and higher-precision rescoring drops Recall@10 well below 0.90 on 100M corpora.",
+          "trap": true
+        },
+        {
+          "text": "Slice Matryoshka embeddings to 512d, re-normalize, quantize to INT8 in RAM, and 4x oversample with FP16/FP32 rescoring from disk",
+          "correct": true,
+          "why": "512d INT8 cuts raw RAM 12x (from ~614 GB to ~51 GB), leaving room for HNSW links while 4x oversampling plus exact rescoring preserves ~0.95 Recall@10."
+        },
+        {
+          "text": "Drop every fourth document from older tenants until the FP32 index fits in 120 GB",
+          "tempting": "Zero algorithm changes and predictable RAM.",
+          "why": "Deleting customer documents destroys recall completely for missing data and violates enterprise retention contracts."
+        },
+        {
+          "text": "Keep 1536d FP32 vectors in RAM and shrink HNSW M from 16 down to 2",
+          "tempting": "Lower M reduces graph memory overhead.",
+          "why": "The vectors themselves are ~614 GB regardless of M, and M=2 fractures the HNSW graph and collapses recall."
+        }
+      ],
+      "takeaway": "Combine Matryoshka truncation, INT8 quantization in RAM, and oversampled rescoring from disk for high recall at a fraction of FP32 memory."
+    },
+    {
+      "id": "index-type",
+      "situation": "In addition to the 100M hot corpus, a new compliance archive adds 800M cold documents searched at 5 QPS with a relaxed 120 ms p95 latency SLA and a tight memory budget.",
+      "prompt": "Which ANN index family fits the 800M cold archive?",
+      "options": [
+        {
+          "text": "In-memory FP32 HNSW with M=32 so cold queries stay under 5 ms",
+          "tempting": "One index type everywhere simplifies operations.",
+          "why": "800M vectors in RAM-resident HNSW would require multiple terabytes of memory for only 5 QPS of cold traffic.",
+          "trap": true
+        },
+        {
+          "text": "Exact brute-force flat scan across all 800M vectors on every query",
+          "tempting": "Guaranteed 1.00 recall with no index training.",
+          "why": "Scanning 800M vectors per query blows past the 120 ms SLA unless backed by huge GPU fleets."
+        },
+        {
+          "text": "IVF-PQ (or disk-backed DiskANN/IVF-SQ) with tuned nlist and nprobe plus rescoring",
+          "correct": true,
+          "why": "IVF-PQ shrinks each vector to tens of bytes using Voronoi cells and subspace codebooks, fitting 800M docs cheaply within a 120 ms latency budget."
+        },
+        {
+          "text": "A single B-tree index on the first float coordinate of each embedding",
+          "tempting": "Standard relational databases already have B-trees.",
+          "why": "A 1D B-tree cannot partition high-dimensional proximity; nearest neighbors differ wildly along any single coordinate."
+        }
+      ],
+      "takeaway": "Use HNSW for hot, low-latency tiers and IVF-PQ or disk-backed ANN when memory budget dominates at hundreds of millions of vectors."
+    },
+    {
+      "id": "hybrid-sku",
+      "situation": "Support escalates that engineers searching for 'ERR_4092' or part number 'XR-9910-B' get generic troubleshooting guides instead of the exact ticket mentioning that identifier.",
+      "prompt": "How do you fix exact-identifier retrieval without hurting natural-language queries?",
+      "options": [
+        {
+          "text": "Raise HNSW efSearch from 64 to 512 so the dense index searches deeper",
+          "tempting": "Higher efSearch always improves recall.",
+          "why": "ANN recall only approaches the dense encoder's exact ranking; if the dense encoder maps rare SKUs poorly, deeper search cannot invent lexical precision.",
+          "trap": true
+        },
+        {
+          "text": "Replace dense embeddings with pure BM25 keyword search across the platform",
+          "tempting": "BM25 nails exact SKUs and error codes instantly.",
+          "why": "Dropping dense embeddings breaks semantic paraphrase queries where users do not share the document's exact wording."
+        },
+        {
+          "text": "Run dense and BM25/SPLADE sparse retrieval in parallel and combine results with Reciprocal Rank Fusion",
+          "correct": true,
+          "why": "Hybrid retrieval pairs lexical precision for SKUs and codes with dense semantic recall, and RRF merges both without brittle score-scale tuning."
+        },
+        {
+          "text": "Add raw BM25 scores directly to cosine similarities and sort by the sum",
+          "tempting": "A single weighted sum is trivial to code.",
+          "why": "Unbounded BM25 scores (0–40) swamp bounded cosine scores (0–1) unless carefully normalized or fused by rank."
+        }
+      ],
+      "takeaway": "Pair dense embeddings with BM25 or SPLADE and merge via RRF so exact codes and semantic paraphrases both rank reliably."
+    },
+    {
+      "id": "tenant-filter",
+      "situation": "Small tenants hold only 0.05% of total chunks. Today the service fetches top_k=10 from the global HNSW index and then filters by tenant_id in application code, returning zero results 90% of the time.",
+      "prompt": "How do you guarantee full, fast, isolated top-10 results for every tenant?",
+      "options": [
+        {
+          "text": "Increase the global post-filter fetch from top_k=10 to top_k=50",
+          "tempting": "Fetching 5x more candidates is a one-line change.",
+          "why": "At 0.05% selectivity, 50 global hits still yield an expected 0.025 matching documents—almost always empty.",
+          "trap": true
+        },
+        {
+          "text": "Use single-stage filtered HNSW (with exact pre-filter fallback below a selectivity threshold) or tenant-partitioned sub-indexes",
+          "correct": true,
+          "why": "Evaluating tenant bitmaps inside graph traversal—and falling back to exact scan or per-tenant partitions for tiny subsets—guarantees 10 valid hits without graph disconnection."
+        },
+        {
+          "text": "Append the tenant_id string into the text before embedding so each tenant clusters naturally",
+          "tempting": "It avoids any metadata filter logic at query time.",
+          "why": "Embedding tenant IDs offers zero security isolation and cannot guarantee other tenants' documents will not appear in top-k."
+        },
+        {
+          "text": "Cache the first 10 results returned for any tenant and reuse them for future queries",
+          "tempting": "Never returns an empty page again.",
+          "why": "Returning cached hits from unrelated queries breaks relevance completely."
+        }
+      ],
+      "takeaway": "Never rely on post-filtering at low selectivity; use filtered ANN with exact pre-filter fallback or tenant partitioning."
+    },
+    {
+      "id": "chunk-window",
+      "situation": "Legal customers report that indemnification clauses on page 12 of 20-page PDFs never surface in search. Ingestion currently feeds the entire extracted PDF directly into a 512-token embedding model.",
+      "prompt": "What change fixes retrieval of deep clauses?",
+      "options": [
+        {
+          "text": "Split documents into overlapping 300–450 token structure-aware chunks with section headers attached before embedding",
+          "correct": true,
+          "why": "Chunking inside the 512-token window prevents silent tail truncation, overlap preserves boundary sentences, and headers retain section context."
+        },
+        {
+          "text": "Strip all punctuation and vowels so more words fit inside 512 tokens",
+          "tempting": "Shorter strings mean fewer tokens.",
+          "why": "Mangling words breaks subword tokenization into unknown fragments and destroys semantic quality.",
+          "trap": true
+        },
+        {
+          "text": "Duplicate the PDF text three times so the encoder assigns it stronger weights",
+          "tempting": "Repetition emphasizes key terms.",
+          "why": "The 512-token cap still truncates everything past the opening page, making the tail even less reachable."
+        },
+        {
+          "text": "Embed only the document title and filename to stay safely under 512 tokens",
+          "tempting": "Fast ingestion and tiny storage.",
+          "why": "Titles rarely mention specific deep clauses, so body-level searches still miss completely."
+        }
+      ],
+      "takeaway": "Chunk documents well inside the model's token limit with overlap and structural context so tail passages are never silently truncated."
+    },
+    {
+      "id": "model-upgrade",
+      "situation": "Your ML team ships embed-v3, which improves domain Recall@10 by +7 points over embed-v2. You cannot take search offline for the 14 hours required to re-embed all 100M chunks.",
+      "prompt": "How do you migrate production traffic from embed-v2 to embed-v3?",
+      "options": [
+        {
+          "text": "Point the query encoder to embed-v3 immediately and re-embed documents lazily as they are updated",
+          "tempting": "Zero extra storage cost and instant rollout.",
+          "why": "Vectors from v2 and v3 live in incompatible coordinate spaces; querying a v2 index with v3 embeddings destroys recall immediately.",
+          "trap": true
+        },
+        {
+          "text": "Build a versioned v3 shadow collection, dual-write live mutations to v2 and v3, backfill history, verify canary recall, then flip the read alias",
+          "correct": true,
+          "why": "Dual-writing keeps v3 fresh during the 14-hour backfill, canary checks verify quality before cutover, and an atomic alias flip gives zero downtime and instant rollback."
+        },
+        {
+          "text": "Average the v2 and v3 query vectors during the 14-hour window so both match partially",
+          "tempting": "Blending sounds like a smooth transition.",
+          "why": "Averaging vectors from different latent spaces produces a meaningless point that matches neither v2 nor v3 documents."
+        },
+        {
+          "text": "Keep v2 forever because re-indexing 100M chunks is always too risky",
+          "tempting": "Zero migration effort.",
+          "why": "Skipping model upgrades leaves +7 Recall@10 on the table; versioned shadow collections make re-indexing routine and safe."
+        }
+      ],
+      "takeaway": "Treat embedding spaces as incompatible schemas: migrate with versioned shadow indexes, dual writes, backfill, and atomic alias swaps."
+    },
+    {
+      "id": "recall-bench",
+      "situation": "An engineer proposes lowering HNSW efSearch from 128 to 32 and switching from INT8 to binary quantization to shave 8 ms off p95 latency, claiming 'the top results look good on five manual queries.'",
+      "prompt": "How do you validate this change before shipping?",
+      "options": [
+        {
+          "text": "Compare index latency alone in staging; if p95 drops by 8 ms, approve the PR",
+          "tempting": "Latency is easy to measure and clearly improved.",
+          "why": "Fast garbage is still broken search; you can always hit 1 ms latency by returning random neighbors.",
+          "trap": true
+        },
+        {
+          "text": "Compute exact brute-force FP32 top-10 ground truth on a 1,000+ query production sample and plot Recall@10 against p95 latency",
+          "correct": true,
+          "why": "Measuring ANN results against exact brute-force neighbors across representative queries reveals the true Recall@10 vs latency Pareto frontier before users are hurt."
+        },
+        {
+          "text": "Check whether the average cosine score of returned documents stays above 0.70",
+          "tempting": "High average similarity looks healthy on a dashboard.",
+          "why": "In high dimensions, mediocre neighbors still score ~0.72 while true top-10 matches at 0.86 are missed."
+        },
+        {
+          "text": "Ask five engineers to eyeball ten more queries in Slack and vote on whether results feel relevant",
+          "tempting": "Human review catches obvious junk.",
+          "why": "Small subjective checks cannot detect a 6-point Recall@10 regression or tail-tenant filter degradation."
+        }
+      ],
+      "takeaway": "Always benchmark ANN and quantization changes against exact brute-force ground truth on a real query sample before trading recall for speed."
+    }
+  ],
+  "summary": {
+    "heading": "A 100M-vector retrieval stack, in eight decisions",
+    "closing": [
+      "You normalized embeddings once to unlock fast inner-product kernels, stacked Matryoshka 512d slicing with INT8 HNSW and oversampled rescoring to stay under 120 GB RAM, routed cold 800M archives to IVF-PQ, paired dense search with BM25/SPLADE via RRF, replaced post-filtering with filtered traversal, chunked inside token limits, migrated models through dual-write shadow collections, and gated tuning on brute-force Recall@10 benchmarks.",
+      "Every trap looked like a cheap shortcut—raw dot product, unrescored binary, deeper dense search for SKUs, bigger post-filter fetches, or lazy in-place model swaps—and each fails predictably under production scale."
+    ],
+    "takeaways": [
+      "L2-normalize embeddings once so inner product matches cosine similarity at SIMD speed.",
+      "Stack Matryoshka prefix truncation + INT8 quantization + 4x oversampled FP32 rescoring for ~10x RAM savings with minimal recall loss.",
+      "Choose HNSW for hot low-latency tiers and IVF-PQ or disk-backed ANN for massive cold tiers.",
+      "Fuse dense vectors with BM25 or SPLADE using Reciprocal Rank Fusion so exact IDs and semantic queries both win.",
+      "Avoid post-filtering at low selectivity; evaluate filters inside ANN traversal or partition by tenant.",
+      "Treat new embedding models as incompatible spaces and migrate via versioned shadow collections with dual writes and Recall@10 gates."
+    ]
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "title": "A fraud-check write and read through a Neo4j cluster",
+  "subtitle": "A Python service records a high-value transfer on the cluster leader, captures a causal bookmark, and immediately traverses a 3-hop fraud ring on a read follower using parameterized Cypher and index-free adjacency.",
+  "theme": "blueprint",
+  "zones": [
+    { "id": "app-tier", "name": "Application" },
+    { "id": "cluster", "name": "Neo4j cluster" }
+  ],
+  "participants": [
+    { "id": "svc", "name": "Fraud API", "role": "risk checks, bookmarks", "kind": "app", "zone": "app-tier" },
+    { "id": "drv", "name": "Neo4j Driver", "role": "Bolt pool, routing table", "kind": "service", "zone": "app-tier" },
+    { "id": "leader", "name": "Cluster Leader", "role": "writes, Raft consensus", "kind": "database", "zone": "cluster" },
+    { "id": "follower", "name": "Read Follower", "role": "read queries, page cache", "kind": "database", "zone": "cluster" },
+    { "id": "store", "name": "Graph Store", "role": "indexes, pointer chains", "kind": "other", "zone": "cluster" }
+  ],
+  "channels": [
+    { "id": "bolt", "name": "Bolt query", "color": "blue" },
+    { "id": "sync", "name": "Cluster / store", "color": "teal" },
+    { "id": "reply", "name": "Result / bookmark", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "svc",
+      "to": "drv",
+      "channel": "bolt",
+      "payload": "execute_write(record_tx)",
+      "title": "Application starts a managed write transaction",
+      "wire": "driver = GraphDatabase.driver('neo4j://graph.internal:7687', auth=(...))\nwith driver.session(bookmark_manager=bm) as s:\n    s.execute_write(record_transfer, tx_id='T-901', src='A1', dst='A2', amt=9800)",
+      "why": "Using the neo4j:// scheme lets the driver consult its cached routing table and choose the current cluster leader for writes. Managed transaction functions (execute_write) also retry automatically on transient leader switches or deadlocks.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does the service use neo4j:// and execute_write instead of bolt:// and session.run?",
+        "options": [
+          { "text": "neo4j:// routes writes to the leader and execute_write retries transient failures", "correct": true, "why": "Right. bolt:// pins traffic to one host (failing if that host becomes a follower), and session.run does not automatically retry transient cluster errors." },
+          { "text": "bolt:// does not support TLS encryption or query parameters", "why": "bolt+s:// supports TLS and parameters; the difference between bolt:// and neo4j:// is cluster routing." },
+          { "text": "execute_write skips Raft replication to lower write latency", "why": "All cluster writes commit through Raft consensus regardless of which driver method sends them." }
+        ]
+      }
+    },
+    {
+      "from": "drv",
+      "to": "leader",
+      "channel": "bolt",
+      "payload": "RUN MERGE + $params",
+      "title": "Driver sends parameterized Cypher over a pooled Bolt socket",
+      "wire": "BEGIN {mode: 'w', bookmarks: ['FB:kcwQ...4820']}\nRUN \"MERGE (a:Account {id: $src}) MERGE (b:Account {id: $dst}) MERGE (a)-[t:TRANSFERRED {txId: $txId}]->(b) ON CREATE SET t.amount = $amt\"\nPARAMS {src: 'A1', dst: 'A2', txId: 'T-901', amt: 9800}",
+      "why": "Because values arrive in $params instead of concatenated strings, the leader reuses a compiled execution plan from its ((query plan cache)) and blocks Cypher injection. Merging each node separately avoids creating duplicate accounts when the relationship is new."
+    },
+    {
+      "from": "leader",
+      "to": "store",
+      "channel": "sync",
+      "payload": "lock key + write edge",
+      "title": "Leader acquires uniqueness key locks and updates pointers",
+      "wire": "NodeIndexSeek(Account.id='A1') -> AcquireIndexEntryLock\nNodeIndexSeek(Account.id='A2') -> AcquireIndexEntryLock\nCreateRelationship(:TRANSFERRED, txId='T-901', nextRelPtr=...)",
+      "why": "UNIQUENESS constraints on Account.id and TRANSFERRED.txId both accelerate lookups and hold index-entry locks during MERGE so concurrent workers cannot create duplicate nodes or edges."
+    },
+    {
+      "from": "leader",
+      "to": "follower",
+      "channel": "sync",
+      "payload": "Raft append tx #4821",
+      "title": "Leader commits through Raft and streams tx #4821 to followers",
+      "wire": "RaftAppendEntries(term=14, txId=4821, ops=[CREATE_REL(A1->A2, T-901)])\nQuorum ACK (2/3 voting members) -> tx #4821 durable",
+      "why": "Once a majority of voting servers persists tx #4821, the leader commits. Followers apply the transaction log asynchronously, so a follower may lag behind the leader by a few milliseconds."
+    },
+    {
+      "from": "leader",
+      "to": "drv",
+      "channel": "reply",
+      "payload": "COMMIT + bookmark #4821",
+      "title": "Leader returns the commit result and a causal bookmark",
+      "wire": "SUCCESS {bookmark: 'FB:kcwQ...4821', stats: {relationships_created: 1}}",
+      "why": "The driver records the returned ((causal bookmark)) in the shared BookmarkManager. That opaque token identifies transaction #4821 so subsequent reads can demand a server state at least that fresh.",
+      "check": {
+        "type": "choice",
+        "prompt": "What can happen if the next read session omits the bookmark on a 3-node cluster?",
+        "options": [
+          { "text": "A lagging follower can serve a stale view that does not yet include transfer T-901", "correct": true, "why": "Right. Without the bookmark, the driver can route execute_read to a follower whose Raft log has not yet applied tx #4821." },
+          { "text": "The cluster rejects the read with a syntax error", "why": "Bookmarks are optional; omitting them simply relaxes causal consistency to eventual consistency." },
+          { "text": "The follower locks the entire graph until the leader flushes its page cache", "why": "Followers never take global locks for reads; bookmarks only wait for the follower's applied transaction ID to catch up." }
+        ]
+      }
+    },
+    {
+      "from": "svc",
+      "to": "drv",
+      "channel": "bolt",
+      "payload": "execute_read + bookmark",
+      "title": "Service triggers a 3-hop ring check on a read follower",
+      "wire": "with driver.session(bookmark_manager=bm) as s:\n    rings = s.execute_read(find_rings, start_id='A1', min_amt=5000)\n# Driver routes read-only tx to follower with bookmark 'FB:kcwQ...4821'",
+      "why": "Passing the same BookmarkManager automatically attaches bookmark #4821 to the read transaction while offloading the graph traversal from the leader to a read follower."
+    },
+    {
+      "from": "follower",
+      "to": "store",
+      "channel": "sync",
+      "payload": "seek A1 + chase 3 hops",
+      "title": "Follower waits for tx #4821, then traverses local pointers",
+      "wire": "WaitForTx(4821) -> ready (3 ms)\nNodeIndexSeek(Account.id='A1') -> 1 row\nExpand(All) [:TRANSFERRED]-> [:TRANSFERRED]-> [:TRANSFERRED]-> (A1)",
+      "why": "After confirming tx #4821 is applied, the follower uses the RANGE index to locate A1 once and then follows direct relationship pointers in memory via ((index-free adjacency)). Traversal work depends only on A1's local neighborhood, not total graph size.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does expanding 3 hops from Account A1 stay fast even as the database grows from 1M to 100M accounts?",
+        "options": [
+          { "text": "After the initial index seek, each hop follows direct pointers proportional only to local node degree", "correct": true, "why": "Right. Index-free adjacency makes each hop O(degree) rather than probing a global join index that grows with table size." },
+          { "text": "Neo4j precomputes and caches every 3-hop path whenever a node is created", "why": "Paths are traversed on demand from adjacency lists, not pre-materialized across the graph." },
+          { "text": "The follower splits the 3-hop query into three separate SQL JOIN tables", "why": "Neo4j stores native node and relationship records with direct record pointers rather than relational join tables." }
+        ]
+      }
+    },
+    {
+      "from": "follower",
+      "to": "svc",
+      "channel": "reply",
+      "payload": "1 cycle found (112 hits)",
+      "title": "Follower streams the detected ring back to the Fraud API",
+      "wire": "RECORD {cycle: ['A1', 'A2', 'A7', 'A1'], total: 29100}\nSUCCESS {t_last: 4ms, db_hits: 112}",
+      "why": "The Fraud API receives the exact circular transfer path including the just-committed T-901 edge, flags the accounts for review, and leaves the cluster leader free to ingest new payments."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "query plan cache",
+      "definition": "Neo4j's in-memory cache of compiled Cypher execution plans keyed by query text; parameterized queries hit the cache repeatedly instead of recompiling."
+    },
+    {
+      "term": "causal bookmark",
+      "definition": "An opaque transaction marker returned on commit and sent with later reads so a cluster follower waits until that commit is applied before executing."
+    },
+    {
+      "term": "index-free adjacency",
+      "definition": "A native graph storage design where each node stores direct pointers to its connected relationships, making multi-hop traversal proportional to local degree rather than total graph size."
+    }
+  ],
+  "closing": [
+    "A clustered Neo4j workflow separates concerns cleanly: parameterized managed writes commit through Raft on the leader with constraint locks, while heavy multi-hop reads scale out across followers.",
+    "Causal bookmarks bridge the gap between leader writes and follower reads without forcing every read back onto the leader, and index-free adjacency keeps deep traversals predictable as the dataset grows."
+  ]
+}

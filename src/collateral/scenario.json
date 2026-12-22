@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "title": "Lead Collateral Systems Architect",
+  "subtitle": "Eight architecture and operations decisions building a UMR-compliant bilateral and cleared collateral platform.",
+  "theme": "ember",
+  "scenario": {
+    "heading": "The mandate",
+    "setting": [
+      "You are the lead collateral systems architect at a regional derivatives dealer whose consolidated Aggregate Average Notional Amount (AANA) just crossed the $8B UMR Phase 6 threshold. Today the desk manages bilateral Variation Margin with scripts and email attachments, and clears interest rate swaps through an FCM.",
+      "Within six months you must ship an automated collateral platform handling bilateral VM, Regulatory IM (ISDA SIMM), tri-party custody integration, concentration and wrong-way risk checks, and intraday CCP liquidity monitoring."
+    ],
+    "role": {
+      "title": "Lead Collateral Systems Architect",
+      "description": "You own the margin calculation engine, eligibility and WWR compliance rules, dispute state machine, and settlement routing."
+    },
+    "goal": "Keep credit exposure tightly collateralized, pass UMR/EMIR/Dodd-Frank audits with zero findings, and minimize funding and operational drag."
+  },
+  "questions": [
+    {
+      "id": "im-netting",
+      "situation": "You are designing the daily margin call generator for bilateral swaps under UMR. Today you owe Counterparty Alpha $14M of SIMM Initial Margin while Alpha owes you $11M of SIMM Initial Margin, and you also owe Alpha $5M of Variation Margin.",
+      "prompt": "How should the engine structure the resulting margin calls?",
+      "options": [
+        {
+          "text": "Net the two IM figures to a single $3M IM pledge, and keep the $5M VM call separate",
+          "tempting": "Netting $14M against $11M saves $11M of funding immediately.",
+          "why": "Regulatory IM must be exchanged gross two-way into separate segregated accounts; netting IM leaves each party under-protected if the other defaults.",
+          "trap": true
+        },
+        {
+          "text": "Issue three distinct obligations: post $14M IM (segregated), collect $11M IM (segregated), and pay $5M VM (bilateral)",
+          "correct": true,
+          "why": "UMR mandates gross two-way IM exchange held in bankruptcy-remote third-party accounts, strictly separated from bilateral VM flows."
+        },
+        {
+          "text": "Combine net IM ($3M) and VM ($5M) into a single $8M bilateral cash transfer",
+          "tempting": "One payment instruction minimizes wire fees and operational touches.",
+          "why": "Commingling IM and VM violates both gross IM exchange and mandatory third-party segregation rules."
+        },
+        {
+          "text": "Skip IM calls whenever VM is exchanged daily, since daily VM eliminates counterparty credit risk",
+          "tempting": "Daily mark-to-market feels sufficient if prices move smoothly.",
+          "why": "VM covers past price moves up to default; IM is specifically required to cover 10-day close-out gap risk after a counterparty stops paying VM."
+        }
+      ],
+      "takeaway": "Always calculate, issue, and settle Regulatory IM gross two-way in segregated custody, separate from bilateral VM."
+    },
+    {
+      "id": "group-threshold",
+      "situation": "Your firm trades bilateral swaps with three subsidiaries of GlobalBank Group (London, New York, and Tokyo), each under its own IM CSA. SIMM IM owed to you is $22M (London), $20M (New York), and $18M (Tokyo).",
+      "prompt": "How must your engine apply the regulatory $50M IM exchange threshold?",
+      "options": [
+        {
+          "text": "Apply a $50M threshold to each legal entity separately, so no IM is called from any subsidiary",
+          "tempting": "Each subsidiary signs its own CSA, so storing threshold per CSA is simplest.",
+          "why": "Under UMR, the $50M IM threshold applies at the consolidated banking group level, not per subsidiary; granting $50M each illegally creates $150M of uncollateralized risk.",
+          "trap": true
+        },
+        {
+          "text": "Aggregate IM across the consolidated GlobalBank Group ($60M total) against one shared $50M cap, calling $10M",
+          "correct": true,
+          "why": "UMR requires tracking IM exposure at the ultimate parent / consolidated group hierarchy so combined uncollateralized IM never exceeds the $50M/€50M cap."
+        },
+        {
+          "text": "Divide $50M equally into $16.67M per subsidiary and never allow reallocation between them",
+          "tempting": "Static splits avoid cross-entity coordination.",
+          "why": "While allocated sub-limits are valid operationally, locking rigid equal splits without parent-level tracking causes unnecessary calls or breaches when activity shifts."
+        },
+        {
+          "text": "Set the IM threshold to $0 for every counterparty regardless of group size",
+          "tempting": "Zero threshold avoids tracking group hierarchies completely.",
+          "why": "Counterparties will reject an unnecessary $0 IM threshold because it forces immediate tri-party custodian onboarding and funding costs well before UMR requires it."
+        }
+      ],
+      "takeaway": "Model legal-entity parent hierarchies so the $50M/€50M IM threshold is enforced across the entire consolidated group."
+    },
+    {
+      "id": "dispute-settlement",
+      "situation": "At 09:30 NY you issue a $15.0M VM call to Counterparty Beta. Beta responds that their model values the portfolio at $13.6M and raises a formal dispute over the $1.4M gap (above the $500k dispute tolerance).",
+      "prompt": "What should your margin call workflow do next?",
+      "options": [
+        {
+          "text": "Put the entire $15.0M call on hold until both valuation teams resolve the $1.4M discrepancy",
+          "tempting": "Waiting avoids booking a second adjustment wire tomorrow.",
+          "why": "Freezing the call leaves $13.6M of agreed exposure completely uncollateralized overnight and breaches ISDA and UMR T+1 settlement expectations.",
+          "trap": true
+        },
+        {
+          "text": "Accept Beta's $13.6M number and close the call permanently to keep operations moving",
+          "tempting": "Closing quickly keeps STP rates high.",
+          "why": "Blindly waiving $1.4M systematically leaks uncollateralized exposure and masks broken trade bookings or stale market curves."
+        },
+        {
+          "text": "Book and settle the undisputed $13.6M today while routing the $1.4M gap to automated UTI portfolio reconciliation",
+          "correct": true,
+          "why": "ISDA dispute provisions require transferring the undisputed amount on schedule while portfolio recon isolates missing trades or curve differences driving the $1.4M delta."
+        },
+        {
+          "text": "Declare an Event of Default under the ISDA Master Agreement immediately at 10:00 NY",
+          "tempting": "Strict enforcement deters valuation disputes.",
+          "why": "A good-faith valuation dispute followed by undisputed settlement is routine under a CSA, not a failure-to-pay Event of Default."
+        }
+      ],
+      "takeaway": "Always split disputed calls: settle the undisputed amount today and trigger UTI-level portfolio reconciliation on the delta."
+    },
+    {
+      "id": "fx-haircut",
+      "situation": "Counterparty Gamma wants to post 5-year EUR German Bunds to meet a VM call under a USD-termination UMR CSA. The Bunds carry a 2% base sovereign haircut under the schedule.",
+      "prompt": "What total haircut must the collateral valuation engine apply?",
+      "options": [
+        {
+          "text": "Apply only the 2% sovereign haircut because EUR and USD are both G10 major currencies",
+          "tempting": "G10 liquidity makes currency conversion fast and cheap.",
+          "why": "Under UMR/EMIR/Dodd-Frank, any mismatch between collateral currency and CSA termination currency (or settlement currency, per regime) triggers an additional 8% FX haircut regardless of G10 liquidity.",
+          "trap": true
+        },
+        {
+          "text": "Apply a 10% total haircut (2% sovereign base haircut plus the mandatory 8% cross-currency FX add-on)",
+          "correct": true,
+          "why": "Regulatory schedules add an 8% FX haircut when the collateral asset currency does not match the CSA termination currency (for VM/IM currency mismatch rules), giving 90% valuation percentage."
+        },
+        {
+          "text": "Reject EUR Bunds automatically because non-USD bonds are never eligible under a USD CSA",
+          "tempting": "Single-currency collateral simplifies the valuation engine.",
+          "why": "Cross-currency sovereign bonds are widely eligible under CSAs and UMR — they simply carry the additional 8% FX haircut."
+        },
+        {
+          "text": "Apply 8% FX haircut only to clean price and leave accrued interest un-haircutted",
+          "tempting": "Accrued coupons are paid soon, so they seem safer.",
+          "why": "Haircuts always apply to the full dirty market value (clean price plus accrued interest) converted to the base currency."
+        }
+      ],
+      "takeaway": "Price bonds on a dirty basis and apply the 8% cross-currency FX haircut whenever collateral currency mismatches the CSA currency rule."
+    },
+    {
+      "id": "wwr-screening",
+      "situation": "During a volatile credit week, Counterparty Delta proposes pledging $12M of A-rated senior bonds issued by Delta Treasury Finance Ltd., a wholly owned funding subsidiary of Delta.",
+      "prompt": "How should your automated eligibility engine handle this pledge?",
+      "options": [
+        {
+          "text": "Accept the bonds because they meet the A-rating floor and Delta Treasury Finance has a different LEI than Delta",
+          "tempting": "Automated rating and exact-LEI checks both pass.",
+          "why": "Checking only exact LEI misses parent-subsidiary affiliation; if Delta defaults, its funding subsidiary's bonds collapse at the exact same moment (Specific Wrong-Way Risk).",
+          "trap": true
+        },
+        {
+          "text": "Reject the pledge via ultimate-parent affiliate linkage due to Specific Wrong-Way Risk",
+          "correct": true,
+          "why": "UMR and sound risk governance prohibit accepting securities issued by the counterparty or any entity in its consolidated affiliate group."
+        },
+        {
+          "text": "Accept the bonds but double the standard corporate bond haircut from 8% to 16%",
+          "tempting": "A larger haircut seems to buffer extra risk.",
+          "why": "A 16% haircut does nothing against jump-to-default correlation where collateral recovery collapses alongside counterparty default."
+        },
+        {
+          "text": "Accept the bonds for Variation Margin only, and block them only for Initial Margin",
+          "tempting": "VM is revalued daily, which feels safer than 10-day IM.",
+          "why": "Wrong-way risk invalidates collateral protection in default for both VM and IM; affiliate securities are ineligible for both."
+        }
+      ],
+      "takeaway": "Screen issuer-to-counterparty linkage at the ultimate-parent hierarchy level to block Specific Wrong-Way Risk."
+    },
+    {
+      "id": "substitution-flow",
+      "situation": "At 11:00 London time, Counterparty Epsilon's repo desk urgently asks to substitute $25M of on-the-run 10Y US Treasuries currently pledged to you with $25M (post-haircut) of off-the-run Treasuries.",
+      "prompt": "How must your collateral system orchestrate the substitution?",
+      "options": [
+        {
+          "text": "Release the recalled 10Y Treasuries immediately so Epsilon can meet its repo cutoff, then collect replacements by 16:00",
+          "tempting": "Fast release helps client relationships and usually settles fine.",
+          "why": "Releasing pledged assets before replacement collateral settles creates a $25M uncollateralized daylight gap that becomes a total loss if Epsilon fails or defaults intraday.",
+          "trap": true
+        },
+        {
+          "text": "Require the replacement Treasuries to settle (or lock simultaneously in tri-party/DvP) before releasing the recalled bonds",
+          "correct": true,
+          "why": "Receive-before-release (or atomic tri-party swap) guarantees continuous collateral coverage with zero intraday uncollateralized exposure."
+        },
+        {
+          "text": "Refuse all collateral substitutions under bilateral CSAs to eliminate operational risk",
+          "tempting": "Zero substitutions means zero substitution bugs.",
+          "why": "ISDA CSAs grant pledgors an explicit right of substitution (often upon consent or notice); blocking substitutions breaches contract terms and drives up funding spreads."
+        },
+        {
+          "text": "Release the recalled bonds and convert the $25M temporarily into an unsecured intraday loan",
+          "tempting": "Booking a temporary loan keeps accounting balanced.",
+          "why": "An unsecured loan removes collateral protection entirely and violates UMR continuous collateralization requirements."
+        }
+      ],
+      "takeaway": "Enforce receive-before-release (or atomic tri-party swap) on every substitution to eliminate daylight exposure."
+    },
+    {
+      "id": "triparty-vs-bilateral",
+      "situation": "You are onboarding 60 Phase 6 UMR counterparties for segregated Regulatory IM. Operations has 4 analysts and must manage daily IM moves, eligibility schedules, concentration limits, and frequent bond substitutions.",
+      "prompt": "Which settlement and custody architecture should you choose for Regulatory IM?",
+      "options": [
+        {
+          "text": "Bilateral security-by-security CSD settlement with manual email confirmations for every IM bond move",
+          "tempting": "Avoids paying tri-party agent custody fees.",
+          "why": "Manually selecting, haircut-checking, and substituting bonds bilaterally across 60 segregated third-party accounts overwhelms a 4-person team and causes T+1 fails.",
+          "trap": true
+        },
+        {
+          "text": "Tri-party custody (e.g., BNY, Euroclear, Clearstream) driven by automated daily RQV messages",
+          "correct": true,
+          "why": "Tri-party agents automate eligibility checks, haircuts, concentration limits, WWR screens, and atomic substitutions from a single matched RQV figure."
+        },
+        {
+          "text": "Hold all Regulatory IM inside your firm's own omnibus house custody account tagged with a database flag",
+          "tempting": "Database flags are cheap and fast to implement.",
+          "why": "UMR requires legal bankruptcy-remote segregation at an independent third-party custodian (with an ACA), never an internal omnibus database tag."
+        },
+        {
+          "text": "Force all 60 counterparties to post 100% USD cash for IM into a single checking account",
+          "tempting": "Cash avoids bond pricing and haircuts.",
+          "why": "Cash IM creates bank insolvency exposure to the depository bank, requires reinvestment rules under UMR/EMIR, and is prohibitively expensive for counterparties."
+        }
+      ],
+      "takeaway": "Use tri-party RQV workflows for Regulatory IM at scale to automate eligibility, segregation, and substitutions."
+    },
+    {
+      "id": "ccp-intraday",
+      "situation": "Rates jump 40 bps at 10:15 NY after a CPI surprise. Your clearing broker (FCM) relays an unscheduled $38M intraday Variation Margin call from the CCP due in 60 minutes, payable strictly in USD cash.",
+      "prompt": "What architectural capability prevents a liquidity crisis during CCP intraday calls?",
+      "options": [
+        {
+          "text": "Treat CCP calls like bilateral T+1 calls and schedule payment for tomorrow's morning batch",
+          "tempting": "One unified T+1 payment pipeline simplifies settlement code.",
+          "why": "CCPs enforce strict intraday (often 60-minute) cash deadlines; missing a CCP intraday call can trigger immediate clearing member default.",
+          "trap": true
+        },
+        {
+          "text": "Maintain real-time intraday MtM/IM estimation, pre-positioned cash/repo liquidity buffers, and automated intraday wire/tri-party mobilization",
+          "correct": true,
+          "why": "Real-time intraday sensitivity estimation predicts CCP calls before they arrive, and pre-positioned liquid buffers (cash or instant GC repo) let treasury meet 60-minute cash deadlines."
+        },
+        {
+          "text": "Instruct the FCM to meet the CCP VM call using corporate bonds from your bilateral inventory",
+          "tempting": "Using existing bond inventory preserves cash.",
+          "why": "CCPs require Variation Margin (STM/CTM) in settlement-currency cash; non-cash securities are generally accepted only for CCP Initial Margin, not VM."
+        },
+        {
+          "text": "Open a formal valuation dispute with the CCP to pause the 60-minute payment clock",
+          "tempting": "Disputes pause disputed amounts in bilateral ISDA CSAs.",
+          "why": "CCPs are the sole valuation agent under clearing rules — you pay first on the CCP's curve and query discrepancies afterward."
+        }
+      ],
+      "takeaway": "Cleared portfolios demand real-time intraday margin forecasting and instant cash liquidity buffers, because CCPs pay-first on tight intraday clocks."
+    }
+  ],
+  "summary": {
+    "heading": "Collateral architecture principles",
+    "closing": [
+      "Production collateral engineering sits at the intersection of legal contracts (ISDA CSAs), quantitative risk (MtM and SIMM), real-time liquidity (CCP intraday cash vs bilateral T+1), and custody settlement.",
+      "Every bug in a collateral system either silently creates uncollateralized credit risk (netting IM, mis-rounding returns, daylight substitution gaps, missed affiliate WWR) or triggers regulatory breaches and costly settlement fails."
+    ],
+    "takeaways": [
+      "Separate Variation Margin (bilateral, nettable, re-usable) from Regulatory Initial Margin (gross two-way, third-party segregated, zero rehypothecation).",
+      "Track legal-entity parent hierarchies to enforce both the €50M/$50M consolidated IM threshold and ultimate-parent Specific Wrong-Way Risk screens.",
+      "Never let a valuation dispute freeze the undisputed amount: settle undisputed collateral today and run UTI-level portfolio reconciliation on the delta.",
+      "Value bonds on a dirty-price basis (clean + accrued) and apply the mandatory 8% cross-currency FX haircut whenever currency mismatches occur.",
+      "Enforce receive-before-release (or atomic tri-party swap) on every substitution so no uncollateralized daylight gap ever opens.",
+      "Plan for CCP intraday cash deadlines separately from bilateral T+1 cycles with live sensitivity monitoring and pre-positioned liquidity buffers."
+    ]
+  }
+}

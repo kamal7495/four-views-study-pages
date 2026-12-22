@@ -35,7 +35,31 @@ var PAGES = [
   { dir: 'python', group: 'Algorithms and data', verified: 'Lab run on Python 3.12.16, standard library only' },
   { dir: 'linux', group: 'Platform and delivery', verified: 'Lab run in debian:bookworm-slim on a local Colima VM' },
   { dir: 'data', group: 'Algorithms and data', verified: 'Lab run on pandas 3.1.1 and NumPy 2.5.5, synthetic data' },
-  { dir: 'capstone', group: 'AI and agents', verified: 'Lab run on the project API venv; scripted generator, no model calls, fictional corpus' }
+  { dir: 'capstone', group: 'AI and agents', verified: 'Lab run on the project API venv; scripted generator, no model calls, fictional corpus' },
+  // Added 2026-12-22: worked walkthroughs with illustrative output (no local lab run)
+  { dir: 'datavec', group: 'AI and agents', verified: null },
+  { dir: 'collateral', group: 'Finance and domain', verified: null },
+  { dir: 'codingagents', group: 'AI and agents', verified: null },
+  { dir: 'java21', group: 'Java and Spring', verified: null },
+  { dir: 'javapatterns', group: 'Java and Spring', verified: null },
+  { dir: 'xml', group: 'Algorithms and data', verified: null },
+  { dir: 'swing', group: 'Java and Spring', verified: null },
+  { dir: 'javatesting', group: 'Java and Spring', verified: null },
+  { dir: 'typescript', group: 'Front end and testing', verified: null },
+  { dir: 'rxjs', group: 'Front end and testing', verified: null },
+  { dir: 'oauth', group: 'Certification and security', verified: null },
+  { dir: 'awsserverless', group: 'Platform and delivery', verified: null },
+  { dir: 'gitlabci', group: 'Platform and delivery', verified: null },
+  { dir: 'observability', group: 'Platform and delivery', verified: null },
+  { dir: 'docingest', group: 'AI and agents', verified: null },
+  { dir: 'jdbcoracle', group: 'Algorithms and data', verified: null },
+  { dir: 'hibernate', group: 'Java and Spring', verified: null },
+  { dir: 'gradle', group: 'Java and Spring', verified: null },
+  { dir: 'langchain', group: 'AI and agents', verified: null },
+  { dir: 'graphql', group: 'Front end and testing', verified: null },
+  { dir: 'fixedincome', group: 'Finance and domain', verified: null },
+  { dir: 'neo4j', group: 'Algorithms and data', verified: null },
+  { dir: 'jni', group: 'Java and Spring', verified: null }
 ].map(function (p) {
   var cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', p.dir, 'page.json'), 'utf8'));
   return { slug: cfg.slug, dir: p.dir, file: cfg.slug + '.html', name: cfg.name, group: p.group, verified: p.verified, cfg: cfg };
@@ -92,12 +116,51 @@ fs.writeFileSync(path.join(ROOT, 'index.html'), render({ subjects: subjects, car
 
 // Artifact library: links to the published artifacts, progress synced through the db capability.
 // The Spring lesson is several files and is not published, so its card is left out.
+// Subjects without a published artifact URL are left out of the artifact library.
 var links = JSON.parse(fs.readFileSync(path.join(__dirname, 'artifacts.json'), 'utf8'));
-subjects.forEach(function (s) { if (!links[s.slug]) throw new Error('no artifact URL for ' + s.slug); });
-var page = render({ subjects: subjects, cards: cards, lesson: null, links: links });
+var artSubjects = subjects.filter(function (s) { return links[s.slug]; });
+var artCards = cards.filter(function (c) { return links[c.s]; });
+var page = render({ subjects: artSubjects, cards: artCards, lesson: null, links: links });
 var head = page.indexOf('<title>'), bodyOpen = page.indexOf('<body>'), headClose = page.lastIndexOf('</head>', bodyOpen);
 var art = page.slice(head, headClose).replace('</title>', '</title>\n<meta name="claude:viewport-fit-sides" content="cover">') +
   page.slice(bodyOpen + '<body>'.length).replace(/<\/body>\s*<\/html>\s*$/, '');
 fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'out', 'four-views-library.html'), art);
-console.log('wrote index.html:', subjects.length, 'subjects,', cards.length, 'review cards', lesson ? '+ Spring lesson' : '');
+
+// Offline Service Worker (caches index.html, all study pages, Spring lesson, manifest and icons).
+var precache = ['./', './index.html', './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
+subjects.forEach(function (s) { precache.push('./' + s.file); });
+if (lesson) {
+  precache.push('./' + lesson.href);
+  lesson.chapters.forEach(function (c) { precache.push('./' + c.href); });
+}
+var swHash = crypto.createHash('sha256').update(precache.join('\n') + '|' + cards.length).digest('hex').slice(0, 10);
+var sw = [
+  '/* Auto-generated offline Service Worker for Study Views Library */',
+  'const CACHE = "study-views-' + swHash + '";',
+  'const ASSETS = ' + JSON.stringify(precache, null, 2) + ';',
+  'self.addEventListener("install", e => {',
+  '  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));',
+  '});',
+  'self.addEventListener("activate", e => {',
+  '  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("study-views-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));',
+  '});',
+  'self.addEventListener("fetch", e => {',
+  '  if (e.request.method !== "GET") return;',
+  '  const url = new URL(e.request.url);',
+  '  if (url.origin === self.location.origin) {',
+  '    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(res => {',
+  '      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }',
+  '      return res;',
+  '    }).catch(() => caches.match("./index.html"))));',
+  '  } else if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {',
+  '    e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {',
+  '      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }',
+  '      return res;',
+  '    }).catch(() => new Response("", { status: 200 }))));',
+  '  }',
+  '});',
+  ''
+].join('\n');
+fs.writeFileSync(path.join(ROOT, 'sw.js'), sw);
+console.log('wrote index.html:', subjects.length, 'subjects,', cards.length, 'review cards', lesson ? '+ Spring lesson' : '', '+ sw.js (' + precache.length + ' assets)');

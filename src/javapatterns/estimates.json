@@ -1,0 +1,42 @@
+{
+ "0": {
+  "q": "Predict: what happens if the caller omits currency in the stepped Builder, and what happens if they mutate the original List passed to items() after build()?",
+  "a": "Omitting currency fails to compile because the stepped interfaces only expose build() after currency() is called. Mutating the caller's list leaves CheckoutRequest untouched because build() copies it with List.copyOf()."
+ },
+ "1": {
+  "q": "Predict: when the checkout engine switches from Region.EU to Region.US via the Abstract Factory, how many call-site branches change, and which two concrete objects are swapped together?",
+  "a": "Zero call-site branches change. The single factory swap replaces both the PaymentProcessor (SepaProcessor to AchProcessor) and ReceiptFormatter (VatReceiptFormatter to SalesTaxReceiptFormatter) as a matched family."
+ },
+ "2": {
+  "q": "Predict: for a $200.00 cart, what final total do DiscountStrategy.PERCENT_10, a composed lambda stacking $15 off after 10% off, and DiscountStrategy.NONE produce?",
+  "a": "PERCENT_10 yields $180.00, the composed lambda applies 10% then subtracts $15 to yield $165.00, and NONE returns $200.00 unchanged—without defining a single extra subclass."
+ },
+ "3": {
+  "q": "Predict: why does replacing the abstract SettlementTemplate with a SettlementRunner accepting functional hooks make unit testing the settlement sequence simpler?",
+  "a": "Tests pass inline lambdas for validate, capture, and notify directly to SettlementRunner without creating anonymous subclasses, and the runner cannot accidentally invoke an uninitialised subclass override from its constructor."
+ },
+ "4": {
+  "q": "Predict: if RetryDecorator wraps LoggingDecorator wrapping StripeGateway and the first call throws a transient timeout before the second succeeds, how many log lines appear—and how does reversing the order change that?",
+  "a": "With Retry outside Logging, two attempt logs appear (one failure, one success). With Logging outside Retry, only one outer log line appears after both attempts finish."
+ },
+ "5": {
+  "q": "Predict: how many subsystem types does the controller import before and after introducing CheckoutFacade and LegacyCardAdapter?",
+  "a": "Before, the controller touches InventoryService, LegacyCardSdk, FraudClient, and ReceiptPrinter directly (4 types plus XML payloads). After, it calls one CheckoutFacade.placeOrder() method and never sees the legacy XML SDK."
+ },
+ "6": {
+  "q": "Predict: what does Proxy.newProxyInstance() return at runtime for PaymentGateway, and what happens if a caller casts that proxy to StripeGateway instead of PaymentGateway?",
+  "a": "It returns a generated $Proxy0 class implementing PaymentGateway whose invoke() records elapsed nanos and delegates to the target. Casting it to the concrete class StripeGateway throws ClassCastException."
+ },
+ "7": {
+  "q": "Predict: when a $6,000 order enters the validation Chain of Responsibility (Auth -> AmountLimit -> Fraud) with a $5,000 cap, how many handlers execute, and how many EventBus listeners fire?",
+  "a": "Two handlers execute (Auth passes, AmountLimit rejects and short-circuits before Fraud runs). Zero PaymentCaptured listeners fire because the command never reached capture."
+ },
+ "8": {
+  "q": "Predict: what happens if you call transition(state, new RefundEvent()) on a Draft order, and what happens at compile time if you add a Chargeback record to OrderState without updating the switch?",
+  "a": "Refunding a Draft order is rejected with an explicit IllegalStateException (or Failure result) instead of corrupting flags. Adding Chargeback to the sealed hierarchy causes a compile error in every exhaustive switch until handled."
+ },
+ "9": {
+  "q": "Predict: how does enum ClockConfig behave under reflection and deserialization compared with a hand-rolled static-field Singleton, and how many classes disappear when replacing Visitor with switch pattern matching?",
+  "a": "The enum guarantees one instance across serialization and blocks reflective Constructor.newInstance() with IllegalArgumentException. Replacing Visitor removes the Visitor interface and every accept() method across all node types."
+ }
+}

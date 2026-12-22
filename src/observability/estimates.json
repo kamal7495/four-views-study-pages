@@ -1,0 +1,42 @@
+{
+  "0": {
+    "q": "Predict: two log calls run — one passes a customer email and bearer token, and one runs at DEBUG level while LOG_LEVEL=INFO. How many JSON lines are emitted, and what happens to the email and token?",
+    "a": "Only 1 JSON line is emitted (DEBUG is filtered out). The scrubber masks the email and Authorization token to \"[REDACTED]\" before serialization, keeping valid JSON with stable keys."
+  },
+  "1": {
+    "q": "Predict: checkout calls an inventory check (28 ms) and a payment charge that raises TimeoutError after 420 ms. How many spans are in the trace, which span has status ERROR, and what event is attached?",
+    "a": "Three spans sharing one 32-hex trace_id: the parent HTTP span and two child spans. The payment child span (and bubbling parent) gets StatusCode.ERROR plus an exception span event with the stack trace."
+  },
+  "2": {
+    "q": "Predict: the gateway sends traceparent 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01 to checkout, which publishes a Kafka event consumed 90 ms later. Which ID stays identical across all three hops and which ID changes on every hop?",
+    "a": "The 16-byte trace_id (4bf9...4736) stays identical across HTTP and Kafka so all spans join one trace; each hop creates its own new 8-byte span_id and records the incoming span_id as its parent_span_id."
+  },
+  "3": {
+    "q": "Predict: an engineer searches logs for a failed order using trace_id=4bf92f3577b34da6a3ce929d0e0e4736. What happens if a background thread logs without attaching the active OpenTelemetry context?",
+    "a": "Logs emitted inside the active span automatically include trace_id and span_id; logs from an unattached worker thread emit trace_id=00000000000000000000000000000000 (or omit it) and vanish from the trace correlation view."
+  },
+  "4": {
+    "q": "Predict: 10,000 requests hit /v1/orders/1 through /v1/orders/10000 across 4 status codes. How many Prometheus time series are created if the route label uses the parameterized template /v1/orders/{id} versus the raw URL path?",
+    "a": "With /v1/orders/{id} and 12 histogram buckets, roughly 4 * 14 = 56 series total. With the raw path, 10,000 unique paths * 4 statuses * 14 bucket/sum/count series = 560,000 series — an instant cardinality explosion."
+  },
+  "5": {
+    "q": "Predict: Pod A handles 100 req/s with p99 = 80 ms; Pod B handles 10 req/s with p99 = 900 ms. What happens if you average the two Summary p99 gauges versus summing Histogram _bucket counters and running histogram_quantile(0.99, ...)?",
+    "a": "Averaging Summary p99 gives (80 + 900) / 2 = 490 ms, which is mathematically wrong because it weights a quiet pod equally and ignores the combined distribution. Summing Histogram buckets across pods before histogram_quantile(0.99, ...) yields the true fleet p99 (~180 ms)."
+  },
+  "6": {
+    "q": "Predict: a checkout pod's CPU utilization is only 58%, yet request p99 latency jumps from 40 ms to 650 ms. Which USE metric reveals the hidden bottleneck?",
+    "a": "Saturation — specifically container CPU CFS throttling (container_cpu_cfs_throttled_periods_total) or database connection-pool wait queue length, showing work waiting for a resource even when average utilization looks low."
+  },
+  "7": {
+    "q": "Predict: an OTel Collector receives a 5x traffic spike while its downstream backend slows down. What is the difference between placing memory_limiter first in the processor list versus placing batch first?",
+    "a": "With memory_limiter first, the Collector applies backpressure (refuses new data) once soft_limit_mib is crossed and survives; with batch first, unbounded queuing consumes RAM before memory_limiter runs and triggers a Kubernetes OOMKill."
+  },
+  "8": {
+    "q": "Predict: you run 3 Collector replicas with tail_sampling behind a plain round-robin Service, and a trace has 5 spans where only the 5th span fails with HTTP 500. Why does round-robin break tail sampling, and how does a two-tier topology fix it?",
+    "a": "Round-robin scatters the 5 spans across different replicas, so the replicas holding spans 1-4 never see the error on span 5 and drop them, leaving a broken orphan span. A gateway tier with loadbalancing exporter (routing_key: traceID) sends every span of the same trace to the exact same tail-sampling replica."
+  },
+  "9": {
+    "q": "Predict: an API has a 99.9% monthly availability SLO (error budget = 0.1%). If the current 5xx error rate is 1.44%, what is the burn rate, and how quickly would the entire 30-day error budget be exhausted at that rate?",
+    "a": "Burn rate = 1.44% / 0.1% = 14.4x. At 14.4x burn, a 30-day (720-hour) budget burns out in 720 / 14.4 = 50 hours — consuming 2% of the monthly budget in a single hour, which triggers the fast-burn page."
+  }
+}

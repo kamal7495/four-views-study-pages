@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "title": "One checkout request on Java 21 virtual threads",
+  "subtitle": "Trace a blocking HTTP checkout request handled by a virtual thread: carrier mounting, ((ScopedValue)) binding, StructuredTaskScope fan-out, unmounting on I/O, avoiding ((carrier pinning)), sibling cancellation and clean teardown.",
+  "theme": "slate",
+  "zones": [
+    { "id": "edge", "name": "Caller & Request" },
+    { "id": "runtime", "name": "JVM & Downstream" }
+  ],
+  "participants": [
+    { "id": "client", "name": "HTTP client", "role": "checkout caller", "kind": "app", "zone": "edge" },
+    { "id": "vthread", "name": "Virtual thread", "role": "1 per request", "kind": "service", "zone": "edge" },
+    { "id": "carrier", "name": "Carrier pool", "role": "ForkJoinPool OS", "kind": "server", "zone": "runtime" },
+    { "id": "scope", "name": "Task scope", "role": "StructuredTaskScope", "kind": "service", "zone": "runtime" },
+    { "id": "db", "name": "Downstream", "role": "pricing, stock", "kind": "database", "zone": "runtime" }
+  ],
+  "channels": [
+    { "id": "req", "name": "Dispatch", "color": "blue" },
+    { "id": "sched", "name": "Scheduler", "color": "amber" },
+    { "id": "io", "name": "I/O & Result", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "client", "to": "vthread", "channel": "req",
+      "payload": "POST /checkout",
+      "title": "Server spawns a fresh virtual thread and binds request context",
+      "wire": "POST /v1/checkout  X-Tenant: acme  X-Trace-Id: tr-94c\nScopedValue.where(REQ_CTX, ctx).run(() -> handle(req))",
+      "why": "Virtual threads are cheap (a few KB on the heap), so the server creates one per request instead of reusing a fixed pool. Request metadata is bound via ((ScopedValue)) rather than ThreadLocal so it stays immutable and disappears when the lambda exits."
+    },
+    {
+      "from": "vthread", "to": "carrier", "channel": "sched",
+      "payload": "mount continuation",
+      "title": "JVM mounts the virtual thread onto an OS carrier thread",
+      "wire": "VirtualThread[#4182]/runnable@ForkJoinPool-1-worker-3\nstack chunk loaded -> executes request handler",
+      "why": "A virtual thread only consumes a CPU core while mounted on a platform ((carrier thread)) from the default ForkJoinPool (sized to available CPU cores). Thousands of other virtual threads can coexist while only a handful of OS threads exist.",
+      "check": {
+        "type": "choice",
+        "prompt": "Should you place virtual threads inside a fixed-size pool of 200 threads to reuse them?",
+        "options": [
+          { "text": "No: create a new virtual thread per task and use a Semaphore if you must cap downstream concurrency", "correct": true, "why": "Right. Pooling virtual threads defeats their lightweight design; a Semaphore bounds access to scarce resources like DB connections." },
+          { "text": "Yes: pooling avoids OS thread creation overhead", "why": "Virtual threads are user-mode JVM objects, not OS threads; creating one costs microseconds and a tiny heap stack chunk." },
+          { "text": "Yes: otherwise virtual threads cannot inherit ScopedValue bindings", "why": "ScopedValue inheritance works through StructuredTaskScope regardless of pooling—and pooling can actually leak ThreadLocals." }
+        ]
+      }
+    },
+    {
+      "from": "vthread", "to": "scope", "channel": "req",
+      "payload": "fork price + stock",
+      "title": "Handler opens a StructuredTaskScope and forks two subtasks",
+      "wire": "try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {\n  var price = scope.fork(() -> fetchPrice(sku));\n  var stock = scope.fork(() -> reserveStock(sku));\n  scope.join().throwIfFailed();\n}",
+      "why": "Structured concurrency ties child lifetimes to the lexical try-with-resources block. Both child virtual threads inherit the parent's ((ScopedValue)) binding with zero map copying, and thread dumps show them grouped under this parent scope."
+    },
+    {
+      "from": "scope", "to": "db", "channel": "io",
+      "payload": "blocking HTTP + SQL",
+      "title": "Child virtual threads issue ordinary blocking socket calls",
+      "wire": "pricing-svc  GET /prices/SKU-9   (waits ~180 ms)\ninventory-db SELECT FOR UPDATE   (inside ReentrantLock)",
+      "why": "Developers write straightforward synchronous code—no CompletableFuture callback chains or reactive operators—while using ReentrantLock instead of synchronized around any I/O so the JVM stays free to unmount."
+    },
+    {
+      "from": "carrier", "to": "vthread", "channel": "sched",
+      "payload": "unmount to heap",
+      "title": "Blocking I/O parks the continuation and frees the carrier thread",
+      "wire": "LockSupport.park() -> stack frames copied to heap chunk\nForkJoinPool-1-worker-3 immediately picks up VirtualThread[#4189]",
+      "why": "When JDK socket I/O or ReentrantLock blocks, the JVM unmounts the virtual thread onto the heap and hands the ((carrier thread)) to another runnable virtual thread. Had the code blocked inside synchronized in Java 21, ((carrier pinning)) would have held the OS thread idle.",
+      "check": {
+        "type": "choice",
+        "prompt": "In Java 21, what happens if a virtual thread blocks on a socket read while holding a synchronized monitor?",
+        "options": [
+          { "text": "It pins its carrier OS thread until the block ends, shrinking available parallelism", "correct": true, "why": "Right. In Java 21, synchronized frames pin the virtual thread to its carrier; use ReentrantLock around blocking work and trace with -Djdk.tracePinnedThreads=full." },
+          { "text": "The JVM throws IllegalMonitorStateException immediately", "why": "The code still runs and remains thread-safe—it silently degrades scalability by starving the carrier pool." },
+          { "text": "The JVM spawns a brand-new virtual thread to replace the blocked one", "why": "The JVM may temporarily compensate the ForkJoinPool up to maxPoolSize, but the carrier stays pinned by that monitor." }
+        ]
+      }
+    },
+    {
+      "from": "db", "to": "scope", "channel": "io",
+      "payload": "503 out of stock",
+      "title": "Inventory fails fast; scope cancels the sibling pricing task",
+      "wire": "inventory -> OutOfStockException (at 35 ms)\nShutdownOnFailure -> pricingSubtask.interrupt() immediately",
+      "why": "Because the scope uses ShutdownOnFailure, the first failed subtask triggers shutdown and interrupts the still-waiting pricing virtual thread at 35 ms instead of letting it run as an orphan for another 145 ms."
+    },
+    {
+      "from": "scope", "to": "vthread", "channel": "io",
+      "payload": "throwIfFailed()",
+      "title": "Scope closes cleanly and switch maps the sealed failure",
+      "wire": "return switch (outcome) {\n  case OutOfStock(var sku, int avail) when avail == 0 -> status(409, sku);\n  case DownstreamError(var svc, var msg) -> status(503, svc);\n};",
+      "why": "The try-with-resources block guarantees every forked child has terminated before leaving the scope. An exhaustive pattern-matching switch with record deconstruction maps the sealed domain error without casts or a catch-all default.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does an exhaustive switch over a sealed interface omit a default branch?",
+        "options": [
+          { "text": "So adding a new permitted subtype later causes a compile-time error instead of falling into a stale default", "correct": true, "why": "Right. Exhaustiveness turns forgotten domain cases into immediate compiler diagnostics." },
+          { "text": "Because Java 21 forbids default labels whenever record patterns are used", "why": "default is still legal; omitting it is an intentional safety practice with sealed types." },
+          { "text": "Because omitting default makes switch automatically handle null values", "why": "Null still throws NullPointerException unless an explicit case null (or case null, default) label is written." }
+        ]
+      }
+    },
+    {
+      "from": "vthread", "to": "client", "channel": "io",
+      "payload": "409 Conflict",
+      "title": "Response returns, ScopedValue unbinds and virtual thread ends",
+      "wire": "HTTP/1.1 409 Conflict  {\"sku\":\"SKU-9\",\"available\":0}\nREQ_CTX.isBound() == false; VirtualThread[#4182] GC-eligible",
+      "why": "Once the lambda finishes, the ((ScopedValue)) binding is automatically cleared with no risk of cross-request leakage, and the short-lived virtual thread object is reclaimed rapidly in Generational ZGC's young generation."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "carrier thread",
+      "definition": "A platform OS thread in the JVM's ForkJoinPool that executes a mounted virtual thread's bytecode until the virtual thread blocks and unmounts."
+    },
+    {
+      "term": "carrier pinning",
+      "definition": "In Java 21, a condition where a virtual thread cannot unmount from its carrier thread during a blocking call because a synchronized block/method or native JNI frame is on its stack."
+    },
+    {
+      "term": "ScopedValue",
+      "definition": "A Java 21 preview alternative to ThreadLocal that binds an immutable value for the bounded dynamic lifetime of a method call and shares it cheaply with child tasks in a StructuredTaskScope."
+    }
+  ],
+  "closing": [
+    "Java 21 lets you keep synchronous, readable request code while scaling blocking I/O to tens of thousands of concurrent requests—provided you avoid synchronized pinning, cap downstream resources with a Semaphore, and drop mutable ThreadLocals.",
+    "Pairing virtual threads with StructuredTaskScope, ScopedValue, sealed record hierarchies and Generational ZGC aligns concurrency, safety and tail latency across the entire request lifecycle."
+  ]
+}

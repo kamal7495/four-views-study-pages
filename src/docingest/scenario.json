@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "title": "RAG ingestion lead, enterprise knowledge platform",
+  "subtitle": "Eight ingestion decisions that decide whether a RAG assistant retrieves truth or noise.",
+  "theme": "sunrise",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You lead the document ingestion pipeline for an internal RAG assistant serving 4,000 employees across engineering, finance, legal and HR. The corpus holds 40,000 documents across SharePoint, Confluence, Google Drive and an S3 archive of vendor PDFs.",
+      "Recent user reports highlight the same pattern: garbled multi-column PDFs, broken pricing table numbers, stale 2024 policies cited alongside 2026 updates, duplicate mirrors filling the top 5 results, and one serious incident where a contractor retrieved a restricted HR memo."
+    ],
+    "role": {
+      "title": "You are the RAG ingestion lead",
+      "description": "You design the parsing, chunking, metadata, security, sync and evaluation pipeline that feeds the vector and lexical indexes."
+    },
+    "goal": "Deliver clean, verifiable, access-controlled and incrementally synced chunks so retrieval is accurate and silent regressions are caught before release."
+  },
+  "questions": [
+    {
+      "id": "pdf-ocr",
+      "situation": "Finance uploads quarterly reports (born-digital two-column PDFs) alongside signed vendor addenda (300-DPI scans). The current extractor dumps raw PDF text streams, interleaving left and right columns and outputting empty strings for every scanned addendum.",
+      "prompt": "How do you redesign PDF extraction?",
+      "options": [
+        {
+          "text": "Run every single page through a cloud vision-language model regardless of whether it has native text",
+          "tempting": "One modern model handles everything with minimal branching logic.",
+          "why": "Routing tens of thousands of clean native PDF pages to a VLM explodes cost and latency and can hallucinate numbers in dense financial text.",
+          "trap": true
+        },
+        {
+          "text": "Route per page: layout-aware column sorting for native pages, OCR or VLM fallback for image-heavy pages",
+          "correct": true,
+          "why": "Per-page routing preserves exact native text with proper column reading order while reserving OCR/VLM compute strictly for scanned or complex visual pages."
+        },
+        {
+          "text": "Keep raw text extraction and ask the LLM in the system prompt to untangle scrambled columns at query time",
+          "tempting": "Prompt fixes ship in minutes without touching the pipeline.",
+          "why": "Interleaved columns corrupt chunk embeddings so the right passage is often never retrieved in the first place, and the LLM still mispairs figures."
+        },
+        {
+          "text": "Drop all scanned PDFs from the index because optical character recognition is never 100% accurate",
+          "tempting": "Skipping scans avoids noisy OCR tokens completely.",
+          "why": "Signed vendor addenda hold binding contract amendments; omitting them leaves critical recall blind spots."
+        }
+      ],
+      "takeaway": "Inspect PDFs per page: use layout-aware extraction for native text and route only image-dominated pages to OCR."
+    },
+    {
+      "id": "tables",
+      "situation": "Support reps ask for regional shipping rates stored in 30-row PDF and DOCX tables. The character splitter slices straight through row 14, leaving rows 15-30 with bare numbers like '14.50 | 22.00 | 31.00' and no column headers.",
+      "prompt": "How should the pipeline represent tables for retrieval?",
+      "options": [
+        {
+          "text": "Serialize tables as Markdown or HTML, keep small tables atomic, repeat headers on row-group splits and pair with a summary",
+          "correct": true,
+          "why": "Preserving 2D markup with repeated headers keeps every cell self-describing, while a concise table summary improves semantic matching against natural-language questions."
+        },
+        {
+          "text": "Increase chunk overlap from 50 tokens to 400 tokens so headers sometimes appear in the next chunk",
+          "tempting": "Raising overlap is a single config knob.",
+          "why": "Even 400 tokens of overlap still loses the header row on long tables while inflating index size and duplicate tokens across every document.",
+          "trap": true
+        },
+        {
+          "text": "Strip all pipe characters and tabs so tables become plain prose sentences for the embedding model",
+          "tempting": "Embedding models are trained primarily on prose.",
+          "why": "Flattening cells destroys row-to-column alignment, making it impossible to tell which price belongs to which region or tier."
+        },
+        {
+          "text": "Store every table only as a PNG screenshot and skip text extraction completely",
+          "tempting": "Images never lose visual formatting.",
+          "why": "Without structured text or table summaries, standard dense/BM25 retrieval cannot search exact SKUs, region codes or numeric thresholds."
+        }
+      ],
+      "takeaway": "Treat tables as structured atomic units: retain markup, repeat headers when splitting rows, and index a semantic summary alongside raw cells."
+    },
+    {
+      "id": "chunk-strategy",
+      "situation": "Legal policies have dense 1,200-token sections with subtle exceptions at the end. Switching to 150-token chunks improved top-5 matching on specific clauses, but the LLM now misses the exceptions three paragraphs later. Switching to 1,200-token chunks blurs embeddings and drops recall.",
+      "prompt": "Which chunking architecture resolves the retrieval-vs-context trade-off?",
+      "options": [
+        {
+          "text": "Split on fixed 600-character windows as a compromise halfway between small and large",
+          "tempting": "A middle-ground size avoids extra architecture.",
+          "why": "Fixed character windows still cut sentences mid-clause and neither match sharply like small chunks nor supply full policy exceptions.",
+          "trap": true
+        },
+        {
+          "text": "Retrieve top-40 tiny chunks on every query so the exceptions probably land somewhere in the prompt",
+          "tempting": "Modern LLMs have large context windows.",
+          "why": "Stuffing 40 fragmented chunks raises latency, costs and lost-in-the-middle distraction without guaranteeing adjacent clause continuity."
+        },
+        {
+          "text": "Use parent-child chunking: embed small structure-aware child chunks and fetch their parent section for generation",
+          "correct": true,
+          "why": "Decoupling retrieval units from synthesis units preserves sharp semantic matching on child chunks while handing the LLM the intact parent section with its exceptions."
+        },
+        {
+          "text": "Embed only the document title and pass the entire 40-page PDF to the LLM whenever the title matches",
+          "tempting": "Zero chunking complexity and full document context.",
+          "why": "Title-only embeddings miss deep clause queries and sending 40-page PDFs on every turn blows latency and token budgets."
+        }
+      ],
+      "takeaway": "Decouple retrieval granularity from generation context with parent-child (small-to-big) chunking."
+    },
+    {
+      "id": "context-enrichment",
+      "situation": "Several top-retrieved chunks read like 'It must be approved by a VP within 10 business days if above $5,000.' Neither the vector search nor the LLM can tell whether 'It' refers to travel expenses, software procurement or vendor rebates.",
+      "prompt": "What do you add at ingestion time to fix context-free chunks?",
+      "options": [
+        {
+          "text": "Ask users in the chat UI to include the exact policy filename in every question",
+          "tempting": "Shifts disambiguation to the caller at zero compute cost.",
+          "why": "Users search because they do not know which policy filename governs their question."
+        },
+        {
+          "text": "Increase the embedding vector dimension from 768 to 3072 so the model infers the missing subject",
+          "tempting": "Larger embeddings capture richer semantics.",
+          "why": "No embedding dimension can infer a document title or section heading that was stripped out before encoding.",
+          "trap": true
+        },
+        {
+          "text": "Store the section heading only in a non-indexed JSON metadata field for UI citation display",
+          "tempting": "Keeps the chunk body clean and avoids repeating heading text.",
+          "why": "If the heading is excluded from the embedded and BM25-indexed text, retrieval still cannot match 'software procurement VP approval' to the chunk."
+        },
+        {
+          "text": "Prepend a structured contextual header (document title, section breadcrumb, effective date) to each chunk before embedding",
+          "correct": true,
+          "why": "Prepending the breadcrumb path—and optionally a short contextual summary—anchors pronouns and domain terms directly inside both dense vectors and BM25 tokens."
+        }
+      ],
+      "takeaway": "Make every chunk self-contained before embedding by prepending its document title, section path and effective date."
+    },
+    {
+      "id": "acl-filtering",
+      "situation": "A contractor asks about severance packages and receives excerpts from an executive-only HR memo. The team proposes fetching top-10 vector matches first and dropping any chunk the user cannot view inside the application server.",
+      "prompt": "How do you enforce document permissions safely and accurately?",
+      "options": [
+        {
+          "text": "Stamp tenant_id and ACL group principals in chunk metadata at ingest and enforce them as a pre-filter inside retrieval",
+          "correct": true,
+          "why": "Pre-filtering inside the vector and lexical search guarantees unauthorized chunks can never surface while preserving full top-k recall from documents the caller is allowed to read."
+        },
+        {
+          "text": "Keep post-filtering after top-10 retrieval because it requires no vector index changes",
+          "tempting": "Filtering in application code is quick to implement.",
+          "why": "When all top-10 matches belong to restricted HR docs, post-filtering discards every result and returns empty context even when public contractor docs existed at rank 11.",
+          "trap": true
+        },
+        {
+          "text": "Instruct the LLM in the system prompt not to quote restricted documents to contractors",
+          "tempting": "Avoids touching the ingestion pipeline or metadata schema.",
+          "why": "Prompt instructions are not an access control boundary and are trivially bypassed by prompt injection or summarization."
+        },
+        {
+          "text": "Create a separate vector database cluster for each of the 4,000 individual employees",
+          "tempting": "Physical isolation guarantees no cross-user leakage.",
+          "why": "4,000 per-user indexes explode storage, duplicate every shared document thousands of times and become unmanageable when roles change."
+        }
+      ],
+      "takeaway": "Ingest authoritative ACL metadata and enforce it via pre-retrieval filtering—never post-filtering or prompt rules."
+    },
+    {
+      "id": "sync-tombstones",
+      "situation": "HR replaces the 2024 Travel Policy (16 chunks) with a leaner 2026 version (10 chunks) at the same SharePoint URL, and deletes two retired expense addenda. Weeks later, the assistant still cites the abolished 2024 per-diem rule.",
+      "prompt": "What is missing from your incremental sync design?",
+      "options": [
+        {
+          "text": "A weekly full drop-and-rebuild of all 40,000 documents every Sunday night",
+          "tempting": "Rebuilding from scratch guarantees no stale chunks survive.",
+          "why": "Weekly rebuilds leave deleted docs live for up to seven days and waste 99% of embedding spend re-embedding unchanged documents.",
+          "trap": true
+        },
+        {
+          "text": "Track chunk IDs per doc_id in a sync manifest, upsert changed docs deterministically and issue tombstone deletes for removed docs and shrunk chunk diffs",
+          "correct": true,
+          "why": "Reconciling previous chunk IDs against new ones deletes orphaned chunks 10-15 from the shortened policy and purges deleted addenda immediately on the next sync."
+        },
+        {
+          "text": "Assign random UUIDs to every chunk on each run so newer chunks have fresh identifiers",
+          "tempting": "Random UUIDs avoid ID collisions.",
+          "why": "Random UUIDs make upserts non-idempotent: every re-run appends another full duplicate set of chunks alongside the old ones."
+        },
+        {
+          "text": "Sort all search results strictly by file modified_at timestamp instead of semantic relevance",
+          "tempting": "Newest files always win.",
+          "why": "Sorting solely by recency buries older foundational policies under whatever unrelated memo was edited yesterday and still fails on deleted files."
+        }
+      ],
+      "takeaway": "Incremental sync needs deterministic chunk IDs, a manifest of active IDs per document, and explicit tombstone deletes."
+    },
+    {
+      "id": "dedup-pii",
+      "situation": "Teams copy the same onboarding PDF into five SharePoint folders, causing all top-5 retrieval slots to return identical text. Meanwhile, a compliance audit discovers raw customer SSNs from exported support tickets stored inside the vector index.",
+      "prompt": "Where and how do you solve both problems?",
+      "options": [
+        {
+          "text": "Deduplicate exact and near-duplicate docs (SHA-256 + MinHash) and redact PII into typed placeholders before storage and embedding",
+          "correct": true,
+          "why": "Collapsing duplicates before embedding saves compute and keeps top-k diverse, while pre-storage PII redaction keeps sensitive data out of both external embedding APIs and the index."
+        },
+        {
+          "text": "Run deduplication only at query time by comparing returned texts, and mask SSNs in the UI frontend",
+          "tempting": "Avoids reprocessing the corpus.",
+          "why": "Query-time dedup still wastes 4 of 5 retrieval slots on clones, and frontend masking leaves raw SSNs sitting in the vector store and embedding vendor logs.",
+          "trap": true
+        },
+        {
+          "text": "Use exact filename matching to drop duplicate copies and delete any file containing the string 'SSN'",
+          "tempting": "Simple string rules run in milliseconds.",
+          "why": "Mirrors often have renamed filenames ('Handbook_final_v2.pdf'), and dropping entire files mentioning 'SSN' deletes legitimate HR policy guides."
+        },
+        {
+          "text": "Encrypt the vector store disk volume so stored SSNs are protected at rest",
+          "tempting": "Disk encryption checks a compliance box.",
+          "why": "Encryption at rest does not stop the RAG retriever from pulling raw SSNs into prompts or sending them to an external embedding endpoint."
+        }
+      ],
+      "takeaway": "Deduplicate mirrors and redact PII inside the ingestion hygiene stage—before text is persisted or embedded."
+    },
+    {
+      "id": "ingest-eval",
+      "situation": "A routine dependency bump upgrades the PDF parser library. The nightly ingestion job exits with code 0 and zero exceptions, yet legal users report a week later that answers no longer cite contract footnotes.",
+      "prompt": "How do you prevent silent ingestion regressions from reaching production?",
+      "options": [
+        {
+          "text": "Monitor Python exception counts and HTTP 5xx rates on the ingestion worker",
+          "tempting": "Standard observability catches pipeline crashes.",
+          "why": "Parser quality regressions rarely crash; they return HTTP 200 with silently dropped footnotes, broken tables or empty pages.",
+          "trap": true
+        },
+        {
+          "text": "Pin every parser dependency forever and never apply security or library updates",
+          "tempting": "If nothing changes, nothing breaks.",
+          "why": "Frozen dependencies accumulate security vulnerabilities and leave existing layout bugs unfixed."
+        },
+        {
+          "text": "Run automated ingestion quality gates (empty/garbled rates, OCR confidence, chunk length percentiles, PII checks, golden Recall@k) before promoting the index",
+          "correct": true,
+          "why": "Measuring ingestion output health and golden-set retrieval recall in CI and staging catches silent extraction loss before the production alias switches."
+        },
+        {
+          "text": "Ask an engineer to spot-check two random PDFs visually after each weekly deployment",
+          "tempting": "Human review catches nuanced formatting issues.",
+          "why": "Manual spot-checks of two files miss regressions across 40,000 heterogeneous documents and do not scale to continuous releases."
+        }
+      ],
+      "takeaway": "Treat ingestion like a versioned build artifact: gate every release on extraction health metrics and golden retrieval recall."
+    }
+  ],
+  "summary": {
+    "heading": "A RAG ingestion pipeline you can trust, in eight decisions",
+    "closing": [
+      "You routed PDFs per page between column-aware extraction and OCR, preserved tables as self-describing Markdown with summaries, decoupled matching from context via parent-child chunks, made chunks self-contained with breadcrumb headers, enforced ACLs as pre-retrieval filters, cleaned up stale chunks with manifests and tombstones, deduplicated and redacted PII before embedding, and gated releases on automated ingestion metrics.",
+      "Every trap looked faster on day one—VLM-everything, higher overlap, fixed windows, post-filtering, weekly full rebuilds, frontend masking and crash-only monitoring—and every one fails silently once a corpus hits real enterprise scale."
+    ],
+    "takeaways": [
+      "Route PDFs page-by-page: layout-aware native extraction for born-digital pages, OCR/VLM only for scanned or complex visuals.",
+      "Keep tables atomic or repeat column headers on row-group splits, paired with a concise summary for semantic matching.",
+      "Use parent-child chunking so small chunks sharpen vector recall while full parent sections preserve surrounding clauses.",
+      "Prepend document title, section breadcrumb and effective date before embedding so chunks never depend on missing context.",
+      "Stamp authoritative ACL principals at ingest and enforce them via pre-retrieval filtering, never post-filtering.",
+      "Combine content hashes with pipeline_version, deterministic chunk IDs and tombstone deletes for true incremental sync.",
+      "Deduplicate mirrors and redact PII before text touches either persistent chunk storage or external embedding APIs.",
+      "Gate parser and chunker upgrades on empty-page rates, OCR confidence, token percentiles and golden-set Recall@k."
+    ]
+  }
+}

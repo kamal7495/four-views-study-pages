@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One ISO 20022 payment batch through a hardened XML pipeline",
+  "subtitle": "A counterparty bank signs and posts an XML payment batch; ingress blocks XXE and resolves schemas via an ((XML catalog)), verification checks Exclusive C14N and XSD rules, StAX streams chunks through XSLT, and JAXB commits rows to the ledger.",
+  "theme": "paper",
+  "zones": [
+    { "id": "sender", "name": "Counterparty" },
+    { "id": "pipeline", "name": "Clearing Pipeline" }
+  ],
+  "participants": [
+    { "id": "bank", "name": "Originating bank", "role": "signs & posts XML", "kind": "app", "zone": "sender" },
+    { "id": "ingress", "name": "XML ingress", "role": "XXE guard, catalog", "kind": "service", "zone": "pipeline" },
+    { "id": "verifier", "name": "Sig & XSD check", "role": "C14N, XMLDSig, XSD", "kind": "service", "zone": "pipeline" },
+    { "id": "streamer", "name": "StAX + XSLT", "role": "streams & transforms", "kind": "server", "zone": "pipeline" },
+    { "id": "ledger", "name": "Clearing ledger", "role": "JAXB bind & persist", "kind": "database", "zone": "pipeline" }
+  ],
+  "channels": [
+    { "id": "xml", "name": "XML payload", "color": "blue" },
+    { "id": "verify", "name": "Security & schema", "color": "amber" },
+    { "id": "out", "name": "Transform & ACK", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "bank", "to": "ingress", "channel": "xml",
+      "payload": "POST pacs.008 XML",
+      "title": "Bank submits a signed, namespaced payment batch",
+      "wire": "POST /clearing/v1/batches  Content-Type: application/xml\n<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:pacs.008.001.10\">\n  <FIToFICstmrCdtTrf>...<ds:Signature>...</ds:Signature></FIToFICstmrCdtTrf>\n</Document>",
+      "why": "Every element sits in a versioned default namespace URI. The payload carries an enveloped XMLDSig signature so downstream relays can wrap or pretty-print the XML without breaking integrity."
+    },
+    {
+      "from": "ingress", "to": "verifier", "channel": "verify",
+      "payload": "XXE guard + catalog",
+      "title": "Ingress rejects DOCTYPE declarations and maps schemas locally",
+      "wire": "disallow-doctype-decl = true\nFEATURE_SECURE_PROCESSING = true\nCatalog: urn:iso:...:pacs.008.001.10 -> file:///schemas/pacs.008.xsd",
+      "why": "Before any schema or signature code touches the bytes, the parser blocks DOCTYPE to neutralize XXE and Billion Laughs bombs. An ((XML catalog)) redirects schema URIs to local verified files so outbound network blips cannot stall clearing.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does ingress configure disallow-doctype-decl instead of only validating against an XSD?",
+        "options": [
+          { "text": "The XML parser expands entities before XSD validation runs", "correct": true, "why": "Right. XXE file reads and Billion Laughs expansion happen during parsing, long before schema validation rejects an invalid element." },
+          { "text": "XSD files require DOCTYPE declarations to import other schemas", "why": "XSD uses xs:import and xs:include elements, not DOCTYPE declarations." },
+          { "text": "Disabling DOCTYPE speeds up SHA-256 digest computation", "why": "It is a security control against entity attacks, not a digest optimization." }
+        ]
+      }
+    },
+    {
+      "from": "verifier", "to": "verifier", "channel": "verify",
+      "payload": "exc-c14n + XMLDSig",
+      "title": "Verifier canonicalizes the signed subtree and checks XMLDSig",
+      "wire": "Transform: http://www.w3.org/2001/10/xml-exc-c14n#\nDigestMethod: sha256  |  Reference URI=\"#batch-9041\"\nSignatureValue verified against bank X.509 certificate",
+      "why": "Using ((exclusive C14N)) normalizes attribute order, empty tags and namespace declarations while ignoring unrelated outer envelope namespaces. The verifier also confirms the signed ID matches the exact DOM element that business logic will process, preventing XML Signature Wrapping."
+    },
+    {
+      "from": "verifier", "to": "streamer", "channel": "verify",
+      "payload": "XSD 1.1 valid batch",
+      "title": "Schema check validates types, facets and cross-field control sum",
+      "wire": "XSD 1.1: elementFormDefault=\"qualified\"\n  MoneyType: totalDigits=18, fractionDigits=2\n  xs:assert test=\"CtrlSum eq sum(CdtTrfTxInf/IntrBkSttlmAmt)\" -> PASS",
+      "why": "Compiled XSD rules enforce element ordering, currency regex facets and decimal precision, while the XSD 1.1 assertion proves the header control sum equals the exact sum of every transaction before streaming begins.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is Exclusive C14N preferred over Inclusive C14N for signed XML routed through SOAP or gateway envelopes?",
+        "options": [
+          { "text": "Exclusive C14N strips all attributes from the signed element", "why": "Attributes on the signed subtree remain part of the digest; only unused ancestor namespace declarations are omitted." },
+          { "text": "Exclusive C14N ignores unused ancestor namespaces added by envelopes", "correct": true, "why": "Right. Inclusive C14N copies outer wrapper namespaces into the digest input, breaking signatures whenever an envelope is added or removed." },
+          { "text": "Inclusive C14N cannot hash UTF-8 characters", "why": "Both C14N algorithms serialize canonical UTF-8." }
+        ]
+      }
+    },
+    {
+      "from": "streamer", "to": "streamer", "channel": "out",
+      "payload": "StAX chunk per Tx",
+      "title": "StAX pull parser streams one transaction subtree at a time",
+      "wire": "XMLStreamReader r = factory.createXMLStreamReader(in);\nwhile (r.hasNext()) if (isStart(r, \"CdtTrfTxInf\")) yieldChunk(r);\nHeap used: 42 MB steady on a 350 MB batch",
+      "why": "A ((StAX pull parser)) reads the 350 MB file forward in O(1) memory instead of building a 1.5 GB DOM tree. The application controls the loop and hands each small transaction slice to JAXB."
+    },
+    {
+      "from": "streamer", "to": "ledger", "channel": "out",
+      "payload": "JAXB rows (bulk)",
+      "title": "Singleton JAXBContext unmarshals typed records into the ledger",
+      "wire": "Unmarshaller u = BATCH_CTX.createUnmarshaller();\nCdtTrfTxInf tx = u.unmarshal(r, CdtTrfTxInf.class).getValue();\nINSERT INTO clearing_tx (msg_id, ccy, amount) VALUES ...",
+      "why": "The service reuses one thread-safe JAXBContext singleton and allocates a lightweight Unmarshaller per worker thread, converting xs:decimal directly into BigDecimal via an XmlAdapter with zero floating-point rounding.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if worker threads share a single JAXB Unmarshaller instance under concurrency?",
+        "options": [
+          { "text": "It is safe because JAXB Unmarshaller is stateless", "why": "Unmarshaller holds mutable per-parse event handlers and buffers, so it is explicitly not thread-safe." },
+          { "text": "Concurrent calls corrupt state or throw intermittent parse errors", "correct": true, "why": "Right. Share JAXBContext as a singleton, but instantiate Unmarshaller and Marshaller per thread or call." },
+          { "text": "JAXB automatically serializes threads behind a global lock", "why": "JAXB does not lock Unmarshaller calls; concurrent access races silently." }
+        ]
+      }
+    },
+    {
+      "from": "streamer", "to": "ingress", "channel": "out",
+      "payload": "XSLT summary XML",
+      "title": "XSLT groups totals by currency using xsl:key in linear time",
+      "wire": "<xsl:key name=\"by-ccy\" match=\"p:Tx\" use=\"p:Amt/@ccy\"/>\nEUR: 14,200 tx = 8,450,120.00 | USD: 6,810 tx = 4,112,005.50",
+      "why": "Rather than scanning all 21,010 transactions inside a nested loop, the stylesheet indexes rows by currency with xsl:key and builds the ISO 20022 status report (pacs.002) in a single O(N) pass."
+    },
+    {
+      "from": "ingress", "to": "bank", "channel": "out",
+      "payload": "200 + pacs.002 ACK",
+      "title": "Clearing house returns a signed pacs.002 status acknowledgement",
+      "wire": "HTTP/1.1 200 OK  Content-Type: application/xml\n<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:pacs.002.001.12\">\n  <FIToFIPmtStsRpt><TxInfAndSts><TxSts>ACCP</TxSts></TxInfAndSts></FIToFIPmtStsRpt>\n</Document>",
+      "why": "The bank receives a schema-valid, signed acknowledgement matching its original message ID. Any additive extension elements from newer bank releases were tolerated cleanly via lax wildcard extension points."
+    }
+  ],
+  "glossary": [
+    { "term": "XML catalog", "definition": "An OASIS XML mapping file that redirects public IDs, namespace URIs, and schemaLocations to trusted local files so parsers never fetch remote URLs." },
+    { "term": "exclusive C14N", "definition": "Exclusive XML Canonicalization (xml-exc-c14n#), which serializes an XML subtree into deterministic bytes while excluding unused ancestor namespace declarations." },
+    { "term": "StAX pull parser", "definition": "Streaming API for XML (XMLStreamReader), where application code pulls parse events forward in constant memory without loading the full document tree." }
+  ],
+  "closing": [
+    "Enterprise XML reliability is layered: block DOCTYPE before parsing, resolve schemas offline through catalogs, verify Exclusive C14N signatures before trusting fields, and stream large payloads with StAX.",
+    "When each stage enforces its contract—strict XSD types, O(N) XSLT keys, and thread-safe JAXB binding—hundred-megabyte financial feeds stay fast, deterministic, and auditable."
+  ]
+}

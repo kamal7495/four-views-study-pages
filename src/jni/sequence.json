@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "title": "One native request across the JVM-to-C++ boundary",
+  "subtitle": "How a Java service loads a native library, passes a zero-copy Direct ByteBuffer through JNI/SWIG into C++, handles a background callback and a pending exception, and releases native memory cleanly.",
+  "theme": "slate",
+  "zones": [
+    { "id": "jvm", "name": "JVM Runtime" },
+    { "id": "native", "name": "Native Layer (C/C++)" }
+  ],
+  "participants": [
+    { "id": "app", "name": "Java Caller", "role": "owns Arena / DirectBuffer", "kind": "app", "zone": "jvm" },
+    { "id": "jni", "name": "JVM & JNIEnv", "role": "refs, safepoints, exceptions", "kind": "service", "zone": "jvm" },
+    { "id": "glue", "name": "JNI / SWIG Glue", "role": "marshals args, catches C++", "kind": "server", "zone": "native" },
+    { "id": "cpp", "name": "C++ Engine (.so)", "role": "native codec & workers", "kind": "service", "zone": "native" },
+    { "id": "mem", "name": "OS / Off-Heap", "role": "malloc, mmap, signals", "kind": "other", "zone": "native" }
+  ],
+  "channels": [
+    { "id": "call", "name": "JNI / Call", "color": "blue" },
+    { "id": "mem", "name": "Memory / Ref", "color": "teal" },
+    { "id": "err", "name": "Control / Fault", "color": "amber" }
+  ],
+  "steps": [
+    {
+      "from": "app", "to": "jni", "channel": "call",
+      "payload": "System.loadLibrary()",
+      "title": "Load the shared library and run JNI_OnLoad once",
+      "wire": "System.loadLibrary(\"fastcodec\");\n-> dlopen(\"libfastcodec.so\") -> JNI_OnLoad(JavaVM *vm, void *reserved)\n-> caches JavaVM*, registers native methods, returns JNI_VERSION_21",
+      "why": "The JVM resolves the platform name (.so, .dylib, or .dll) along java.library.path and invokes JNI_OnLoad. Native code stores the process-wide JavaVM* here—never a per-thread ((JNIEnv)) pointer—and can pre-register methods with RegisterNatives."
+    },
+    {
+      "from": "app", "to": "mem", "channel": "mem",
+      "payload": "allocateDirect(64KB)",
+      "title": "Allocate an off-heap Direct ByteBuffer for zero-copy I/O",
+      "wire": "ByteBuffer buf = ByteBuffer.allocateDirect(65536);\n// Backing pages live outside the GC heap (tracked by NMT Internal/Other)",
+      "why": "A ((Direct ByteBuffer)) sits at a fixed native address that the garbage collector will not relocate. Passing it across JNI avoids copying 64 KB or stalling GC with GetPrimitiveArrayCritical."
+    },
+    {
+      "from": "app", "to": "glue", "channel": "call",
+      "payload": "compress(buf, len)",
+      "title": "Cross the JNI boundary with the current thread's JNIEnv*",
+      "wire": "Java_com_acme_FastCodec_compress(JNIEnv *env, jobject self, jobject buf, jint len)\nvoid *ptr = (*env)->GetDirectBufferAddress(env, buf);\njlong cap = (*env)->GetDirectBufferCapacity(env, buf);",
+      "why": "The JVM transitions the thread from Java to native state (allowing GC safepoints to proceed without waiting) and passes this thread's ((JNIEnv)) pointer. The glue verifies ptr != NULL and len <= cap before touching memory."
+    },
+    {
+      "from": "glue", "to": "cpp", "channel": "call",
+      "payload": "try { engine->run() }",
+      "title": "Invoke the C++ engine inside a C++ try/catch firewall",
+      "wire": "try {\n  size_t out = engine->compress((uint8_t*)ptr, (size_t)len);\n  return (jint)out;\n} catch (const std::exception &e) { ... }",
+      "why": "C++ stack unwinding must never cross an extern \"C\" JNI boundary into JVM frames, or the process aborts immediately. SWIG %exception blocks or manual try/catch convert every std::exception into a Java exception via ThrowNew.",
+      "check": {
+        "type": "choice",
+        "prompt": "What happens if a C++ std::runtime_error escapes uncaught out of a JNI function?",
+        "options": [
+          { "text": "The JVM wraps it into a Java RuntimeException automatically", "why": "JNI has no knowledge of C++ ABI unwinding tables; it cannot convert C++ exceptions." },
+          { "text": "The process aborts because C++ unwinding cannot cross into JVM frames", "correct": true, "why": "Correct. Always catch (...) at the JNI/SWIG boundary and call (*env)->ThrowNew before returning." },
+          { "text": "The method silently returns 0 and logs a warning", "why": "Uncaught C++ exceptions across extern \"C\" trigger undefined behavior or std::terminate." }
+        ]
+      }
+    },
+    {
+      "from": "cpp", "to": "jni", "channel": "call",
+      "payload": "AttachCurrentThread",
+      "title": "A native worker thread attaches to report progress to Java",
+      "wire": "JNIEnv *wenv = NULL;\n(*g_vm)->AttachCurrentThread(g_vm, (void**)&wenv, NULL);\n(*wenv)->PushLocalFrame(wenv, 16);\n(*wenv)->CallVoidMethod(wenv, g_listener, onProgressId, pct);",
+      "why": "Because this OS thread was created by C++, it has no ((JNIEnv)) yet. It asks the cached JavaVM* to attach it, opens a bounded frame for any ((Local Reference)) objects created during the callback, and invokes a pre-cached jmethodID on a global reference."
+    },
+    {
+      "from": "jni", "to": "glue", "channel": "err",
+      "payload": "ExceptionCheck() == 1",
+      "title": "Detect a pending Java exception before calling any other JNI API",
+      "wire": "if ((*wenv)->ExceptionCheck(wenv)) {\n  (*wenv)->PopLocalFrame(wenv, NULL);\n  (*g_vm)->DetachCurrentThread(g_vm);\n  return;\n}",
+      "why": "When a Java callback throws, JNI does not jump out of C; it sets a pending exception bit on the thread. Calling almost any other JNI function while an exception is pending violates the spec and triggers a fatal abort under -Xcheck:jni.",
+      "check": {
+        "type": "choice",
+        "prompt": "After CallVoidMethod returns with a pending Java exception, which action is safe?",
+        "options": [
+          { "text": "Call GetObjectClass to log the listener type, then return", "why": "GetObjectClass is illegal while an exception is pending; -Xcheck:jni flags it as fatal." },
+          { "text": "Check ExceptionCheck(), release native resources/local frame, and return or ExceptionClear()", "correct": true, "why": "Correct. Only a tiny allowlist (ExceptionCheck, ExceptionOccurred, ExceptionDescribe, ExceptionClear, PopLocalFrame, DeleteLocalRef) is safe while pending." },
+          { "text": "Ignore it so the next JNI call overwrites the flag", "why": "Ignoring a pending exception leads to undefined behavior and native crashes." }
+        ]
+      }
+    },
+    {
+      "from": "glue", "to": "jni", "channel": "mem",
+      "payload": "PopLocalFrame + Detach",
+      "title": "Release local references and detach the native worker thread",
+      "wire": "(*wenv)->PopLocalFrame(wenv, NULL);\n(*g_vm)->DetachCurrentThread(g_vm);",
+      "why": "PopLocalFrame frees every ((Local Reference)) allocated inside the frame in one shot, preventing local table overflow. DetachCurrentThread removes the native thread from the JVM thread list so its Thread object and stacks do not leak."
+    },
+    {
+      "from": "app", "to": "mem", "channel": "mem",
+      "payload": "close() -> delete ptr",
+      "title": "Deterministically free the C++ object via AutoCloseable",
+      "wire": "try (CodecSession s = new CodecSession()) {\n  s.compress(buf, len);\n} // close() -> delete() sets swigCPtr = 0, calls C++ delete",
+      "why": "Waiting for GC to collect a tiny 32-byte Java proxy holding a 100 MB native C++ allocation invites OOM-kills. Implementing AutoCloseable with an idempotent close() frees off-heap memory deterministically and zeroes swigCPtr to prevent use-after-free.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why is relying solely on GC finalization/Cleaner risky for C++ objects holding large native buffers?",
+        "options": [
+          { "text": "The Java proxy looks tiny on the heap, so GC may not run before OS RSS hits OOM", "correct": true, "why": "Correct. GC tracks Java heap pressure, not C++ malloc pressure; explicit close() frees native memory on time." },
+          { "text": "Finalizers cannot invoke native JNI methods", "why": "Finalizers and Cleaners can call native methods, but their timing is non-deterministic." },
+          { "text": "Direct ByteBuffers are never eligible for garbage collection", "why": "Direct ByteBuffers can be reclaimed by Cleaner, though deterministic closing or Arena is far safer." }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    { "term": "JNIEnv", "definition": "A thread-local pointer to the JNI function table and thread-specific JVM state; it must never be shared or cached across threads." },
+    { "term": "Local Reference", "definition": "A JNI handle valid only within the current native call frame; creating them in loops without DeleteLocalRef or PopLocalFrame overflows the local ref table." },
+    { "term": "Direct ByteBuffer", "definition": "A Java buffer backed by off-heap native memory at a fixed address, enabling zero-copy access from C/C++ via GetDirectBufferAddress." }
+  ],
+  "closing": [
+    "Safe native interop comes down to four invariants: keep JNIEnv thread-local, bound every reference and buffer lifetime, translate exceptions at the boundary without letting C++ unwind into the JVM, and free off-heap resources deterministically.",
+    "When targeting Java 22+ and plain C APIs, Project Panama's Foreign Function & Memory API enforces most of these invariants—confined Arena lifetimes, bounds checks, and zero glue code—automatically at the Java level."
+  ]
+}

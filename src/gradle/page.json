@@ -1,0 +1,107 @@
+{
+  "name": "Gradle for Multi-Module Java",
+  "slug": "gradle-multi-module",
+  "sub": "Gradle for multi-module Java engineering: the three-phase build lifecycle and Wrapper, settings.gradle.kts layouts, convention plugins in build-logic versus buildSrc, Version Catalogs, api versus implementation ABI isolation, dependency resolution and BOMs, incremental builds and compile avoidance, Local and Remote Build Cache, Configuration Cache, Java Toolchains, JVM Test Suites, and profiling with Build Scans. Twelve concepts, a ten-step worked walkthrough with illustrative outputs, a build-execution trace, an architectural decision scenario, 20 quiz questions and ten production build failures.",
+  "palette": {
+    "light": [
+      "--bg:#F4F5F7; --surface:#FFFFFF; --ink:#141923; --muted:#545E70; --line:#D6DCE6;",
+      "--accent:#2E5E6E; --on-accent:#FFFFFF; --tint:#E1EEF2; --tag:#214854;",
+      "--good:#17724C; --good-bg:#E3F1EA; --bad:#B3261E; --bad-bg:#FBE9E7;",
+      "--code-bg:#0F1520; --code-head:#182131; --code-ink:#E3EAF4; --code-dim:#9BA9BE;",
+      "--t-a:#FFB77E; --t-k:#8FB8FF; --t-s:#A6E3A1; --t-c:#8292AA; --t-n:#F29BB6;"
+    ],
+    "dark": [
+      "--bg:#0D1118; --surface:#151C27; --ink:#E6ECF5; --muted:#9BA8BE; --line:#273244;",
+      "--accent:#7EC0D6; --on-accent:#081E26; --tint:#162D36; --tag:#A4D4E4;",
+      "--good:#58CF98; --good-bg:#123226; --bad:#F27F77; --bad-bg:#3A1B19;",
+      "--code-bg:#080B10; --code-head:#101620;"
+    ]
+  },
+  "tabs": {
+    "build": "Build",
+    "debug": "Debug"
+  },
+  "debugKey": "debug",
+  "leads": {
+    "learn": "Twelve concepts for fast, maintainable multi-module Java builds: the lifecycle and Wrapper, multi-project structure, build-logic convention plugins, Version Catalogs, api versus implementation, BOMs and conflict resolution, incremental inputs and compile avoidance, Build Cache, Configuration Cache, Java Toolchains, JVM Test Suites and Build Scans. Each pairs a clear explanation and analogy with an Instead-of / Try diff and an interview takeaway.",
+    "build": "Walk through building a four-module Java ledger project (bom, ledger-api, ledger-domain, ledger-app) plus a build-logic composite build in ten progressive steps. Predict each build outcome before inspecting the illustrative terminal output — from pinning the Wrapper and Version Catalog to compile avoidance, cacheable tasks, remote Build Cache, Configuration Cache and Build Scans.",
+    "quiz": "Twenty questions on Gradle's lifecycle, build-logic versus buildSrc, Version Catalogs, ABI isolation, BOM alignment, task inputs/outputs, Build Cache, Configuration Cache, Java Toolchains and profiling. Pick an answer to check your reasoning.",
+    "debug": "Ten production Gradle failures drawn from real multi-module Java repositories: slow configuration phases, buildSrc cache invalidations, ABI compile errors, zero-hit remote caches, Configuration Cache serialization failures, JDK mismatches, overlapping outputs, transitive API leaks, Jackson version skew and compileOnly runtime crashes."
+  },
+  "buildHeading": "Build",
+  "debugHeading": "Debug",
+  "tags": {
+    "analogy": "Mental model",
+    "say": "Say it in an interview",
+    "fin": "What it means for you"
+  },
+  "learnButton": "Walk the build",
+  "terminalCaption": "Terminal (illustrative output)",
+  "debugPrompt": "what is the root cause?",
+  "evidenceCaption": "Build log",
+  "quizLink": "Debug the failures",
+  "verdicts": [
+    "Ready to architect, speed up and debug multi-module Gradle builds.",
+    "Solid grasp. Review the concepts behind the questions you missed.",
+    "Re-read Learn and step through Build, then try again."
+  ],
+  "ranks": [
+    "Build platform lead",
+    "Senior Java engineer",
+    "Java engineer",
+    "Getting started"
+  ],
+  "debugWords": {
+    "right": "Fixed",
+    "done": "Fixed"
+  },
+  "quizWord": "Correct.",
+  "mark": "code",
+  "embeds": [
+    {
+      "view": "sequence",
+      "key": "flow",
+      "label": "Flow",
+      "after": "build",
+      "json": "sequence.json",
+      "heading": "Flow",
+      "lead": "Trace one incremental multi-module test run from ./gradlew through the Configuration Cache, ABI compile avoidance, Remote Build Cache, pinned Java Toolchain worker and Build Scan upload. Built with the NthView Sequence view."
+    },
+    {
+      "view": "scenario-quiz",
+      "key": "decide",
+      "label": "Decide",
+      "after": "flow",
+      "json": "scenario.json",
+      "heading": "Decide",
+      "lead": "Eight architectural decisions as the build platform lead for a 35-module Java monorepo: toolchains, build-logic, BOMs, ABI boundaries, Configuration Cache, Remote Build Cache, test suites and profiling. Built with the NthView Scenario Quiz view."
+    }
+  ],
+  "further": [
+    {
+      "label": "Gradle User Manual: Structuring Multi-Project Builds",
+      "url": "https://docs.gradle.org/current/userguide/multi_project_builds.html",
+      "note": "settings.gradle.kts, convention plugins, decoupling subprojects"
+    },
+    {
+      "label": "Gradle User Manual: Sharing Dependency Versions (Version Catalogs)",
+      "url": "https://docs.gradle.org/current/userguide/platforms.html",
+      "note": "libs.versions.toml, bundles, java-platform BOMs"
+    },
+    {
+      "label": "Gradle User Manual: Java Library Plugin (api vs implementation)",
+      "url": "https://docs.gradle.org/current/userguide/java_library_plugin.html",
+      "note": "ABI separation, compile avoidance, runtime classpath"
+    },
+    {
+      "label": "Gradle User Manual: Build Cache & Configuration Cache",
+      "url": "https://docs.gradle.org/current/userguide/configuration_cache.html",
+      "note": "task graph caching, cacheable tasks, input normalization"
+    },
+    {
+      "label": "Gradle User Manual: Toolchains for JVM Projects",
+      "url": "https://docs.gradle.org/current/userguide/toolchains.html",
+      "note": "decoupling daemon JDK from compile and test JDKs"
+    }
+  ]
+}

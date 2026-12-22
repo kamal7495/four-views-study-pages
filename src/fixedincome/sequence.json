@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "title": "End-of-day bond valuation and CLO waterfall settlement",
+  "subtitle": "How a deterministic fixed-income platform freezes market data, bootstraps a ((zero curve)), computes ((dirty price)) and risk, evaluates a CLO ((OC test)), and settles exact tranche payouts.",
+  "theme": "paper",
+  "zones": [
+    { "id": "market-data", "name": "Market & Desk" },
+    { "id": "valuation-spv", "name": "Pricing Engine & SPV" }
+  ],
+  "participants": [
+    { "id": "desk", "name": "Trading Desk", "role": "requests EOD run", "kind": "person", "zone": "market-data" },
+    { "id": "market", "name": "Market Snapshot", "role": "curves, calendars", "kind": "database", "zone": "market-data" },
+    { "id": "pricer", "name": "Valuation Engine", "role": "bootstrap, risk, OAS", "kind": "server", "zone": "valuation-spv" },
+    { "id": "spv", "name": "CLO SPV Engine", "role": "collateral, waterfall", "kind": "service", "zone": "valuation-spv" },
+    { "id": "trustee", "name": "Trustee Ledger", "role": "tranche cash payouts", "kind": "service", "zone": "valuation-spv" }
+  ],
+  "channels": [
+    { "id": "snap", "name": "Snapshot & Inputs", "color": "blue" },
+    { "id": "calc", "name": "Valuation & Risk", "color": "violet" },
+    { "id": "cash", "name": "Waterfall & Payout", "color": "green" }
+  ],
+  "steps": [
+    {
+      "from": "desk",
+      "to": "market",
+      "channel": "snap",
+      "payload": "freeze EOD snapshot",
+      "title": "Pin an immutable market data snapshot for the valuation date",
+      "wire": "POST /snapshots/freeze\n{\"val_date\": \"2026-03-16\", \"curve_set\": \"USD-SOFR-4PM-NY\",\n \"calendar_ver\": \"NY+LON-2026.1\", \"snapshot_id\": \"snap-20260316-1600\"}",
+      "why": "Every downstream calculation must bind to one immutable snapshot ID rather than querying live feeds or reading wall-clock time. That guarantees exact replay during audits and P&L Explain."
+    },
+    {
+      "from": "market",
+      "to": "pricer",
+      "channel": "snap",
+      "payload": "par quotes + calendar",
+      "title": "Deliver par yields, credit quotes, and holiday calendar to the pricer",
+      "wire": "snapshot_id: snap-20260316-1600\npar_swaps: {0.5y: 4.00%, 1.0y: 4.40%, 1.5y: 4.80%, 2.0y: 5.10%}\nroll_rule: MODIFIED_FOLLOWING  day_count: ACT/ACT_ICMA",
+      "why": "Separating static trade terms from the market snapshot ensures the engine applies consistent Modified Following rolls and day-count fractions across every bond and swap in the book."
+    },
+    {
+      "from": "pricer",
+      "to": "pricer",
+      "channel": "calc",
+      "kind": "self",
+      "payload": "bootstrap zero curve",
+      "title": "Bootstrap discount factors and zero rates from par instruments",
+      "wire": "DF(0.5y)=0.980392 (z=4.0000%)  DF(1.0y)=0.957369 (z=4.4044%)\nDF(1.5y)=0.931146 (z=4.8129%)  DF(2.0y)=0.903796 (z=5.1221%)\ninterp: log-linear DF -> positive 1y1y forward (5.8422%)",
+      "why": "Sequential stripping builds the ((zero curve)) from short to long maturities. Interpolating log-linearly on discount factors keeps piecewise-constant forwards smooth and prevents accidental negative forward rates.",
+      "check": {
+        "type": "choice",
+        "prompt": "Why does the engine bootstrap a zero curve instead of discounting all cashflows at a single par yield?",
+        "options": [
+          {
+            "text": "Each cashflow date needs its own maturity-matched discount factor to avoid arbitrage",
+            "correct": true,
+            "why": "Correct. Discounting an early coupon at a long par yield misprices cashflows whenever the curve is not flat."
+          },
+          {
+            "text": "Par yields are quoted without accrued interest so they cannot be compounded",
+            "why": "Par yields are compounded rates; the issue is that one flat rate ignores term structure across maturities."
+          },
+          {
+            "text": "Zero curves are required only for floating-rate notes and never for fixed coupons",
+            "why": "Fixed-rate bonds and Z-spread calculations both depend on discounting each coupon on the spot curve."
+          }
+        ]
+      }
+    },
+    {
+      "from": "pricer",
+      "to": "desk",
+      "channel": "calc",
+      "payload": "dirty price, KRD, OAS",
+      "title": "Return clean/dirty prices, key rate durations, and OAS to the desk",
+      "wire": "bond: UST-5.00-2031  clean=98.5000  accrued=0.828729  dirty=99.328729\nKRD: {1y: 0.05, 2y: 0.23, 5y: 4.09}  sum=4.37  callable_OAS=123.1bp",
+      "why": "Dealers quote clean price so market quotes do not drop on coupon dates, while settlement and present value always operate on ((dirty price)). Key Rate Durations expose steepener risk that a single Modified Duration hides."
+    },
+    {
+      "from": "spv",
+      "to": "pricer",
+      "channel": "calc",
+      "payload": "collateral pool tape",
+      "title": "Submit performing loan balances and quarterly collections for valuation",
+      "wire": "deal: OAK-CLO-2026-1  period: Q3\nperforming_par: $88,000,000 (after $12M defaults)\ninterest_collected: $1,760,000  tranches: AAA=$70M, BBB=$20M, Eq=$10M",
+      "why": "The SPV holds the bankruptcy-remote collateral pool and tracks performing par, defaulted haircuts, and interest collections before executing the indenture waterfall."
+    },
+    {
+      "from": "spv",
+      "to": "spv",
+      "channel": "cash",
+      "kind": "self",
+      "payload": "run OC/IC tests",
+      "title": "Evaluate Senior OC coverage test before paying junior tranches",
+      "wire": "Senior OC = $88.00M / $70.00M = 125.71% < 128.00% trigger -> BREACH\nCure principal required: $1,250,000\nAvailable after fees ($125k) & AAA coupon ($962.5k): $672,500",
+      "why": "When defaults erode collateral par, the Senior ((OC test)) breaches its 128% floor. The indenture halts mezzanine and equity cash distributions and diverts available interest to pay down AAA principal.",
+      "check": {
+        "type": "choice",
+        "prompt": "The Senior OC test fails at 125.71% against a 128.00% trigger. Where does the $672,500 remaining after senior fees and AAA interest go?",
+        "options": [
+          {
+            "text": "Diverted to pay down AAA principal until the OC ratio is cured",
+            "correct": true,
+            "why": "Right. Coverage test cures redirect excess interest sequentially to de-lever senior tranches before junior notes receive cash."
+          },
+          {
+            "text": "Split pro-rata between BBB coupon and Equity residual",
+            "why": "Paying junior tranches during an OC breach violates senior credit protection."
+          },
+          {
+            "text": "Held permanently in a non-interest suspense account without reducing debt",
+            "why": "Standard CLO waterfalls cure OC breaches by amortizing senior debt or buying eligible par collateral."
+          }
+        ]
+      }
+    },
+    {
+      "from": "spv",
+      "to": "trustee",
+      "channel": "cash",
+      "payload": "waterfall instructions",
+      "title": "Send exact Decimal payment instructions to the trustee",
+      "wire": "1. Trustee/Mgmt Fee : $125,000.00\n2. Class AAA Interest: $962,500.00\n3. Class AAA Turbo Pr: $672,500.00 (new AAA bal: $69,327,500.00)\n4. Class BBB / Equity: $0.00 (BBB interest deferred/PIK)\nCheck: sum == $1,760,000.00 (0.00 residual)",
+      "why": "Waterfall math runs in exact fixed-point Decimal arithmetic with strict conservation checks: total disbursements must equal total collections to the exact penny."
+    },
+    {
+      "from": "trustee",
+      "to": "desk",
+      "channel": "cash",
+      "payload": "settled + audit hash",
+      "title": "Confirm tranche settlement and publish the deterministic audit record",
+      "wire": "status: SETTLED  snapshot_id: snap-20260316-1600\npenny_reconciled: true (largest-remainder across 3 AAA holders)\naudit_sha256: 9c4e1a...f20b",
+      "why": "Holder-level distributions use largest-remainder penny reconciliation so sub-cent rounding never leaks money, and the audit hash links every cent paid back to the frozen market snapshot.",
+      "check": {
+        "type": "choice",
+        "prompt": "Three equal holders split a $100.00 payment. Rounding each share to $33.33 leaves $0.01 unallocated. How should the ledger settle it?",
+        "options": [
+          {
+            "text": "Apply deterministic largest-remainder allocation so payouts sum to $100.00",
+            "correct": true,
+            "why": "Correct. Conserved penny allocation guarantees holder payouts always reconcile exactly to the tranche total."
+          },
+          {
+            "text": "Store all payouts as IEEE 754 floats and truncate to two decimals at display time",
+            "why": "Truncating floats loses pennies in the ledger and breaks cash reconciliation."
+          },
+          {
+            "text": "Pay $33.34 to every holder and absorb the $0.02 deficit in the SPV reserve",
+            "why": "Overpaying breaks cash conservation and drains trust reserves across thousands of payments."
+          }
+        ]
+      }
+    }
+  ],
+  "glossary": [
+    {
+      "term": "zero curve",
+      "definition": "A term structure of spot interest rates (or discount factors) for zero-coupon cashflows at each maturity, bootstrapped from par market instruments."
+    },
+    {
+      "term": "dirty price",
+      "definition": "The full settlement (invoice) price of a bond: clean quoted price plus accrued interest from the last coupon date to the settlement date."
+    },
+    {
+      "term": "OC test",
+      "definition": "Overcollateralization coverage test in a CLO: ratio of performing collateral par to tranche principal; breaching the minimum diverts cash to pay down senior debt."
+    }
+  ],
+  "closing": [
+    "Reliable fixed-income systems separate immutable market snapshots from deterministic pricing and exact-decimal cashflow ledgers. Every bond quote, curve bump, and CLO waterfall payout is reproducible to the cent.",
+    "When markets move or credit defaults hit, the same pipeline surfaces curve-twist risk through KRDs, enforces indenture protections through OC/IC triggers, and leaves a verifiable audit trail."
+  ]
+}

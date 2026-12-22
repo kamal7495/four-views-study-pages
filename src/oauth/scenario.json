@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "title": "Identity architect, multi-client SaaS",
+  "subtitle": "Eight authentication and authorization decisions for a web SPA, mobile app and backend services.",
+  "theme": "forest",
+  "scenario": {
+    "heading": "The situation",
+    "setting": [
+      "You are the identity architect for LedgerFlow, a B2B SaaS platform with a React single-page app, a native iOS/Android app, nightly background sync workers and three backend APIs (Orders, Billing and Exports).",
+      "LedgerFlow is replacing legacy static API keys and custom session tokens with OAuth 2.0, OpenID Connect and JWTs after a security audit flagged long-lived tokens in localStorage, loose redirect checks and unverified token audiences."
+    ],
+    "role": {
+      "title": "You are the identity architect",
+      "description": "You choose OAuth flows, token boundaries, verification rules and key-rotation policies across every client and API."
+    },
+    "goal": "Design an OAuth 2.0 and OIDC architecture that keeps tokens out of browser JavaScript, enforces strict API validation, rotates signing keys with zero downtime and cuts off stolen credentials fast."
+  },
+  "questions": [
+    {
+      "id": "spa-flow",
+      "situation": "You are onboarding the React SPA to the new OIDC Authorization Server. A teammate proposes the Implicit grant so the browser gets tokens straight from the URL fragment without a second HTTP request, while another suggests posting the user's password to /token via Resource Owner Password Credentials (ROPC).",
+      "prompt": "Which OAuth 2.0 flow do you standardize on for user sign-in?",
+      "options": [
+        {
+          "text": "Implicit grant with response_type=token id_token so login finishes in one redirect",
+          "tempting": "Fewer round trips feels simpler to wire up in a frontend app.",
+          "why": "Implicit leaks tokens into browser history, referrer headers and extensions, offers no refresh token rotation and is deprecated in RFC 9700 and OAuth 2.1.",
+          "trap": true
+        },
+        {
+          "text": "Authorization Code flow with PKCE (S256), state and OIDC nonce",
+          "correct": true,
+          "why": "Auth Code + PKCE keeps tokens off front-channel URLs, binds the code to the initiating client via SHA-256 and supports MFA, SSO and rotated refresh tokens."
+        },
+        {
+          "text": "Resource Owner Password Credentials (ROPC) so the React app renders its own login form",
+          "tempting": "Owning the login form avoids redirecting away to the IdP.",
+          "why": "ROPC exposes raw passwords to the client app, breaks federated SSO and WebAuthn/MFA, and is removed from OAuth 2.1."
+        },
+        {
+          "text": "Client Credentials grant using a shared API secret bundled into the React build",
+          "tempting": "One static secret avoids per-user login flows altogether.",
+          "why": "Client Credentials is for machine-to-machine calls with no user identity, and any secret shipped in a browser bundle is public."
+        }
+      ],
+      "takeaway": "Use Authorization Code with PKCE (S256) for user sign-in; Implicit and ROPC are deprecated."
+    },
+    {
+      "id": "spa-storage",
+      "situation": "The React SPA must call the Billing API on behalf of the signed-in user. A third-party analytics script and dozens of npm packages run inside the browser tab, and the security team is worried about XSS exfiltrating bearer tokens.",
+      "prompt": "Where should the SPA's access and refresh tokens live?",
+      "options": [
+        {
+          "text": "In localStorage encrypted with a symmetric key stored in the frontend bundle",
+          "tempting": "Encrypting tokens before writing to localStorage looks like defense in depth.",
+          "why": "Any XSS script running in the page has access to both localStorage and the JavaScript bundle key, so client-side encryption adds no real barrier.",
+          "trap": true
+        },
+        {
+          "text": "In sessionStorage so tokens disappear automatically when the browser tab closes",
+          "tempting": "Clearing on tab close sounds safer than persistent localStorage.",
+          "why": "sessionStorage is still readable by any JavaScript on the origin, so an XSS payload can steal active tokens immediately."
+        },
+        {
+          "text": "In a JavaScript-readable cookie marked Secure so the browser sends it automatically",
+          "tempting": "Cookies feel like the traditional browser session mechanism.",
+          "why": "Without HttpOnly, document.cookie exposes the token to XSS; without SameSite and CSRF defenses, automatic sending also opens CSRF."
+        },
+        {
+          "text": "Server-side inside a Backend-for-Frontend (BFF), giving the browser only an HttpOnly, Secure, SameSite cookie",
+          "correct": true,
+          "why": "The BFF holds tokens and client secrets on the server, attaches Authorization: Bearer on backend hops, and keeps raw tokens completely unreachable from browser JavaScript."
+        }
+      ],
+      "takeaway": "Keep OAuth tokens out of browser storage; use a BFF with HttpOnly, Secure, SameSite cookies."
+    },
+    {
+      "id": "id-vs-access",
+      "situation": "The frontend team has an OIDC ID token containing the user's sub, email and groups. To avoid configuring a separate API resource in the IdP, they suggest sending the ID token in Authorization: Bearer to the Billing API.",
+      "prompt": "How do you respond?",
+      "options": [
+        {
+          "text": "Allow it because the ID token is signed by the same IdP and already lists the user's identity",
+          "tempting": "Reusing one token cuts down on IdP configuration and token size.",
+          "why": "An ID token's audience is the client app, not the Billing API, and it carries authentication claims rather than delegated API scopes—mixing them causes token confusion.",
+          "trap": true
+        },
+        {
+          "text": "Require an access token minted for aud=billing-api with explicit scopes and typ=at+jwt",
+          "correct": true,
+          "why": "ID tokens prove authentication to the client; access tokens prove authorization to a specific resource server. Enforcing aud and typ prevents cross-service replay."
+        },
+        {
+          "text": "Forward both the ID token and the user's session cookie to Billing API so it can pick either",
+          "tempting": "Sending both gives the API maximum context about the caller.",
+          "why": "Accepting multiple credential types widens the attack surface and violates the separation between client sessions and API authorization."
+        },
+        {
+          "text": "Decode the ID token on the Billing API without verifying aud, since iss already matches the IdP",
+          "tempting": "Checking iss confirms the token came from our own Identity Provider.",
+          "why": "Skipping aud verification lets a token issued for any other client or API on the same IdP grant unauthorized access to Billing."
+        }
+      ],
+      "takeaway": "Never send an ID token to a resource API; mint audience-scoped access tokens and enforce aud."
+    },
+    {
+      "id": "m2m-grant",
+      "situation": "A nightly Python worker syncs closed invoices from Billing API to the data warehouse with no human present. Engineers currently authenticate it by storing a service-account username and password and running ROPC, or by checking a 1-year static JWT into Secrets Manager.",
+      "prompt": "How should this daemon authenticate to the Billing API?",
+      "options": [
+        {
+          "text": "Keep the 1-year static JWT in Secrets Manager because the worker runs inside a private VPC",
+          "tempting": "Zero token-endpoint calls simplifies the worker code.",
+          "why": "A year-long bearer token cannot be cheaply revoked if leaked in logs or crash dumps, and a private VPC does not stop lateral movement.",
+          "trap": true
+        },
+        {
+          "text": "Run Authorization Code + PKCE with a headless browser that types the service user's password",
+          "tempting": "Using one interactive grant everywhere keeps IdP settings uniform.",
+          "why": "Automating interactive login screens is brittle, breaks on MFA challenges and invents a fake human user for a machine job."
+        },
+        {
+          "text": "Use OAuth 2.0 Client Credentials with narrow invoices:export scope and short-lived cached access tokens",
+          "correct": true,
+          "why": "Client Credentials is purpose-built for machine-to-machine workloads: the worker authenticates with its client secret or mTLS/private_key_jwt, gets short-lived scoped tokens, and caches them until near expiry."
+        },
+        {
+          "text": "Give the worker a permanent refresh token from an admin user's browser login",
+          "tempting": "Admin tokens already have permission to read every invoice.",
+          "why": "Tying a production daemon to a human admin's credentials breaks when that person leaves and grants far more privilege than invoices:export."
+        }
+      ],
+      "takeaway": "Use Client Credentials with least-privilege scopes and short-lived tokens for M2M services."
+    },
+    {
+      "id": "jwt-validation",
+      "situation": "During a code review of the Orders API middleware, you notice it reads the alg header straight from the incoming JWT to choose the verification algorithm, and skips checking nbf and aud because the signature check already passed.",
+      "prompt": "What changes do you require before the middleware ships?",
+      "options": [
+        {
+          "text": "Pin allowed asymmetric algorithms server-side (e.g. ES256), validate iss, aud, exp, nbf and typ, and reject unknown alg headers",
+          "correct": true,
+          "why": "Never trust the token's alg header to pick verification logic. Pinning ES256 blocks alg=none and RS256-to-HS256 key confusion, while iss/aud/exp/nbf/typ enforce full claim validity."
+        },
+        {
+          "text": "Block the literal string 'none' in an if-statement and keep trusting the remaining alg values from the header",
+          "tempting": "Rejecting alg=none fixes the most famous JWT vulnerability in one line.",
+          "why": "A blocklist misses case variants and still leaves the verifier open to RS256-to-HS256 algorithm confusion where the public key is treated as an HMAC secret.",
+          "trap": true
+        },
+        {
+          "text": "Switch all APIs from asymmetric ES256 to a single shared HS256 secret so algorithm confusion cannot happen",
+          "tempting": "HMAC verification is fast and avoids public/private key pairs.",
+          "why": "Sharing one symmetric signing secret across every resource server means any compromised microservice can forge tokens for all other APIs."
+        },
+        {
+          "text": "Keep signature verification only and rely on the API gateway's TLS certificate to guarantee valid claims",
+          "tempting": "TLS already encrypts the wire between the gateway and the API.",
+          "why": "TLS protects transport, not token semantics: an expired token or a token minted for another audience still arrives over valid TLS."
+        }
+      ],
+      "takeaway": "Always pin allowed algorithms server-side and verify iss, aud, exp, nbf and typ on every request."
+    },
+    {
+      "id": "key-rotation",
+      "situation": "Compliance requires rotating the IdP's signing key every 90 days. Last quarter, swapping the public key environment variable across three microservices caused 15 minutes of 401 errors for logged-in users.",
+      "prompt": "How do you achieve zero-downtime signing key rotation?",
+      "options": [
+        {
+          "text": "Deploy the new public key to every microservice during a scheduled midnight maintenance window",
+          "tempting": "Coordinating a deploy feels predictable and avoids dynamic key fetching.",
+          "why": "Static key deploys still invalidate in-flight tokens during the swap and make emergency compromise rotations slow and error-prone.",
+          "trap": true
+        },
+        {
+          "text": "Publish both old and new public keys at /.well-known/jwks.json with unique kid values, switch signing to the new key, and retire the old key after max token TTL",
+          "correct": true,
+          "why": "Dual-publishing in JWKS lets verifiers look up keys by kid (with a cached, rate-limited refresh on unknown kid) so old tokens stay valid until natural expiry while new tokens verify immediately."
+        },
+        {
+          "text": "Fetch /.well-known/jwks.json synchronously on every single API request without caching",
+          "tempting": "Always fetching live guarantees the latest keys with zero stale cache bugs.",
+          "why": "Uncached JWKS fetches turn the IdP into a latency bottleneck and a single point of failure for every API call."
+        },
+        {
+          "text": "Keep the same kid string when generating a new key pair so verifiers automatically overwrite their cache",
+          "tempting": "Reusing kid avoids changing key lookup code.",
+          "why": "Reusing a kid causes immediate verification failures for still-valid tokens signed with the previous key and breaks cache invalidation."
+        }
+      ],
+      "takeaway": "Rotate keys smoothly via JWKS: publish new kid first, sign with new key, drop old key after max TTL."
+    },
+    {
+      "id": "revocation-strategy",
+      "situation": "An enterprise customer asks: if they suspend a compromised employee's account, how quickly is API access cut off? Right now access tokens are stateless JWTs valid for 24 hours with no revocation mechanism.",
+      "prompt": "Which token lifecycle design balances low latency with fast revocation?",
+      "options": [
+        {
+          "text": "Tell the customer to wait up to 24 hours, since stateless JWTs cannot be revoked by design",
+          "tempting": "Pure statelessness avoids any server-side session state.",
+          "why": "A 24-hour window after an account compromise is unacceptable for B2B financial data.",
+          "trap": true
+        },
+        {
+          "text": "Short-lived access JWTs (5 to 15 min) paired with rotated refresh tokens with reuse detection, plus opaque tokens or revocation checks for high-risk endpoints",
+          "correct": true,
+          "why": "Short access-token lifetimes cap stateless exposure to minutes, revoking the refresh family stops renewal immediately, and opaque tokens with RFC 7662 introspection (or a fast deny-list) give instant cut-off where required."
+        },
+        {
+          "text": "Delete the JWT from the user's browser cookie on logout and keep the 24-hour access token TTL",
+          "tempting": "Clearing the cookie logs the browser out right away.",
+          "why": "Clearing a local cookie does nothing if an attacker already copied the token or if an admin suspends the user from another device."
+        },
+        {
+          "text": "Ask the IdP to email the user when a second device refreshes their token, without revoking either token",
+          "tempting": "Alerts avoid accidentally logging out legitimate users on flaky networks.",
+          "why": "Passive alerts leave the attacker's rotated refresh token active indefinitely instead of containing the compromise."
+        }
+      ],
+      "takeaway": "Keep JWT access tokens short-lived, rotate refresh tokens with reuse detection, and use opaque/introspected tokens when instant revocation is mandatory."
+    },
+    {
+      "id": "redirect-uri",
+      "situation": "LedgerFlow supports customer subdomains and mobile deep links. An engineer asks to configure the Authorization Server with a prefix rule (redirect_uri starts with https://app.ledgerflow.io) so teams do not have to register every callback path.",
+      "prompt": "What redirect_uri policy do you enforce on the Authorization Server?",
+      "options": [
+        {
+          "text": "Allow prefix matching on https://app.ledgerflow.io/ so any path under the main domain works",
+          "tempting": "It stays on our own domain and saves engineers from updating client config.",
+          "why": "Any open redirect, path traversal (/callback/../redirect?next=evil.com) or legacy page on that origin lets an attacker bounce the authorization code to an external site.",
+          "trap": true
+        },
+        {
+          "text": "Allow wildcard subdomains (*.ledgerflow.io) as long as HTTPS is required",
+          "tempting": "HTTPS prevents eavesdropping on the network.",
+          "why": "A single forgotten or dangling subdomain takeover under *.ledgerflow.io becomes an authorized destination for stealing codes across every tenant."
+        },
+        {
+          "text": "Require exact string match against pre-registered redirect URIs and pass dynamic return routes in the state session",
+          "correct": true,
+          "why": "RFC 9700 mandates exact redirect_uri matching without wildcards or path traversal; store the post-login destination server-side keyed by state instead of stuffing it into redirect_uri."
+        },
+        {
+          "text": "Skip redirect_uri validation because PKCE already prevents stolen authorization codes from being redeemed",
+          "tempting": "PKCE is strong defense against code interception.",
+          "why": "PKCE protects code exchange, not against turning the IdP into an open redirector for phishing or leaking state and error parameters to attacker sites."
+        }
+      ],
+      "takeaway": "Always validate redirect_uri by exact string match; never use wildcards or prefix rules."
+    }
+  ],
+  "summary": {
+    "heading": "Production-grade OAuth and OIDC in eight decisions",
+    "closing": [
+      "You chose Authorization Code with PKCE for interactive sign-in, isolated SPA tokens inside a BFF behind HttpOnly cookies, separated ID tokens from audience-scoped access tokens, and put background workers on Client Credentials.",
+      "You also hardened every verifier with server-side algorithm pinning and full claim validation, rolled out zero-downtime JWKS key rotation, combined short-lived JWTs with refresh-family reuse detection and opaque introspection where instant revocation matters, and locked redirect_uri checks to exact matches."
+    ],
+    "takeaways": [
+      "OAuth 2.0 delegates authorization; OpenID Connect layers authentication on top via signed ID tokens.",
+      "Use Authorization Code + PKCE (S256), state and nonce for interactive logins; retire Implicit and ROPC.",
+      "Keep tokens off browser storage with the BFF pattern and HttpOnly, Secure, SameSite cookies.",
+      "Enforce aud, iss, exp, nbf, typ and pinned asymmetric algorithms on every resource server.",
+      "Rotate signing keys with zero downtime by dual-publishing kids in /.well-known/jwks.json.",
+      "Rotate refresh tokens on every use and revoke the entire token family if a spent token is replayed.",
+      "Validate redirect_uri by exact string equality and use Client Credentials for M2M services."
+    ]
+  }
+}
